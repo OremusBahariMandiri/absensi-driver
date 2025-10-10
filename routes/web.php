@@ -1,0 +1,92 @@
+<?php
+
+use App\Http\Controllers\AbsensiDriverController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DashboardDriverController;
+use App\Http\Controllers\DriverDashboardController;
+use App\Http\Controllers\PekerjaanDriverController;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Route;
+
+/*
+|--------------------------------------------------------------------------
+| Web Routes
+|--------------------------------------------------------------------------
+|
+| Here is where you can register web routes for your application. These
+| routes are loaded by the RouteServiceProvider and all of them will
+| be assigned to the "web" middleware group. Make something great!
+|
+*/
+
+Route::get('/', function () {
+    return view('/auth/login');
+});
+
+Auth::routes();
+
+
+Route::middleware(['auth'])->group(function () {
+
+    //DASHBOARD ROUTE
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/driverdashboard', [DashboardDriverController::class, 'index'])->name('dashboarddriver');
+    Route::get('/home', [App\Http\Controllers\HomeController::class, 'index'])->name('home');
+
+    //USER ROUTE
+    Route::resource('users', App\Http\Controllers\UserController::class);
+
+    //PENGGUNA ACCESS ROUTE
+    Route::middleware(['check.user.access:users,tambah'])->group(function () {
+        Route::get('/users/create', [App\Http\Controllers\UserController::class, 'create'])->name('users.create');
+        Route::post('/users', [App\Http\Controllers\UserController::class, 'store'])->name('users.store');
+    });
+    // Routes requiring 'ubah' permission
+    Route::middleware(['check.user.access:users,ubah'])->group(function () {
+        Route::get('/users/{user}/edit', [App\Http\Controllers\UserController::class, 'edit'])->name('users.edit');
+        Route::put('/users/{user}', [App\Http\Controllers\UserController::class, 'update'])->name('users.update');
+    });
+    // Route requiring 'hapus' permission
+    Route::middleware(['check.user.access:users,hapus'])->group(function () {
+        Route::delete('/users/{user}', [App\Http\Controllers\UserController::class, 'destroy'])->name('users.destroy');
+    });
+    // Route requiring 'detail' permission
+    Route::middleware(['check.user.access:users,detail'])->group(function () {
+        Route::get('/users/{user}', [App\Http\Controllers\UserController::class, 'show'])->name('users.show');
+    });
+    // User Access Management - Only accessible by superadmin
+    Route::middleware(['superadmin'])->group(function () {
+        Route::get('/users/{user}/access', [App\Http\Controllers\UserAccessController::class, 'edit'])->name('users.access.edit');
+        Route::put('/users/{user}/access', [App\Http\Controllers\UserAccessController::class, 'update'])->name('users.access.update');
+    });
+
+    //KENDARAAN ROUTE
+    Route::resource('kendaraan', App\Http\Controllers\KendaraanController::class);
+
+    //LAYANAN ROUTE
+    Route::resource('layanan', App\Http\Controllers\LayananController::class);
+
+    //ABSENSI DRIVER ROUTE
+    Route::get('/absensi', [AbsensiDriverController::class, 'index'])->name('absensi.index');
+    Route::get('/absensi/create', [AbsensiDriverController::class, 'create'])->name('absensi.create');
+    Route::post('/absensi', [AbsensiDriverController::class, 'store'])->name('absensi.store');
+    Route::get('/absensi/{id}', [AbsensiDriverController::class, 'show'])->name('absensi.show');
+    Route::post('/absensi/{id}/clock-out', [AbsensiDriverController::class, 'clockOut'])->name('absensi.clockOut');
+    Route::get('/absensi-report', [AbsensiDriverController::class, 'report'])->name('absensi.report');
+
+    //PEKERJAAN DRIVER ROUTE
+    Route::get('/pekerjaan', [PekerjaanDriverController::class, 'index'])->name('pekerjaan.index');
+    Route::get('/pekerjaan/create', [PekerjaanDriverController::class, 'create'])->name('pekerjaan.create');
+    Route::post('/pekerjaan', [PekerjaanDriverController::class, 'store'])->name('pekerjaan.store');
+    Route::get('/pekerjaan/{id}', [PekerjaanDriverController::class, 'show'])->name('pekerjaan.show');
+    Route::get('/pekerjaan/{id}/edit', [PekerjaanDriverController::class, 'edit'])->name('pekerjaan.edit');
+    Route::put('/pekerjaan/{id}', [PekerjaanDriverController::class, 'update'])->name('pekerjaan.update');
+    Route::delete('/pekerjaan/{id}', [PekerjaanDriverController::class, 'destroy'])->name('pekerjaan.destroy');
+    Route::get('/pekerjaan/{id}/complete', [PekerjaanDriverController::class, 'complete_view'])->name('pekerjaan.complete_view');
+    Route::put('/pekerjaan/{id}/complete', [PekerjaanDriverController::class, 'complete'])->name('pekerjaan.complete');
+
+    //SETTING ROUTE
+    Route::get('/setting', [App\Http\Controllers\SettingController::class, 'index'])->name('setting.index');
+    Route::put('/setting/profile', [App\Http\Controllers\SettingController::class, 'updateProfile'])->name('setting.profile');
+    Route::put('/setting/password', [App\Http\Controllers\SettingController::class, 'updatePassword'])->name('setting.password');
+});

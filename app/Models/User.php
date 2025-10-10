@@ -1,0 +1,156 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Support\Facades\Hash;
+
+class User extends Authenticatable
+{
+    use HasFactory;
+
+    /**
+     * The table associated with the model.
+     *
+     * @var string
+     */
+    protected $table = 'a01_dm_user';
+
+    /**
+     * The attributes that are mass assignable.
+     *
+     * @var array<int, string>
+     */
+    protected $fillable = [
+        'id_kode',
+        'nrk_kry',
+        'nama_kry',
+        'departemen_kry',
+        'jabatan_kry',
+        'wilker_kry',
+        'password_kry',
+        'role', // Changed from is_admin to role
+        'created_by',
+        'updated_by'
+    ];
+
+    /**
+     * The attributes that should be hidden for serialization.
+     *
+     * @var array<int, string>
+     */
+    protected $hidden = [
+        'password_kry',
+    ];
+
+    /**
+     * Set the user's password.
+     *
+     * @param string $value
+     * @return void
+     */
+    public function setPasswordKryAttribute($value)
+    {
+        $this->attributes['password_kry'] = Hash::make($value);
+    }
+
+    /**
+     * Get the user's access rights.
+     */
+    public function userAccess()
+    {
+        return $this->hasMany(UserAccess::class, 'id_kode_a01', 'id_kode');
+    }
+
+    /**
+     * Get the driver's absences.
+     */
+    public function absensiDriver()
+    {
+        return $this->hasMany(AbsensiDriver::class, 'id_kode_a01', 'id_kode');
+    }
+
+    /**
+     * Get the password attribute for authentication.
+     */
+    public function getAuthPassword()
+    {
+        return $this->password_kry;
+    }
+
+    /**
+     * Check if the user is a superadmin
+     *
+     * @return bool
+     */
+    public function isSuperAdmin()
+    {
+        return $this->role === 'superadmin';
+    }
+
+    /**
+     * Check if the user is an admin
+     *
+     * @return bool
+     */
+    public function isAdmin()
+    {
+        return $this->role === 'admin';
+    }
+
+    /**
+     * Check if the user is a driver
+     *
+     * @return bool
+     */
+    public function isDriver()
+    {
+        return $this->role === 'driver';
+    }
+
+    /**
+     * Check if user has access to a specific menu and operation
+     *
+     * @param string $menu
+     * @param string|null $operation
+     * @return bool
+     */
+    public function hasAccess($menu, $operation = null)
+    {
+        // Superadmin has all access rights
+        if ($this->isSuperAdmin()) {
+            return true;
+        }
+
+        // For other roles, check specific permissions
+        foreach ($this->userAccess as $access) {
+            if ($access->menu_acs === $menu) {
+                // If no specific operation is requested, just check if they have access to this menu
+                if ($operation === null) {
+                    return true;
+                }
+
+                // Check for specific operation
+                switch ($operation) {
+                    case 'tambah':
+                        return (bool)$access->tambah_acs;
+                    case 'ubah':
+                        return (bool)$access->ubah_acs;
+                    case 'hapus':
+                        return (bool)$access->hapus_acs;
+                    case 'download':
+                        return (bool)$access->download_acs;
+                    case 'detail':
+                        return (bool)$access->detail_acs;
+                    case 'monitoring':
+                        return (bool)$access->monitoring_acs;
+                    default:
+                        return false;
+                }
+            }
+        }
+
+        return false;
+    }
+}
