@@ -482,11 +482,15 @@
                 </button>
 
                 <div class="dropdown-menu" id="userDropdown">
-                    <a class="dropdown-item" href="#">
+                    <a class="dropdown-item" href="#"
+                        onclick="event.preventDefault(); document.getElementById('logout-form').submit();">
                         <i class="fas fa-sign-out-alt" style="margin-right: 0.5rem;"></i>
                         Logout
                     </a>
                 </div>
+                <form id="logout-form" action="{{ route('logout') }}" method="POST" class="d-none">
+                    @csrf
+                </form>
             </div>
         </div>
     </nav>
@@ -500,8 +504,8 @@
             <ul class="sidebar-menu">
                 <!-- Dashboard -->
                 <li class="sidebar-menu-item" data-tooltip="Dashboard">
-                    <a href="{{ route('dashboarddriver') }}"
-                        class="sidebar-menu-link {{ request()->is('/') || request()->is('home') || request()->is('dashboard') || request()->is('index.php') || request()->fullUrlIs(url('/')) ? 'active' : '' }}">
+                    <a href="{{ auth()->user()->isDriver() ? route('dashboarddriver') : route('home') }}"
+                        class="sidebar-menu-link {{ request()->is('/') || request()->is('home') || request()->is('dashboard') || request()->is('index.php') || request()->fullUrlIs(url('/')) || request()->is('dashboarddriver') ? 'active' : '' }}">
                         <i class="fas fa-tachometer-alt"></i>
                         <span class="sidebar-menu-text">Dashboard</span>
                     </a>
