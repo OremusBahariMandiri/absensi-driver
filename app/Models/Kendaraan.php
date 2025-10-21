@@ -56,10 +56,69 @@ class Kendaraan extends Model
     }
 
     /**
-     * Get the absences that used this vehicle.
+     * Get the driver jobs that used this vehicle.
      */
-    // public function absensiDriver()
-    // {
-    //     return $this->hasMany(AbsensiDriver::class, 'id_kode_a03', 'id_kode');
-    // }
+    public function pekerjaanDriver()
+    {
+        return $this->hasMany(PekerjaanDriver::class, 'id_kode_a03', 'id_kode');
+    }
+
+    /**
+     * Get the current active job for this vehicle.
+     */
+    public function currentPekerjaan()
+    {
+        return $this->pekerjaanDriver()
+            ->whereNotNull('wktu_mul_keg')
+            ->whereNull('wktu_sel_keg')
+            ->latest('wktu_mul_keg')
+            ->first();
+    }
+
+    /**
+     * Check if the vehicle is currently in use
+     *
+     * @return bool
+     */
+    public function isInUse()
+    {
+        return $this->currentPekerjaan() !== null;
+    }
+
+    /**
+     * Get the current driver using this vehicle
+     *
+     * @return string|null
+     */
+    public function currentDriver()
+    {
+        $pekerjaan = $this->currentPekerjaan();
+
+        if ($pekerjaan) {
+            // Get the driver through the relationship chain
+            $driver = $pekerjaan->absensiDriver->user ?? null;
+
+            if ($driver) {
+                return $driver->nama_kry;
+            }
+        }
+
+        return 'Tersedia';
+    }
+
+    /**
+     * Get current driver's ID
+     *
+     * @return string|null
+     */
+    public function currentDriverId()
+    {
+        $pekerjaan = $this->currentPekerjaan();
+
+        if ($pekerjaan) {
+            return $pekerjaan->absensiDriver->id_kode_a01 ?? null;
+        }
+
+        return null;
+    }
 }

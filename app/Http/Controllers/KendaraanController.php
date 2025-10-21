@@ -22,7 +22,9 @@ class KendaraanController extends Controller
 
     public function index()
     {
-        $kendaraans = Kendaraan::orderBy('nopol_kend', 'asc')->get();
+        $kendaraans = Kendaraan::with(['pekerjaanDriver.absensiDriver.user'])
+            ->orderBy('nopol_kend', 'asc')
+            ->get();
 
         $userPermissions = [];
         if (auth()->check()) {
