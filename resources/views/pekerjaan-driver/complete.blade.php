@@ -538,7 +538,16 @@ $(document).ready(function() {
         // Fallback: show simple range input
         ['awal','akhir'].forEach(function(w) {
             var c = document.getElementById('gauge-' + w + '-container');
-            if (c) c.innerHTML = '<input type="range" min="0" max="100" class="form-range" value="' + ($('#bbm_'+w).val()||50) + '" oninput="$('#bbm_'+this.dataset.w).val(this.value);calculateUsage();" data-w="'+w+'">';
+            if (!c) return;
+            var inp = document.createElement('input');
+            inp.type = 'range'; inp.min = 0; inp.max = 100; inp.className = 'form-range';
+            inp.value = document.getElementById('bbm_' + w).value || 50;
+            inp.addEventListener('input', function() {
+                document.getElementById('bbm_' + w).value = inp.value;
+                calculateUsage();
+            });
+            c.innerHTML = '';
+            c.appendChild(inp);
         });
     }
 
