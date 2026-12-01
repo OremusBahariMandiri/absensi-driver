@@ -531,7 +531,16 @@ $(document).ready(function() {
     var jenis    = $form.data('jenis-spedo')   || 'digital';
     var kapasitas = $form.data('kapasitas-bbm') || 50;
 
-    BBM.init(jenis, kapasitas);
+    try {
+        BBM.init(jenis, kapasitas);
+    } catch(e) {
+        console.error('[BBM Gauge] Init error:', e);
+        // Fallback: show simple range input
+        ['awal','akhir'].forEach(function(w) {
+            var c = document.getElementById('gauge-' + w + '-container');
+            if (c) c.innerHTML = '<input type="range" min="0" max="100" class="form-range" value="' + ($('#bbm_'+w).val()||50) + '" oninput="$('#bbm_'+this.dataset.w).val(this.value);calculateUsage();" data-w="'+w+'">';
+        });
+    }
 
     $('#km_awal_kend, #km_akhir_kend, #saldo_awal_etoll, #saldo_akhir_etoll, #saldo_kas_awal, #saldo_kas_akhir').on('input', calculateUsage);
 });

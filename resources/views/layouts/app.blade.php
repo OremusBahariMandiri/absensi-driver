@@ -806,6 +806,8 @@
             }
         }
     </script>
+    @stack('scripts')
+
     <!-- PWA Service Worker -->
     <script>
         if ("serviceWorker" in navigator) {
