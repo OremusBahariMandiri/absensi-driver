@@ -62,6 +62,7 @@ Route::middleware(['auth'])->group(function () {
 
     //KENDARAAN ROUTE
     Route::resource('kendaraan', App\Http\Controllers\KendaraanController::class);
+    Route::get('/api/kendaraan/{id}/bbm-info', [App\Http\Controllers\KendaraanController::class, 'bbmInfo'])->name('kendaraan.bbm-info');
 
     //LAYANAN ROUTE
     Route::resource('layanan', App\Http\Controllers\LayananController::class);

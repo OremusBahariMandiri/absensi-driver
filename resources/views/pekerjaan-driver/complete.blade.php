@@ -22,257 +22,227 @@
             Formulir Penyelesaian Pekerjaan
         </div>
         <div class="card-body">
-            <form action="{{ route('pekerjaan.complete', $pekerjaan->id) }}" method="POST" enctype="multipart/form-data">
+
+            <!-- Informasi Pekerjaan -->
+            <div class="alert alert-info mb-4">
+                <h5 class="alert-heading"><i class="fas fa-briefcase me-1"></i> Informasi Pekerjaan</h5>
+                <div class="row">
+                    <div class="col-md-6">
+                        <p class="mb-1"><strong>Layanan:</strong> {{ $pekerjaan->layanan->nama_layanan ?? 'N/A' }}</p>
+                        <p class="mb-1"><strong>Kendaraan:</strong> {{ $pekerjaan->kendaraan->nopol_kend ?? 'N/A' }} ({{ $pekerjaan->kendaraan->merk_kend ?? '' }})</p>
+                        <p class="mb-0"><strong>Keterangan:</strong> {{ $pekerjaan->ket_kegiatan }}</p>
+                    </div>
+                    <div class="col-md-6 text-md-end">
+                        <p class="mb-1"><strong>Waktu Mulai:</strong> {{ $pekerjaan->wktu_mul_keg ? $pekerjaan->wktu_mul_keg->format('d-m-Y H:i') : 'N/A' }}</p>
+                        <p class="mb-1"><strong>Lokasi Awal:</strong> {{ $pekerjaan->lok_mul_keg ?? '-' }}</p>
+                        <p class="mb-0"><strong>Status:</strong> <span class="badge bg-warning">Aktif</span></p>
+                    </div>
+                </div>
+            </div>
+
+            <form action="{{ route('pekerjaan.complete', $pekerjaan->id) }}" method="POST" enctype="multipart/form-data"
+    data-kendaraan-id="{{ $pekerjaan->kendaraan->id ?? '' }}"
+    data-jenis-spedo="{{ $pekerjaan->kendaraan->jenis_spedo ?? 'digital' }}"
+    data-kapasitas-bbm="{{ $pekerjaan->kendaraan->kapasitas_bbm ?? 50 }}"
+    data-bbm-info-url="{{ route('kendaraan.bbm-info', $pekerjaan->kendaraan->id ?? 0) }}">
                 @csrf
                 @method('PUT')
 
-                <!-- Informasi Pekerjaan yang Sedang Aktif -->
-                <div class="alert alert-info mb-4">
-                    <h5 class="alert-heading">Informasi Pekerjaan</h5>
-                    <div class="row">
-                        <div class="col-md-6">
-                            <p><strong>ID Pekerjaan:</strong> {{ $pekerjaan->id_kode }}</p>
-                            <p><strong>Kendaraan:</strong> {{ $pekerjaan->kendaraan->nopol_kend ?? 'N/A' }} ({{ $pekerjaan->kendaraan->jenis_kend ?? '' }} {{ $pekerjaan->kendaraan->merk_kend ?? '' }})</p>
-                            <p><strong>Layanan:</strong> {{ $pekerjaan->layanan->nama_layanan ?? 'N/A' }}</p>
-                            <p><strong>Keterangan:</strong> {{ $pekerjaan->ket_kegiatan }}</p>
-                        </div>
-                        <div class="col-md-6 text-md-end">
-                            <p><strong>Lokasi Awal:</strong> {{ $pekerjaan->lok_mul_keg }}</p>
-                            <p><strong>Waktu Mulai:</strong> {{ $pekerjaan->wktu_mul_keg ? $pekerjaan->wktu_mul_keg->format('d-m-Y H:i:s') : 'N/A' }}</p>
-                            <p><strong>Status:</strong> <span class="badge bg-warning">Aktif</span></p>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Manual Time Input Section -->
-                <div class="row mb-3">
-                    <div class="col-md-12">
-                        <div class="card mb-3">
-                            <div class="card-header bg-success text-white">
-                                <i class="fas fa-clock me-1"></i> Waktu Selesai Pekerjaan
-                            </div>
-                            <div class="card-body">
-                                <div class="row">
-                                    <div class="col-md-6 mb-3">
-                                        <label for="manual_date" class="form-label">Tanggal <span class="text-danger">*</span></label>
-                                        <input type="date" class="form-control" id="manual_date" name="manual_date" value="{{ date('Y-m-d') }}" readonly required>
-                                    </div>
-                                    <div class="col-md-6 mb-3">
-                                        <label for="manual_time" class="form-label">Jam <span class="text-danger">*</span></label>
-                                        <input type="time" class="form-control" id="manual_time" name="manual_time" value="{{ date('H:i') }}" required>
-                                    </div>
-                                </div>
-                                <div class="alert alert-info mb-0">
-                                    <div class="d-flex align-items-center">
-                                        <i class="fas fa-info-circle me-3 fa-2x"></i>
-                                        <div>
-                                            <p class="mb-0">Masukkan tanggal dan waktu penyelesaian pekerjaan.</p>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Data Awal Recap -->
+                {{-- ===== BAGIAN DATA AWAL KENDARAAN ===== --}}
                 <div class="card mb-4">
-                    <div class="card-header bg-secondary text-white">
-                        <i class="fas fa-history me-1"></i> Rekapitulasi Data Awal
+                    <div class="card-header bg-warning text-dark">
+                        <i class="fas fa-car me-1"></i> Kondisi Awal Kendaraan <small>(saat berangkat)</small>
                     </div>
                     <div class="card-body">
                         <div class="row">
-                            <div class="col-md-3 mb-3">
-                                <label class="form-label">Kilometer Awal:</label>
-                                <p class="form-control-plaintext">{{ number_format($pekerjaan->km_awal_kend, 1) }} km</p>
+                            <div class="col-md-4 mb-3">
+                                <label for="km_awal_kend" class="form-label">Kilometer Awal <span class="text-danger">*</span></label>
+                                <div class="input-group">
+                                    <input type="number" class="form-control @error('km_awal_kend') is-invalid @enderror"
+                                        id="km_awal_kend" name="km_awal_kend" value="{{ old('km_awal_kend') }}" step="0.1" required>
+                                    <span class="input-group-text">km</span>
+                                </div>
+                                @error('km_awal_kend')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             </div>
-                            <div class="col-md-3 mb-3">
-                                <label class="form-label">BBM Awal:</label>
-                                <p class="form-control-plaintext">{{ $pekerjaan->bbm_awal }}</p>
+
+                            <div class="col-md-4 mb-3">
+                                <label class="form-label">BBM Awal <span class="text-danger">*</span></label>
+                                <!-- Hidden input stores percentage 0-100 -->
+                                <input type="hidden" id="bbm_awal" name="bbm_awal" value="{{ old('bbm_awal', 50) }}" required>
+                                @error('bbm_awal')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+                                <!-- Gauge rendered by JS -->
+                                <div id="gauge-awal-container" class="bbm-gauge-container">
+                                    <div class="gauge-loading text-muted small"><i class="fas fa-spinner fa-spin me-1"></i>Memuat gauge...</div>
+                                </div>
                             </div>
-                            <div class="col-md-3 mb-3">
-                                <label class="form-label">Saldo E-Toll Awal:</label>
-                                <p class="form-control-plaintext">Rp {{ number_format($pekerjaan->saldo_awal_etoll, 0, ',', '.') }}</p>
-                            </div>
-                            <div class="col-md-3 mb-3">
-                                <label class="form-label">Saldo Kas Awal:</label>
-                                <p class="form-control-plaintext">Rp {{ number_format($pekerjaan->saldo_kas_awal, 0, ',', '.') }}</p>
+
+                            <div class="col-md-4 mb-3">
+                                <label for="kebersihan_awal_kend" class="form-label">Kebersihan Awal <span class="text-danger">*</span></label>
+                                <select class="form-select @error('kebersihan_awal_kend') is-invalid @enderror" id="kebersihan_awal_kend" name="kebersihan_awal_kend" required>
+                                    <option value="" selected disabled>-- Pilih --</option>
+                                    <option value="SANGAT BERSIH" {{ old('kebersihan_awal_kend') == 'SANGAT BERSIH' ? 'selected' : '' }}>SANGAT BERSIH</option>
+                                    <option value="BERSIH" {{ old('kebersihan_awal_kend') == 'BERSIH' ? 'selected' : '' }}>BERSIH</option>
+                                    <option value="NORMAL" {{ old('kebersihan_awal_kend') == 'NORMAL' ? 'selected' : '' }}>NORMAL</option>
+                                    <option value="KOTOR" {{ old('kebersihan_awal_kend') == 'KOTOR' ? 'selected' : '' }}>KOTOR</option>
+                                    <option value="SANGAT KOTOR" {{ old('kebersihan_awal_kend') == 'SANGAT KOTOR' ? 'selected' : '' }}>SANGAT KOTOR</option>
+                                </select>
+                                @error('kebersihan_awal_kend')<div class="invalid-feedback">{{ $message }}</div>@enderror
                             </div>
                         </div>
+
+                        <div class="row">
+                            <div class="col-md-4 mb-3">
+                                <label for="saldo_awal_etoll" class="form-label">Saldo Awal E-Toll <span class="text-danger">*</span></label>
+                                <div class="input-group">
+                                    <span class="input-group-text">Rp</span>
+                                    <input type="number" class="form-control @error('saldo_awal_etoll') is-invalid @enderror"
+                                        id="saldo_awal_etoll" name="saldo_awal_etoll" value="{{ old('saldo_awal_etoll') }}" required>
+                                </div>
+                                @error('saldo_awal_etoll')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            </div>
+
+                            <div class="col-md-4 mb-3">
+                                <label for="saldo_kas_awal" class="form-label">Saldo Kas Awal <small class="text-muted">(opsional)</small></label>
+                                <div class="input-group">
+                                    <span class="input-group-text">Rp</span>
+                                    <input type="number" class="form-control @error('saldo_kas_awal') is-invalid @enderror"
+                                        id="saldo_kas_awal" name="saldo_kas_awal" value="{{ old('saldo_kas_awal') }}">
+                                </div>
+                                @error('saldo_kas_awal')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            </div>
+
+                            <div class="col-md-4 mb-3">
+                                <label for="catatan_awal_keg" class="form-label">Catatan Awal <small class="text-muted">(opsional)</small></label>
+                                <input type="text" class="form-control" id="catatan_awal_keg" name="catatan_awal_keg" value="{{ old('catatan_awal_keg') }}">
+                            </div>
+                        </div>
+
+                        <!-- Foto Awal -->
+                        <div class="row mt-2">
+                            <div class="col-12 mb-1"><small class="text-muted fw-bold">Foto Dokumentasi Awal (opsional)</small></div>
+                            <div class="col-md-4 mb-3">
+                                <label for="foto_abs_msk_1" class="form-label">Foto Kendaraan</label>
+                                <input type="file" class="form-control" id="foto_abs_msk_1" name="foto_abs_msk_1" accept="image/*" capture="camera">
+                            </div>
+                            <div class="col-md-4 mb-3">
+                                <label for="foto_abs_msk_2" class="form-label">Foto Saldo E-Toll</label>
+                                <input type="file" class="form-control" id="foto_abs_msk_2" name="foto_abs_msk_2" accept="image/*" capture="camera">
+                            </div>
+                            <div class="col-md-4 mb-3">
+                                <label for="foto_abs_msk_3" class="form-label">Foto Odometer</label>
+                                <input type="file" class="form-control" id="foto_abs_msk_3" name="foto_abs_msk_3" accept="image/*" capture="camera">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- ===== BAGIAN DATA AKHIR KENDARAAN ===== --}}
+                <div class="card mb-4">
+                    <div class="card-header bg-success text-white">
+                        <i class="fas fa-flag-checkered me-1"></i> Kondisi Akhir Kendaraan <small>(saat selesai)</small>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-4 mb-3">
+                                <label for="km_akhir_kend" class="form-label">Kilometer Akhir <span class="text-danger">*</span></label>
+                                <div class="input-group">
+                                    <input type="number" class="form-control @error('km_akhir_kend') is-invalid @enderror"
+                                        id="km_akhir_kend" name="km_akhir_kend" value="{{ old('km_akhir_kend') }}" step="0.1" required>
+                                    <span class="input-group-text">km</span>
+                                </div>
+                                @error('km_akhir_kend')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            </div>
+
+                            <div class="col-md-4 mb-3">
+                                <label class="form-label">BBM Akhir <span class="text-danger">*</span></label>
+                                <input type="hidden" id="bbm_akhir" name="bbm_akhir" value="{{ old('bbm_akhir', 50) }}" required>
+                                @error('bbm_akhir')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+                                <div id="gauge-akhir-container" class="bbm-gauge-container">
+                                    <div class="gauge-loading text-muted small"><i class="fas fa-spinner fa-spin me-1"></i>Memuat gauge...</div>
+                                </div>
+                            </div>
+
+                            <div class="col-md-4 mb-3">
+                                <label for="kebersihan_akhir_kend" class="form-label">Kebersihan Akhir <span class="text-danger">*</span></label>
+                                <select class="form-select @error('kebersihan_akhir_kend') is-invalid @enderror" id="kebersihan_akhir_kend" name="kebersihan_akhir_kend" required>
+                                    <option value="" selected disabled>-- Pilih --</option>
+                                    <option value="SANGAT BERSIH" {{ old('kebersihan_akhir_kend') == 'SANGAT BERSIH' ? 'selected' : '' }}>SANGAT BERSIH</option>
+                                    <option value="BERSIH" {{ old('kebersihan_akhir_kend') == 'BERSIH' ? 'selected' : '' }}>BERSIH</option>
+                                    <option value="NORMAL" {{ old('kebersihan_akhir_kend') == 'NORMAL' ? 'selected' : '' }}>NORMAL</option>
+                                    <option value="KOTOR" {{ old('kebersihan_akhir_kend') == 'KOTOR' ? 'selected' : '' }}>KOTOR</option>
+                                    <option value="SANGAT KOTOR" {{ old('kebersihan_akhir_kend') == 'SANGAT KOTOR' ? 'selected' : '' }}>SANGAT KOTOR</option>
+                                </select>
+                                @error('kebersihan_akhir_kend')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-4 mb-3">
+                                <label for="saldo_akhir_etoll" class="form-label">Saldo Akhir E-Toll <span class="text-danger">*</span></label>
+                                <div class="input-group">
+                                    <span class="input-group-text">Rp</span>
+                                    <input type="number" class="form-control @error('saldo_akhir_etoll') is-invalid @enderror"
+                                        id="saldo_akhir_etoll" name="saldo_akhir_etoll" value="{{ old('saldo_akhir_etoll') }}" required>
+                                </div>
+                                @error('saldo_akhir_etoll')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            </div>
+
+                            <div class="col-md-4 mb-3">
+                                <label for="saldo_kas_akhir" class="form-label">Saldo Kas Akhir <small class="text-muted">(opsional)</small></label>
+                                <div class="input-group">
+                                    <span class="input-group-text">Rp</span>
+                                    <input type="number" class="form-control @error('saldo_kas_akhir') is-invalid @enderror"
+                                        id="saldo_kas_akhir" name="saldo_kas_akhir" value="{{ old('saldo_kas_akhir') }}">
+                                </div>
+                                @error('saldo_kas_akhir')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            </div>
+
+                            <div class="col-md-4 mb-3">
+                                <label for="lok_sel_keg" class="form-label">Lokasi Akhir <small class="text-muted">(opsional)</small></label>
+                                <input type="text" class="form-control @error('lok_sel_keg') is-invalid @enderror"
+                                    id="lok_sel_keg" name="lok_sel_keg" value="{{ old('lok_sel_keg') }}" placeholder="Contoh: Rumah Pak Albert">
+                                @error('lok_sel_keg')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            </div>
+                        </div>
+
                         <div class="row">
                             <div class="col-md-12 mb-3">
-                                <label class="form-label">Kebersihan Awal Kendaraan:</label>
-                                <p class="form-control-plaintext">{{ $pekerjaan->kebersihan_awal_kend }}</p>
+                                <label for="catatan_akhir_keg" class="form-label">Catatan Akhir <small class="text-muted">(opsional)</small></label>
+                                <textarea class="form-control" id="catatan_akhir_keg" name="catatan_akhir_keg" rows="2">{{ old('catatan_akhir_keg') }}</textarea>
                             </div>
                         </div>
-                    </div>
-                </div>
 
-                <div class="row mb-3">
-                    <div class="col-md-6">
-                        <div class="card mb-3">
-                            <div class="card-header bg-primary text-white">
-                                <i class="fas fa-info-circle me-1"></i> Informasi Penyelesaian
-                            </div>
-                            <div class="card-body">
-                                <div class="form-group mb-3">
-                                    <label for="lok_sel_keg" class="form-label">Lokasi Selesai Kegiatan <span class="text-danger">*</span></label>
-                                    <textarea class="form-control @error('lok_sel_keg') is-invalid @enderror" id="lok_sel_keg" name="lok_sel_keg" rows="3" required>{{ old('lok_sel_keg') }}</textarea>
-                                    @error('lok_sel_keg')
-                                    <div class="invalid-feedback">{{ $message }}</div>
-                                    @enderror
-                                </div>
-
-                                <div class="form-group mb-3">
-                                    <label for="catatan_akhir_keg" class="form-label">Catatan Akhir Kegiatan</label>
-                                    <textarea class="form-control @error('catatan_akhir_keg') is-invalid @enderror" id="catatan_akhir_keg" name="catatan_akhir_keg" rows="3">{{ old('catatan_akhir_keg') }}</textarea>
-                                    @error('catatan_akhir_keg')
-                                    <div class="invalid-feedback">{{ $message }}</div>
-                                    @enderror
-                                </div>
-
-                                <!-- Usage Stats -->
-                                <div class="alert alert-light border mb-0">
-                                    <h6 class="alert-heading">Ringkasan Penggunaan:</h6>
-                                    <div class="row">
-                                        <div class="col-md-4">
-                                            <small class="text-muted d-block">Jarak Tempuh:</small>
-                                            <span id="km_usage">-- km</span>
-                                        </div>
-                                        <div class="col-md-4">
-                                            <small class="text-muted d-block">Penggunaan E-Toll:</small>
-                                            <span id="etoll_usage">Rp --</span>
-                                        </div>
-                                        <div class="col-md-4">
-                                            <small class="text-muted d-block">Penggunaan Kas:</small>
-                                            <span id="kas_usage">Rp --</span>
-                                        </div>
-                                    </div>
-                                </div>
+                        <!-- Ringkasan otomatis -->
+                        <div class="alert alert-light border mt-2 mb-3" id="summary-box" style="display:none;">
+                            <strong>Ringkasan Penggunaan:</strong>
+                            <div class="row mt-2">
+                                <div class="col-md-3"><small class="text-muted">Jarak Tempuh:</small><br><span id="km_usage" class="fw-bold">--</span></div>
+                                <div class="col-md-3"><small class="text-muted">Konsumsi BBM:</small><br><span id="bbm_usage" class="fw-bold text-warning">--</span></div>
+                                <div class="col-md-3"><small class="text-muted">Penggunaan E-Toll:</small><br><span id="etoll_usage" class="fw-bold">--</span></div>
+                                <div class="col-md-3"><small class="text-muted">Penggunaan Kas:</small><br><span id="kas_usage" class="fw-bold">--</span></div>
                             </div>
                         </div>
-                    </div>
 
-                    <div class="col-md-6">
-                        <div class="card mb-3">
-                            <div class="card-header bg-primary text-white">
-                                <i class="fas fa-car me-1"></i> Data Kondisi Akhir Kendaraan
+                        <!-- Foto Akhir -->
+                        <div class="row mt-2">
+                            <div class="col-12 mb-1"><small class="text-muted fw-bold">Foto Dokumentasi Akhir (opsional)</small></div>
+                            <div class="col-md-4 mb-3">
+                                <label for="foto_abs_plg_1" class="form-label">Foto Kendaraan</label>
+                                <input type="file" class="form-control" id="foto_abs_plg_1" name="foto_abs_plg_1" accept="image/*" capture="camera">
                             </div>
-                            <div class="card-body">
-                                <div class="row">
-                                    <div class="col-md-6">
-                                        <div class="form-group mb-3">
-                                            <label for="km_akhir_kend" class="form-label">Kilometer Akhir <span class="text-danger">*</span></label>
-                                            <div class="input-group">
-                                                <input type="number" class="form-control @error('km_akhir_kend') is-invalid @enderror" id="km_akhir_kend" name="km_akhir_kend" value="{{ old('km_akhir_kend') }}" step="0.1" min="{{ $pekerjaan->km_awal_kend }}" required>
-                                                <span class="input-group-text">km</span>
-                                            </div>
-                                            @error('km_akhir_kend')
-                                            <div class="invalid-feedback">{{ $message }}</div>
-                                            @enderror
-                                            <small class="text-muted">Min: {{ number_format($pekerjaan->km_awal_kend, 1) }} km</small>
-                                        </div>
-                                    </div>
-                                    <div class="col-md-6">
-                                        <div class="form-group mb-3">
-                                            <label for="bbm_akhir" class="form-label">BBM Akhir <span class="text-danger">*</span></label>
-                                            <select class="form-select @error('bbm_akhir') is-invalid @enderror" id="bbm_akhir" name="bbm_akhir" required>
-                                                <option value="" selected disabled>-- Pilih BBM --</option>
-                                                <option value="Kosong" {{ old('bbm_akhir') == 'Kosong' ? 'selected' : '' }}>Kosong</option>
-                                                <option value="1/4" {{ old('bbm_akhir') == '1/4' ? 'selected' : '' }}>1/4</option>
-                                                <option value="1/2" {{ old('bbm_akhir') == '1/2' ? 'selected' : '' }}>1/2</option>
-                                                <option value="3/4" {{ old('bbm_akhir') == '3/4' ? 'selected' : '' }}>3/4</option>
-                                                <option value="Full" {{ old('bbm_akhir') == 'Full' ? 'selected' : '' }}>Full</option>
-                                            </select>
-                                            @error('bbm_akhir')
-                                            <div class="invalid-feedback">{{ $message }}</div>
-                                            @enderror
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div class="row">
-                                    <div class="col-md-6">
-                                        <div class="form-group mb-3">
-                                            <label for="saldo_akhir_etoll" class="form-label">Saldo Akhir E-Toll <span class="text-danger">*</span></label>
-                                            <div class="input-group">
-                                                <span class="input-group-text">Rp</span>
-                                                <input type="number" class="form-control @error('saldo_akhir_etoll') is-invalid @enderror" id="saldo_akhir_etoll" name="saldo_akhir_etoll" value="{{ old('saldo_akhir_etoll') }}" required>
-                                            </div>
-                                            @error('saldo_akhir_etoll')
-                                            <div class="invalid-feedback">{{ $message }}</div>
-                                            @enderror
-                                        </div>
-                                    </div>
-                                    <div class="col-md-6">
-                                        <div class="form-group mb-3">
-                                            <label for="saldo_kas_akhir" class="form-label">Saldo Kas Akhir <span class="text-danger">*</span></label>
-                                            <div class="input-group">
-                                                <span class="input-group-text">Rp</span>
-                                                <input type="number" class="form-control @error('saldo_kas_akhir') is-invalid @enderror" id="saldo_kas_akhir" name="saldo_kas_akhir" value="{{ old('saldo_kas_akhir') }}" required>
-                                            </div>
-                                            @error('saldo_kas_akhir')
-                                            <div class="invalid-feedback">{{ $message }}</div>
-                                            @enderror
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div class="form-group mb-3">
-                                    <label for="kebersihan_akhir_kend" class="form-label">Kebersihan Akhir Kendaraan <span class="text-danger">*</span></label>
-                                    <select class="form-select @error('kebersihan_akhir_kend') is-invalid @enderror" id="kebersihan_akhir_kend" name="kebersihan_akhir_kend" required>
-                                        <option value="" selected disabled>-- Pilih Kebersihan --</option>
-                                        <option value="SANGAT BERSIH" {{ old('kebersihan_akhir_kend') == 'SANGAT BERSIH' ? 'selected' : '' }}>SANGAT BERSIH</option>
-                                        <option value="BERSIH" {{ old('kebersihan_akhir_kend') == 'BERSIH' ? 'selected' : '' }}>BERSIH</option>
-                                        <option value="NORMAL" {{ old('kebersihan_akhir_kend') == 'NORMAL' ? 'selected' : '' }}>NORMAL</option>
-                                        <option value="KOTOR" {{ old('kebersihan_akhir_kend') == 'KOTOR' ? 'selected' : '' }}>KOTOR</option>
-                                        <option value="SANGAT KOTOR" {{ old('kebersihan_akhir_kend') == 'SANGAT KOTOR' ? 'selected' : '' }}>SANGAT KOTOR</option>
-                                    </select>
-                                    @error('kebersihan_akhir_kend')
-                                    <div class="invalid-feedback">{{ $message }}</div>
-                                    @enderror
-                                </div>
+                            <div class="col-md-4 mb-3">
+                                <label for="foto_abs_plg_2" class="form-label">Foto Saldo E-Toll</label>
+                                <input type="file" class="form-control" id="foto_abs_plg_2" name="foto_abs_plg_2" accept="image/*" capture="camera">
+                            </div>
+                            <div class="col-md-4 mb-3">
+                                <label for="foto_abs_plg_3" class="form-label">Foto Odometer</label>
+                                <input type="file" class="form-control" id="foto_abs_plg_3" name="foto_abs_plg_3" accept="image/*" capture="camera">
                             </div>
                         </div>
-                    </div>
-                </div>
 
-                <!-- Dokumentasi Akhir -->
-                <div class="card mb-4">
-                    <div class="card-header bg-info text-white">
-                        <i class="fas fa-camera me-1"></i> Foto Dokumentasi Akhir
-                    </div>
-                    <div class="card-body">
-                        <div class="row">
-                            <div class="col-md-4">
-                                <div class="form-group mb-3">
-                                    <label for="foto_abs_plg_1" class="form-label">Foto Kendaraan <span class="text-danger">*</span></label>
-                                    <input type="file" class="form-control @error('foto_abs_plg_1') is-invalid @enderror" id="foto_abs_plg_1" name="foto_abs_plg_1" accept="image/*" capture="camera">
-                                    @error('foto_abs_plg_1')
-                                    <div class="invalid-feedback">{{ $message }}</div>
-                                    @enderror
-                                </div>
-                            </div>
-
-                            <div class="col-md-4">
-                                <div class="form-group mb-3">
-                                    <label for="foto_abs_plg_2" class="form-label">Foto Saldo E-Tol</label>
-                                    <input type="file" class="form-control @error('foto_abs_plg_2') is-invalid @enderror" id="foto_abs_plg_2" name="foto_abs_plg_2" accept="image/*" capture="camera">
-                                    @error('foto_abs_plg_2')
-                                    <div class="invalid-feedback">{{ $message }}</div>
-                                    @enderror
-                                </div>
-                            </div>
-
-                            <div class="col-md-4">
-                                <div class="form-group mb-3">
-                                    <label for="foto_abs_plg_3" class="form-label">Foto Odometer</label>
-                                    <input type="file" class="form-control @error('foto_abs_plg_3') is-invalid @enderror" id="foto_abs_plg_3" name="foto_abs_plg_3" accept="image/*" capture="camera">
-                                    @error('foto_abs_plg_3')
-                                    <div class="invalid-feedback">{{ $message }}</div>
-                                    @enderror
-                                </div>
-                            </div>
+                        <!-- Waktu selesai otomatis -->
+                        <div class="alert alert-secondary mb-0">
+                            <i class="fas fa-clock me-1"></i> Waktu selesai akan dicatat otomatis saat Anda menekan tombol selesaikan.
                         </div>
                     </div>
                 </div>
@@ -281,7 +251,7 @@
                     <a href="{{ route('pekerjaan.index') }}" class="btn btn-secondary">
                         <i class="fas fa-arrow-left me-1"></i> Kembali
                     </a>
-                    <button type="submit" class="btn btn-success">
+                    <button type="submit" class="btn btn-success btn-lg">
                         <i class="fas fa-check-circle me-1"></i> Selesaikan Pekerjaan
                     </button>
                 </div>
@@ -292,65 +262,278 @@
 @endsection
 
 @push('scripts')
+<style>
+/* ---- BBM Gauge common ---- */
+.bbm-gauge-container { user-select: none; }
+
+/* ---- Digital gauge ---- */
+.gauge-digital { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 0; }
+.gauge-digital .gauge-bar-track {
+    width: 48px; height: 160px;
+    background: #1a1a2e;
+    border-radius: 8px;
+    border: 2px solid #334155;
+    position: relative;
+    overflow: hidden;
+    cursor: pointer;
+}
+.gauge-digital .gauge-bar-fill {
+    position: absolute; bottom: 0; left: 0; right: 0;
+    background: linear-gradient(to top, #ef4444, #f59e0b, #22c55e);
+    border-radius: 0 0 6px 6px;
+    transition: height 0.2s;
+}
+.gauge-digital .gauge-bar-track .gauge-labels {
+    position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+    display: flex; flex-direction: column; justify-content: space-between;
+    padding: 4px 0; pointer-events: none;
+}
+.gauge-digital .gauge-labels span {
+    font-size: 10px; color: rgba(255,255,255,0.6);
+    text-align: center; line-height: 1; font-weight: 600;
+}
+.gauge-digital .gauge-drag-handle {
+    position: absolute; left: -6px; right: -6px; height: 6px;
+    background: #fff; border-radius: 3px; cursor: grab; z-index: 2;
+    box-shadow: 0 0 6px rgba(255,255,255,0.8);
+}
+.gauge-digital .gauge-drag-handle:active { cursor: grabbing; }
+.gauge-digital .gauge-value-label {
+    font-size: 13px; font-weight: 700; color: #1e293b;
+    background: #f1f5f9; border-radius: 6px; padding: 2px 10px;
+}
+.gauge-digital .gauge-liter-label { font-size: 11px; color: #64748b; }
+
+/* ---- Analog gauge (needle) ---- */
+.gauge-analog { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px 0; }
+.gauge-analog svg { overflow: visible; cursor: pointer; }
+.gauge-analog .gauge-value-label {
+    font-size: 13px; font-weight: 700; color: #1e293b;
+    background: #f1f5f9; border-radius: 6px; padding: 2px 10px;
+}
+.gauge-analog .gauge-liter-label { font-size: 11px; color: #64748b; }
+</style>
+
 <script>
-    $(document).ready(function() {
-        // Set current date and time in the manual inputs
-        var now = new Date();
-        var year = now.getFullYear();
-        var month = String(now.getMonth() + 1).padStart(2, '0');
-        var day = String(now.getDate()).padStart(2, '0');
-        var hours = String(now.getHours()).padStart(2, '0');
-        var minutes = String(now.getMinutes()).padStart(2, '0');
+/* ======================================================
+   BBM Gauge Widget — works for both digital and analog
+   ====================================================== */
 
-        // Set default values for date and time inputs
-        var dateString = year + '-' + month + '-' + day;
-        var timeString = hours + ':' + minutes;
+const BBM = {
+    jenis: 'digital',
+    kapasitas: 50,
 
-        $('#manual_date').val(dateString);
-        $('#manual_time').val(timeString);
+    init(jenis, kapasitas) {
+        this.jenis = jenis;
+        this.kapasitas = parseFloat(kapasitas) || 50;
+        this.renderGauge('awal', parseInt($('#bbm_awal').val()) || 50);
+        this.renderGauge('akhir', parseInt($('#bbm_akhir').val()) || 50);
+    },
 
-        // Add hidden input for km awal
-        $('<input>').attr({
-            type: 'hidden',
-            id: 'km_awal_hidden',
-            value: '{{ $pekerjaan->km_awal_kend }}'
-        }).appendTo('form');
+    pctToLabel(pct) {
+        if (pct <= 2)  return 'Kosong (E)';
+        if (pct <= 15) return '1/8';
+        if (pct <= 30) return '1/4';
+        if (pct <= 45) return '3/8';
+        if (pct <= 55) return '1/2';
+        if (pct <= 68) return '5/8';
+        if (pct <= 80) return '3/4';
+        if (pct <= 92) return '7/8';
+        return 'Full (F)';
+    },
 
-        // Auto-calculate usage values
-        function calculateUsage() {
-            var kmAwal = parseFloat('{{ $pekerjaan->km_awal_kend }}') || 0;
-            var kmAkhir = parseFloat($('#km_akhir_kend').val()) || 0;
-            var kmUsage = kmAkhir - kmAwal;
+    pctToLiters(pct) {
+        return ((pct / 100) * this.kapasitas).toFixed(1);
+    },
 
-            if(kmUsage >= 0) {
-                $('#km_usage').text(kmUsage.toFixed(1) + ' km');
-            } else {
-                $('#km_usage').text('Error: Kilometer akhir < kilometer awal');
-            }
+    renderGauge(which, initPct) {
+        const container = document.getElementById('gauge-' + which + '-container');
+        if (!container) return;
+        if (this.jenis === 'jarum') {
+            this._renderAnalog(container, which, initPct);
+        } else {
+            this._renderDigital(container, which, initPct);
+        }
+    },
 
-            var etollAwal = parseFloat('{{ $pekerjaan->saldo_awal_etoll }}') || 0;
-            var etollAkhir = parseFloat($('#saldo_akhir_etoll').val()) || 0;
-            var etollUsage = etollAwal - etollAkhir;
+    _updateHidden(which, pct) {
+        $('#bbm_' + which).val(pct);
+        calculateUsage();
+    },
 
-            if(etollUsage >= 0) {
-                $('#etoll_usage').text('Rp ' + etollUsage.toLocaleString('id-ID'));
-            } else {
-                $('#etoll_usage').text('Rp ' + etollUsage.toLocaleString('id-ID') + ' (isi ulang)');
-            }
+    /* ── Digital bar gauge ──────────────────────────────── */
+    _renderDigital(container, which, initPct) {
+        container.innerHTML = `
+        <div class="gauge-digital" id="dg-${which}">
+            <div class="gauge-bar-track" id="dg-track-${which}">
+                <div class="gauge-bar-fill" id="dg-fill-${which}" style="height:${initPct}%"></div>
+                <div class="gauge-drag-handle" id="dg-handle-${which}" style="bottom:calc(${initPct}% - 3px)"></div>
+                <div class="gauge-labels">
+                    <span>F</span><span>3/4</span><span>1/2</span><span>1/4</span><span>E</span>
+                </div>
+            </div>
+            <div class="gauge-value-label" id="dg-label-${which}">${this.pctToLabel(initPct)}</div>
+            <div class="gauge-liter-label" id="dg-liter-${which}">≈ ${this.pctToLiters(initPct)} L</div>
+        </div>`;
 
-            var kasAwal = parseFloat('{{ $pekerjaan->saldo_kas_awal }}') || 0;
-            var kasAkhir = parseFloat($('#saldo_kas_akhir').val()) || 0;
-            var kasUsage = kasAwal - kasAkhir;
+        const track  = document.getElementById('dg-track-' + which);
+        const fill   = document.getElementById('dg-fill-' + which);
+        const handle = document.getElementById('dg-handle-' + which);
+        let dragging = false;
 
-            if(kasUsage >= 0) {
-                $('#kas_usage').text('Rp ' + kasUsage.toLocaleString('id-ID'));
-            } else {
-                $('#kas_usage').text('Rp ' + kasUsage.toLocaleString('id-ID') + ' (tambahan)');
-            }
+        const updateFromY = (clientY) => {
+            const rect = track.getBoundingClientRect();
+            let pct = Math.round(((rect.bottom - clientY) / rect.height) * 100);
+            pct = Math.max(0, Math.min(100, pct));
+            fill.style.height = pct + '%';
+            handle.style.bottom = 'calc(' + pct + '% - 3px)';
+            document.getElementById('dg-label-' + which).textContent = this.pctToLabel(pct);
+            document.getElementById('dg-liter-' + which).textContent = '≈ ' + this.pctToLiters(pct) + ' L';
+            this._updateHidden(which, pct);
+        };
+
+        // Drag on handle
+        handle.addEventListener('mousedown', (e) => { dragging = true; e.preventDefault(); });
+        handle.addEventListener('touchstart', (e) => { dragging = true; }, { passive: true });
+        document.addEventListener('mousemove', (e) => { if (dragging) updateFromY(e.clientY); });
+        document.addEventListener('touchmove', (e) => { if (dragging) updateFromY(e.touches[0].clientY); }, { passive: true });
+        document.addEventListener('mouseup',  () => { dragging = false; });
+        document.addEventListener('touchend', () => { dragging = false; });
+        // Click anywhere on track
+        track.addEventListener('click', (e) => { if (!dragging) updateFromY(e.clientY); });
+    },
+
+    /* ── Analog needle gauge ────────────────────────────── */
+    _renderAnalog(container, which, initPct) {
+        const W = 180, H = 110;
+        const cx = 90, cy = 100, r = 72;
+        // Arc from -210° to -30° (left to right, 180° sweep)
+        const startDeg = -210, endDeg = -30;
+
+        const degToXY = (deg) => {
+            const rad = (deg * Math.PI) / 180;
+            return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
+        };
+
+        const arcPath = () => {
+            const s = degToXY(startDeg), e = degToXY(endDeg);
+            return `M ${s.x} ${s.y} A ${r} ${r} 0 1 1 ${e.x} ${e.y}`;
+        };
+
+        const needleDeg = (pct) => startDeg + (pct / 100) * (endDeg - startDeg);
+        const needlePath = (pct) => {
+            const deg = needleDeg(pct);
+            const rad = (deg * Math.PI) / 180;
+            const tip = { x: cx + (r - 10) * Math.cos(rad), y: cy + (r - 10) * Math.sin(rad) };
+            const base1 = { x: cx + 7 * Math.cos(rad + Math.PI/2), y: cy + 7 * Math.sin(rad + Math.PI/2) };
+            const base2 = { x: cx + 7 * Math.cos(rad - Math.PI/2), y: cy + 7 * Math.sin(rad - Math.PI/2) };
+            return `M ${base1.x} ${base1.y} L ${tip.x} ${tip.y} L ${base2.x} ${base2.y} Z`;
+        };
+
+        // zone arcs
+        const zonePath = (fromPct, toPct) => {
+            const s = degToXY(needleDeg(fromPct));
+            const e = degToXY(needleDeg(toPct));
+            const large = (toPct - fromPct) > 50 ? 1 : 0;
+            return `M ${s.x} ${s.y} A ${r} ${r} 0 ${large} 1 ${e.x} ${e.y}`;
+        };
+
+        container.innerHTML = `
+        <div class="gauge-analog" id="ag-${which}">
+            <svg width="${W}" height="${H}" id="ag-svg-${which}" viewBox="0 0 ${W} ${H}">
+                <!-- Background arc -->
+                <path d="${arcPath()}" fill="none" stroke="#e2e8f0" stroke-width="14" stroke-linecap="round"/>
+                <!-- Zone: red (E=0..25) -->
+                <path d="${zonePath(0,25)}" fill="none" stroke="#ef4444" stroke-width="14" stroke-linecap="round" opacity="0.8"/>
+                <!-- Zone: yellow (25..60) -->
+                <path d="${zonePath(25,60)}" fill="none" stroke="#f59e0b" stroke-width="14" stroke-linecap="round" opacity="0.8"/>
+                <!-- Zone: green (60..100) -->
+                <path d="${zonePath(60,100)}" fill="none" stroke="#22c55e" stroke-width="14" stroke-linecap="round" opacity="0.8"/>
+                <!-- E / F labels -->
+                <text x="${degToXY(startDeg).x - 4}" y="${degToXY(startDeg).y + 4}" font-size="11" fill="#ef4444" font-weight="700" text-anchor="middle">E</text>
+                <text x="${degToXY(endDeg).x + 4}" y="${degToXY(endDeg).y + 4}" font-size="11" fill="#22c55e" font-weight="700" text-anchor="middle">F</text>
+                <!-- Needle -->
+                <path d="${needlePath(initPct)}" id="ag-needle-${which}" fill="#1e293b"/>
+                <circle cx="${cx}" cy="${cy}" r="6" fill="#334155"/>
+            </svg>
+            <div class="gauge-value-label" id="ag-label-${which}">${this.pctToLabel(initPct)}</div>
+            <div class="gauge-liter-label" id="ag-liter-${which}">≈ ${this.pctToLiters(initPct)} L</div>
+        </div>`;
+
+        const svg    = document.getElementById('ag-svg-' + which);
+        const needle = document.getElementById('ag-needle-' + which);
+        let dragging = false;
+
+        const updateFromXY = (clientX, clientY) => {
+            const rect = svg.getBoundingClientRect();
+            const scaleX = W / rect.width;
+            const scaleY = H / rect.height;
+            const svgX = (clientX - rect.left) * scaleX;
+            const svgY = (clientY - rect.top)  * scaleY;
+            const angle = Math.atan2(svgY - cy, svgX - cx) * 180 / Math.PI;
+            // Clamp angle to arc range
+            let clamped = Math.max(startDeg, Math.min(endDeg, angle));
+            let pct = Math.round(((clamped - startDeg) / (endDeg - startDeg)) * 100);
+            pct = Math.max(0, Math.min(100, pct));
+            needle.setAttribute('d', needlePath(pct));
+            document.getElementById('ag-label-' + which).textContent = this.pctToLabel(pct);
+            document.getElementById('ag-liter-' + which).textContent  = '≈ ' + this.pctToLiters(pct) + ' L';
+            this._updateHidden(which, pct);
+        };
+
+        svg.addEventListener('mousedown', (e) => { dragging = true; updateFromXY(e.clientX, e.clientY); });
+        svg.addEventListener('touchstart', (e) => { dragging = true; updateFromXY(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+        document.addEventListener('mousemove', (e) => { if (dragging) updateFromXY(e.clientX, e.clientY); });
+        document.addEventListener('touchmove', (e) => { if (dragging) updateFromXY(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+        document.addEventListener('mouseup',  () => { dragging = false; });
+        document.addEventListener('touchend', () => { dragging = false; });
+    }
+};
+
+function calculateUsage() {
+    var kmAwal   = parseFloat($('#km_awal_kend').val()) || 0;
+    var kmAkhir  = parseFloat($('#km_akhir_kend').val()) || 0;
+    var etollAwal  = parseFloat($('#saldo_awal_etoll').val()) || 0;
+    var etollAkhir = parseFloat($('#saldo_akhir_etoll').val()) || 0;
+    var kasAwal  = parseFloat($('#saldo_kas_awal').val()) || 0;
+    var kasAkhir = parseFloat($('#saldo_kas_akhir').val()) || 0;
+    var bbmAwal  = parseFloat($('#bbm_awal').val()) || 0;
+    var bbmAkhir = parseFloat($('#bbm_akhir').val()) || 0;
+
+    if (kmAwal > 0 && kmAkhir > 0) {
+        var kmDiff = kmAkhir - kmAwal;
+        $('#km_usage').text(kmDiff >= 0 ? kmDiff.toFixed(1) + ' km' : 'Periksa kembali');
+
+        // BBM consumption in liters
+        var kapasitas = BBM.kapasitas;
+        var bbmDiffLiter = ((bbmAwal - bbmAkhir) / 100) * kapasitas;
+        if (bbmDiffLiter > 0) {
+            $('#bbm_usage').text('≈ ' + bbmDiffLiter.toFixed(1) + ' L');
+        } else if (bbmDiffLiter < 0) {
+            $('#bbm_usage').text('Diisi +' + Math.abs(bbmDiffLiter).toFixed(1) + ' L');
+        } else {
+            $('#bbm_usage').text('Tidak ada perubahan');
         }
 
-        // Add event listeners to calculate usage
-        $('#km_akhir_kend, #saldo_akhir_etoll, #saldo_kas_akhir').on('input', calculateUsage);
-    });
+        var etollDiff = etollAwal - etollAkhir;
+        $('#etoll_usage').text('Rp ' + etollDiff.toLocaleString('id-ID'));
+
+        var kasDiff = kasAwal - kasAkhir;
+        $('#kas_usage').text(kasAwal > 0 ? 'Rp ' + kasDiff.toLocaleString('id-ID') : '-');
+
+        $('#summary-box').show();
+    }
+}
+
+$(document).ready(function() {
+    // Read vehicle BBM config from the form data attributes
+    var $form = $('form[data-jenis-spedo]');
+    var jenis    = $form.data('jenis-spedo')   || 'digital';
+    var kapasitas = $form.data('kapasitas-bbm') || 50;
+
+    BBM.init(jenis, kapasitas);
+
+    $('#km_awal_kend, #km_akhir_kend, #saldo_awal_etoll, #saldo_akhir_etoll, #saldo_kas_awal, #saldo_kas_akhir').on('input', calculateUsage);
+});
 </script>
 @endpush

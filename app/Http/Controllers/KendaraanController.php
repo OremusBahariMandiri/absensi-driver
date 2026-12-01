@@ -69,13 +69,18 @@ class KendaraanController extends Controller
     public function store(Request $request)
     {
         $request->validate([
-            'nopol_kend' => 'required',
-            'jenis_kend' => 'required',
-            'merk_kend' => 'required',
+            'nopol_kend'   => 'required',
+            'jenis_kend'   => 'required',
+            'merk_kend'    => 'required',
+            'jenis_spedo'  => 'required|in:digital,jarum',
+            'kapasitas_bbm'=> 'required|numeric|min:1',
         ], [
-            'nopol_kend.required' => 'Nomor polisi kendaraan harus diisi',
-            'jenis_kend.required' => 'Jenis kendaraan harus diisi',
-            'merk_kend.required' => 'Merk kendaraan harus diisi',
+            'nopol_kend.required'    => 'Nomor polisi kendaraan harus diisi',
+            'jenis_kend.required'    => 'Jenis kendaraan harus diisi',
+            'merk_kend.required'     => 'Merk kendaraan harus diisi',
+            'jenis_spedo.required'   => 'Jenis speedometer harus dipilih',
+            'kapasitas_bbm.required' => 'Kapasitas tangki BBM harus diisi',
+            'kapasitas_bbm.min'      => 'Kapasitas tangki minimal 1 liter',
         ]);
 
         // Generate ID if not present
@@ -86,11 +91,13 @@ class KendaraanController extends Controller
         }
 
         Kendaraan::create([
-            'id_kode' => $idKode,
-            'nopol_kend' => $request->nopol_kend,
-            'jenis_kend' => $request->jenis_kend,
-            'merk_kend' => $request->merk_kend,
-            'created_by' => auth()->user()->id_kode ?? null,
+            'id_kode'       => $idKode,
+            'nopol_kend'    => $request->nopol_kend,
+            'jenis_kend'    => $request->jenis_kend,
+            'merk_kend'     => $request->merk_kend,
+            'jenis_spedo'   => $request->jenis_spedo,
+            'kapasitas_bbm' => $request->kapasitas_bbm,
+            'created_by'    => auth()->user()->id_kode ?? null,
         ]);
 
         return redirect()->route('kendaraan.index')
@@ -114,20 +121,27 @@ class KendaraanController extends Controller
         $kendaraan = Kendaraan::findOrFail($id);
 
         $request->validate([
-            'nopol_kend' => 'required',
-            'jenis_kend' => 'required',
-            'merk_kend' => 'required',
+            'nopol_kend'   => 'required',
+            'jenis_kend'   => 'required',
+            'merk_kend'    => 'required',
+            'jenis_spedo'  => 'required|in:digital,jarum',
+            'kapasitas_bbm'=> 'required|numeric|min:1',
         ], [
-            'nopol_kend.required' => 'Nomor polisi kendaraan harus diisi',
-            'jenis_kend.required' => 'Jenis kendaraan harus diisi',
-            'merk_kend.required' => 'Merk kendaraan harus diisi',
+            'nopol_kend.required'    => 'Nomor polisi kendaraan harus diisi',
+            'jenis_kend.required'    => 'Jenis kendaraan harus diisi',
+            'merk_kend.required'     => 'Merk kendaraan harus diisi',
+            'jenis_spedo.required'   => 'Jenis speedometer harus dipilih',
+            'kapasitas_bbm.required' => 'Kapasitas tangki BBM harus diisi',
+            'kapasitas_bbm.min'      => 'Kapasitas tangki minimal 1 liter',
         ]);
 
         $kendaraan->update([
-            'nopol_kend' => $request->nopol_kend,
-            'jenis_kend' => $request->jenis_kend,
-            'merk_kend' => $request->merk_kend,
-            'updated_by' => auth()->user()->id_kode ?? null,
+            'nopol_kend'    => $request->nopol_kend,
+            'jenis_kend'    => $request->jenis_kend,
+            'merk_kend'     => $request->merk_kend,
+            'jenis_spedo'   => $request->jenis_spedo,
+            'kapasitas_bbm' => $request->kapasitas_bbm,
+            'updated_by'    => auth()->user()->id_kode ?? null,
         ]);
 
         return redirect()->route('kendaraan.index')
@@ -148,5 +162,19 @@ class KendaraanController extends Controller
 
         return redirect()->route('kendaraan.index')
             ->with('success', 'Data kendaraan berhasil dihapus.');
+    }
+
+    /**
+     * API: return BBM-related info for a vehicle (for the gauge JS)
+     */
+    public function bbmInfo($id)
+    {
+        $kendaraan = Kendaraan::findOrFail($id);
+        return response()->json([
+            'id_kode'       => $kendaraan->id_kode,
+            'nopol_kend'    => $kendaraan->nopol_kend,
+            'jenis_spedo'   => $kendaraan->jenis_spedo,
+            'kapasitas_bbm' => (float) $kendaraan->kapasitas_bbm,
+        ]);
     }
 }

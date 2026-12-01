@@ -26,6 +26,8 @@ class Kendaraan extends Model
         'nopol_kend',
         'jenis_kend',
         'merk_kend',
+        'jenis_spedo',
+        'kapasitas_bbm',
         'created_by',
         'updated_by'
     ];
@@ -37,6 +39,7 @@ class Kendaraan extends Model
      */
     protected $casts = [
         'jenis_kend' => 'string',
+        'kapasitas_bbm' => 'decimal:2',
     ];
 
     /**

@@ -64,6 +64,34 @@
                     </div>
                 </div>
 
+
+                <div class="mb-3 row">
+                    <label for="jenis_spedo" class="col-sm-2 col-form-label">Jenis Speedometer <span class="text-danger">*</span></label>
+                    <div class="col-sm-10">
+                        <select class="form-select @error('jenis_spedo') is-invalid @enderror" id="jenis_spedo" name="jenis_spedo" required>
+                            <option value="">-- Pilih Jenis --</option>
+                            <option value="digital" {{ old('jenis_spedo', $kendaraan->jenis_spedo ?? '') == 'digital' ? 'selected' : '' }}>Digital (Bar)</option>
+                            <option value="jarum" {{ old('jenis_spedo', $kendaraan->jenis_spedo ?? '') == 'jarum' ? 'selected' : '' }}>Jarum (Analog)</option>
+                        </select>
+                        @error('jenis_spedo')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        <small class="form-text text-muted">Menentukan tampilan gauge BBM pada form pekerjaan.</small>
+                    </div>
+                </div>
+
+                <div class="mb-3 row">
+                    <label for="kapasitas_bbm" class="col-sm-2 col-form-label">Kapasitas Tangki <span class="text-danger">*</span></label>
+                    <div class="col-sm-10">
+                        <div class="input-group">
+                            <input type="number" step="0.5" min="1" max="200"
+                                class="form-control @error('kapasitas_bbm') is-invalid @enderror"
+                                id="kapasitas_bbm" name="kapasitas_bbm"
+                                value="{{ old('kapasitas_bbm', $kendaraan->kapasitas_bbm ?? 50) }}" required>
+                            <span class="input-group-text">Liter</span>
+                        </div>
+                        @error('kapasitas_bbm')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        <small class="form-text text-muted">Kapasitas penuh tangki bahan bakar kendaraan.</small>
+                    </div>
+                </div>
                 <div class="row mt-4">
                     <div class="col-sm-2"></div>
                     <div class="col-sm-10">
