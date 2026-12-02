@@ -405,56 +405,69 @@ const BBM = {
 
     /* ── Analog needle gauge ────────────────────────────── */
     _renderAnalog(container, which, initPct) {
-        const W = 180, H = 110;
-        const cx = 90, cy = 100, r = 72;
-        // Arc from -210° to -30° (left to right, 180° sweep)
-        const startDeg = -210, endDeg = -30;
+        const W = 220, H = 130;
+        const cx = 110, cy = 112, r = 88;
+        //
+        // Gauge tidur (arch / setengah lingkaran ATAS):
+        //   E = kiri  (deg = -180°) → titik (cx-r, cy)
+        //   F = kanan (deg =    0°) → titik (cx+r, cy)
+        //   Puncak arch di deg = -90° → titik (cx, cy-r) [atas di SVG]
+        //
+        // Kunci SVG: sweep=1 (CW di layar) dari kiri ke kanan → lewat ATAS → arch ✓
+        //            sweep=0 dari kiri ke kanan → lewat BAWAH → U (salah)
+        //
+        // atan2 untuk titik di ATAS cy → bernilai negatif [-180..0] ✓ cocok dengan deg range
+        //
+        const startDeg = -180, endDeg = 0;
 
         const degToXY = (deg) => {
             const rad = (deg * Math.PI) / 180;
             return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
         };
 
-        const arcPath = () => {
-            const s = degToXY(startDeg), e = degToXY(endDeg);
-            return `M ${s.x} ${s.y} A ${r} ${r} 0 1 1 ${e.x} ${e.y}`;
-        };
+        // Arch: kiri → kanan, sweep=1 (lewat atas)
+        const arcPath = () =>
+            `M ${cx - r} ${cy} A ${r} ${r} 0 1 1 ${cx + r} ${cy}`;
 
         const needleDeg = (pct) => startDeg + (pct / 100) * (endDeg - startDeg);
         const needlePath = (pct) => {
             const deg = needleDeg(pct);
             const rad = (deg * Math.PI) / 180;
-            const tip = { x: cx + (r - 10) * Math.cos(rad), y: cy + (r - 10) * Math.sin(rad) };
+            const tip   = { x: cx + (r - 10) * Math.cos(rad), y: cy + (r - 10) * Math.sin(rad) };
             const base1 = { x: cx + 7 * Math.cos(rad + Math.PI/2), y: cy + 7 * Math.sin(rad + Math.PI/2) };
             const base2 = { x: cx + 7 * Math.cos(rad - Math.PI/2), y: cy + 7 * Math.sin(rad - Math.PI/2) };
             return `M ${base1.x} ${base1.y} L ${tip.x} ${tip.y} L ${base2.x} ${base2.y} Z`;
         };
 
-        // zone arcs
+        // Zone arcs: harus sweep=1 agar searah arch (semua zona <50% → large=0)
         const zonePath = (fromPct, toPct) => {
             const s = degToXY(needleDeg(fromPct));
             const e = degToXY(needleDeg(toPct));
-            const large = (toPct - fromPct) > 50 ? 1 : 0;
-            return `M ${s.x} ${s.y} A ${r} ${r} 0 ${large} 1 ${e.x} ${e.y}`;
+            return `M ${s.x} ${s.y} A ${r} ${r} 0 0 1 ${e.x} ${e.y}`;
         };
+
+        const ePos = degToXY(startDeg); // (cx-r, cy) = kiri bawah
+        const fPos = degToXY(endDeg);   // (cx+r, cy) = kanan bawah
 
         container.innerHTML = `
         <div class="gauge-analog" id="ag-${which}">
             <svg width="${W}" height="${H}" id="ag-svg-${which}" viewBox="0 0 ${W} ${H}">
-                <!-- Background arc -->
+                <!-- Background arch -->
                 <path d="${arcPath()}" fill="none" stroke="#e2e8f0" stroke-width="14" stroke-linecap="round"/>
-                <!-- Zone: red (E=0..25) -->
-                <path d="${zonePath(0,25)}" fill="none" stroke="#ef4444" stroke-width="14" stroke-linecap="round" opacity="0.8"/>
-                <!-- Zone: yellow (25..60) -->
-                <path d="${zonePath(25,60)}" fill="none" stroke="#f59e0b" stroke-width="14" stroke-linecap="round" opacity="0.8"/>
-                <!-- Zone: green (60..100) -->
-                <path d="${zonePath(60,100)}" fill="none" stroke="#22c55e" stroke-width="14" stroke-linecap="round" opacity="0.8"/>
-                <!-- E / F labels -->
-                <text x="${degToXY(startDeg).x - 4}" y="${degToXY(startDeg).y + 4}" font-size="11" fill="#ef4444" font-weight="700" text-anchor="middle">E</text>
-                <text x="${degToXY(endDeg).x + 4}" y="${degToXY(endDeg).y + 4}" font-size="11" fill="#22c55e" font-weight="700" text-anchor="middle">F</text>
-                <!-- Needle -->
+                <!-- Zone: merah E=0..25 -->
+                <path d="${zonePath(0,25)}"   fill="none" stroke="#ef4444" stroke-width="14" stroke-linecap="round" opacity="0.85"/>
+                <!-- Zone: kuning 25..60 -->
+                <path d="${zonePath(25,60)}"  fill="none" stroke="#f59e0b" stroke-width="14" stroke-linecap="round" opacity="0.85"/>
+                <!-- Zone: hijau 60..100 -->
+                <path d="${zonePath(60,100)}" fill="none" stroke="#22c55e" stroke-width="14" stroke-linecap="round" opacity="0.85"/>
+                <!-- Label E (kiri bawah) -->
+                <text x="${ePos.x + 2}" y="${ePos.y + 16}" font-size="12" fill="#ef4444" font-weight="700" text-anchor="middle">E</text>
+                <!-- Label F (kanan bawah) -->
+                <text x="${fPos.x - 2}" y="${fPos.y + 16}" font-size="12" fill="#22c55e" font-weight="700" text-anchor="middle">F</text>
+                <!-- Jarum -->
                 <path d="${needlePath(initPct)}" id="ag-needle-${which}" fill="#1e293b"/>
-                <circle cx="${cx}" cy="${cy}" r="6" fill="#334155"/>
+                <circle cx="${cx}" cy="${cy}" r="7" fill="#334155"/>
+                <circle cx="${cx}" cy="${cy}" r="3" fill="#94a3b8"/>
             </svg>
             <div class="gauge-value-label" id="ag-label-${which}">${this.pctToLabel(initPct)}</div>
             <div class="gauge-liter-label" id="ag-liter-${which}">≈ ${this.pctToLiters(initPct)} L</div>
@@ -470,9 +483,11 @@ const BBM = {
             const scaleY = H / rect.height;
             const svgX = (clientX - rect.left) * scaleX;
             const svgY = (clientY - rect.top)  * scaleY;
-            const angle = Math.atan2(svgY - cy, svgX - cx) * 180 / Math.PI;
-            // Clamp angle to arc range
-            let clamped = Math.max(startDeg, Math.min(endDeg, angle));
+            // Titik di ATAS cy → atan2 negatif [-180..0] ✓ sesuai startDeg..endDeg
+            let angle = Math.atan2(svgY - cy, svgX - cx) * 180 / Math.PI;
+            // Drag di BAWAH cy (angle > 0) → snap ke ujung terdekat
+            if (angle > 0) angle = (svgX < cx) ? -180 : 0;
+            const clamped = Math.max(startDeg, Math.min(endDeg, angle));
             let pct = Math.round(((clamped - startDeg) / (endDeg - startDeg)) * 100);
             pct = Math.max(0, Math.min(100, pct));
             needle.setAttribute('d', needlePath(pct));

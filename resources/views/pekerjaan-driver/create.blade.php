@@ -22,63 +22,31 @@
             Formulir Pekerjaan Baru
         </div>
         <div class="card-body">
-            <form action="{{ route('pekerjaan.store') }}" method="POST" enctype="multipart/form-data">
+
+            <div class="alert alert-info mb-4">
+                <div class="d-flex align-items-center">
+                    <i class="fas fa-info-circle me-3 fa-2x"></i>
+                    <div>
+                        <p class="mb-0"><strong>Cukup isi data pelayanan saja.</strong> Data kendaraan (KM, BBM, e-toll, foto) akan diisi nanti saat pekerjaan diselesaikan.</p>
+                    </div>
+                </div>
+            </div>
+
+            <form action="{{ route('pekerjaan.store') }}" method="POST">
                 @csrf
 
                 <input type="hidden" name="id_kode" value="{{ $newId }}">
 
-                <!-- Manual Time Input Section -->
-                <div class="row mb-3">
-                    <div class="col-md-12">
-                        <div class="card mb-3">
-                            <div class="card-header bg-warning text-dark">
-                                <i class="fas fa-clock me-1"></i> Waktu Mulai Pekerjaan
-                            </div>
-                            <div class="card-body">
-                                <div class="row">
-                                    <div class="col-md-6 mb-3">
-                                        <label for="manual_date" class="form-label">Tanggal <span class="text-danger">*</span></label>
-                                        <input type="date" class="form-control" id="manual_date" name="manual_date" value="{{ date('Y-m-d') }}" required readonly>
-                                    </div>
-                                    <div class="col-md-6 mb-3">
-                                        <label for="manual_time" class="form-label">Jam <span class="text-danger">*</span></label>
-                                        <input type="time" class="form-control" id="manual_time" name="manual_time" value="{{ date('H:i') }}" required>
-                                    </div>
-                                </div>
-                                <div class="alert alert-info mb-0">
-                                    <div class="d-flex align-items-center">
-                                        <i class="fas fa-info-circle me-3 fa-2x"></i>
-                                        <div>
-                                            <p class="mb-0">Masukkan tanggal dan waktu secara manual untuk mencatat waktu mulai pekerjaan.</p>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
                 <div class="row mb-3">
                     <div class="col-md-6">
-                        <div class="form-group mb-3">
-                            <label for="id_kode_a03" class="form-label">Kendaraan <span class="text-danger">*</span></label>
-                            <select class="form-select @error('id_kode_a03') is-invalid @enderror" id="id_kode_a03" name="id_kode_a03" required>
-                                <option value="" selected disabled>-- PILIH KENDARAAN --</option>
-                                @foreach($kendaraans as $kendaraan)
-                                <option value="{{ $kendaraan->id_kode }}" data-nopol="{{ $kendaraan->nopol_kend }}">{{ $kendaraan->nopol_kend }} -  {{ $kendaraan->merk_kend }}</option>
-                                @endforeach
-                            </select>
-                            @error('id_kode_a03')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                            @enderror
-                        </div>
-
                         <div class="form-group mb-3">
                             <label for="id_kode_a04" class="form-label">Layanan <span class="text-danger">*</span></label>
                             <select class="form-select @error('id_kode_a04') is-invalid @enderror" id="id_kode_a04" name="id_kode_a04" required>
                                 <option value="" selected disabled>-- PILIH LAYANAN --</option>
                                 @foreach($layanans as $layanan)
-                                <option value="{{ $layanan->id_kode }}">{{ $layanan->nama_layanan }}</option>
+                                <option value="{{ $layanan->id_kode }}" {{ old('id_kode_a04') == $layanan->id_kode ? 'selected' : '' }}>
+                                    {{ $layanan->nama_layanan }}
+                                </option>
                                 @endforeach
                             </select>
                             @error('id_kode_a04')
@@ -87,135 +55,46 @@
                         </div>
 
                         <div class="form-group mb-3">
+                            <label for="id_kode_a03" class="form-label">Kendaraan <span class="text-danger">*</span></label>
+                            <select class="form-select @error('id_kode_a03') is-invalid @enderror" id="id_kode_a03" name="id_kode_a03" required>
+                                <option value="" selected disabled>-- PILIH KENDARAAN --</option>
+                                @foreach($kendaraans as $kendaraan)
+                                <option value="{{ $kendaraan->id_kode }}" {{ old('id_kode_a03') == $kendaraan->id_kode ? 'selected' : '' }}>
+                                    {{ $kendaraan->nopol_kend }} - {{ $kendaraan->merk_kend }}
+                                </option>
+                                @endforeach
+                            </select>
+                            @error('id_kode_a03')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                            @enderror
+                        </div>
+
+                        <div class="form-group mb-3">
                             <label for="ket_kegiatan" class="form-label">Keterangan Kegiatan <span class="text-danger">*</span></label>
-                            <textarea class="form-control @error('ket_kegiatan') is-invalid @enderror" id="ket_kegiatan" name="ket_kegiatan" rows="3" required>{{ old('ket_kegiatan') }}</textarea>
+                            <textarea class="form-control @error('ket_kegiatan') is-invalid @enderror" id="ket_kegiatan" name="ket_kegiatan" rows="3" placeholder="Contoh: Pelayanan Pak Albert ke Bandara Soetta" required>{{ old('ket_kegiatan') }}</textarea>
                             @error('ket_kegiatan')
                             <div class="invalid-feedback">{{ $message }}</div>
                             @enderror
                         </div>
 
                         <div class="form-group mb-3">
-                            <label for="lok_mul_keg" class="form-label">Lokasi Mulai Kegiatan <span class="text-danger">*</span></label>
-                            <textarea class="form-control @error('lok_mul_keg') is-invalid @enderror" id="lok_mul_keg" name="lok_mul_keg" rows="3" required>{{ old('lok_mul_keg') }}</textarea>
+                            <label for="lok_mul_keg" class="form-label">Lokasi Awal <small class="text-muted">(opsional)</small></label>
+                            <input type="text" class="form-control @error('lok_mul_keg') is-invalid @enderror" id="lok_mul_keg" name="lok_mul_keg" value="{{ old('lok_mul_keg') }}" placeholder="Contoh: Rumah Pak Albert, Kebayoran Baru">
                             @error('lok_mul_keg')
-                            <div class="invalid-feedback">{{ $message }}</div>
-                            @enderror
-                        </div>
-
-                        <div class="form-group mb-3">
-                            <label for="catatan_awal_keg" class="form-label">Catatan Awal Kegiatan</label>
-                            <textarea class="form-control @error('catatan_awal_keg') is-invalid @enderror" id="catatan_awal_keg" name="catatan_awal_keg" rows="3">{{ old('catatan_awal_keg') }}</textarea>
-                            @error('catatan_awal_keg')
                             <div class="invalid-feedback">{{ $message }}</div>
                             @enderror
                         </div>
                     </div>
 
                     <div class="col-md-6">
-                        <div class="card mb-3">
-                            <div class="card-header bg-primary text-white">
-                                <i class="fas fa-car me-1"></i> Data Kondisi Kendaraan
+                        <div class="card border-secondary h-100">
+                            <div class="card-header bg-secondary text-white">
+                                <i class="fas fa-clock me-1"></i> Waktu Mulai
                             </div>
-                            <div class="card-body">
-                                <div class="row">
-                                    <div class="col-md-6">
-                                        <div class="form-group mb-3">
-                                            <label for="km_awal_kend" class="form-label">Kilometer Awal <span class="text-danger">*</span></label>
-                                            <div class="input-group">
-                                                <input type="number" class="form-control @error('km_awal_kend') is-invalid @enderror" id="km_awal_kend" name="km_awal_kend" value="{{ old('km_awal_kend') }}" step="0.1" required>
-                                                <span class="input-group-text">km</span>
-                                            </div>
-                                            @error('km_awal_kend')
-                                            <div class="invalid-feedback">{{ $message }}</div>
-                                            @enderror
-                                        </div>
-                                    </div>
-                                    <div class="col-md-6">
-                                        <div class="form-group mb-3">
-                                            <label for="bbm_awal" class="form-label">BBM Awal <span class="text-danger">*</span></label>
-                                            <div class="input-group">
-                                                <input type="text" class="form-control @error('bbm_awal') is-invalid @enderror" id="bbm_awal" name="bbm_awal" value="{{ old('bbm_awal') }}" required>
-                                                {{-- <span class="input-group-text">%</span> --}}
-                                            </div>
-                                            @error('bbm_awal')
-                                            <div class="invalid-feedback">{{ $message }}</div>
-                                            @enderror
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div class="row">
-                                    <div class="col-md-6">
-                                        <div class="form-group mb-3">
-                                            <label for="saldo_awal_etoll" class="form-label">Saldo Awal E-Toll <span class="text-danger">*</span></label>
-                                            <div class="input-group">
-                                                <span class="input-group-text">Rp</span>
-                                                <input type="number" class="form-control @error('saldo_awal_etoll') is-invalid @enderror" id="saldo_awal_etoll" name="saldo_awal_etoll" value="{{ old('saldo_awal_etoll') }}" required>
-                                            </div>
-                                            @error('saldo_awal_etoll')
-                                            <div class="invalid-feedback">{{ $message }}</div>
-                                            @enderror
-                                        </div>
-                                    </div>
-                                    <div class="col-md-6">
-                                        <div class="form-group mb-3">
-                                            <label for="saldo_kas_awal" class="form-label">Saldo Kas Awal <span class="text-danger">*</span></label>
-                                            <div class="input-group">
-                                                <span class="input-group-text">Rp</span>
-                                                <input type="number" class="form-control @error('saldo_kas_awal') is-invalid @enderror" id="saldo_kas_awal" name="saldo_kas_awal" value="{{ old('saldo_kas_awal') }}" required>
-                                            </div>
-                                            @error('saldo_kas_awal')
-                                            <div class="invalid-feedback">{{ $message }}</div>
-                                            @enderror
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div class="form-group mb-3">
-                                    <label for="kebersihan_awal_kend" class="form-label">Kebersihan Awal Kendaraan <span class="text-danger">*</span></label>
-                                    <select class="form-select @error('kebersihan_awal_kend') is-invalid @enderror" id="kebersihan_awal_kend" name="kebersihan_awal_kend" required>
-                                        <option value="" selected disabled>-- Pilih Kebersihan --</option>
-                                        <option value="SANGAT BERSIH">SANGAT BERSIH</option>
-                                        <option value="BERSIH">BERSIH</option>
-                                        <option value="NORMAL">NORMAL</option>
-                                        <option value="KOTOR">KOTOR</option>
-                                        <option value="SANGAT KOTOR">SANGAT KOTOR</option>
-                                    </select>
-                                    @error('kebersihan_awal_kend')
-                                    <div class="invalid-feedback">{{ $message }}</div>
-                                    @enderror
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="card mb-3">
-                            <div class="card-header bg-info text-white">
-                                <i class="fas fa-camera me-1"></i> Foto Dokumentasi
-                            </div>
-                            <div class="card-body">
-                                <div class="form-group mb-3">
-                                    <label for="foto_abs_msk_1" class="form-label">Foto Kendaraan<span class="text-danger">*</span></label>
-                                    <input type="file" class="form-control @error('foto_abs_msk_1') is-invalid @enderror" id="foto_abs_msk_1" name="foto_abs_msk_1" accept="image/*" capture="camera">
-                                    @error('foto_abs_msk_1')
-                                    <div class="invalid-feedback">{{ $message }}</div>
-                                    @enderror
-                                </div>
-
-                                <div class="form-group mb-3">
-                                    <label for="foto_abs_msk_2" class="form-label">Foto Saldo E-Tol</label>
-                                    <input type="file" class="form-control @error('foto_abs_msk_2') is-invalid @enderror" id="foto_abs_msk_2" name="foto_abs_msk_2" accept="image/*" capture="camera">
-                                    @error('foto_abs_msk_2')
-                                    <div class="invalid-feedback">{{ $message }}</div>
-                                    @enderror
-                                </div>
-
-                                <div class="form-group mb-3">
-                                    <label for="foto_abs_msk_3" class="form-label">Foto Odometer</label>
-                                    <input type="file" class="form-control @error('foto_abs_msk_3') is-invalid @enderror" id="foto_abs_msk_3" name="foto_abs_msk_3" accept="image/*" capture="camera">
-                                    @error('foto_abs_msk_3')
-                                    <div class="invalid-feedback">{{ $message }}</div>
-                                    @enderror
-                                </div>
+                            <div class="card-body d-flex flex-column justify-content-center align-items-center text-center">
+                                <p class="text-muted mb-1">Waktu mulai dicatat otomatis saat Anda menekan tombol simpan.</p>
+                                <h4 class="fw-bold" id="live-clock">--:--:--</h4>
+                                <small class="text-muted" id="live-date"></small>
                             </div>
                         </div>
                     </div>
@@ -225,7 +104,7 @@
                     <a href="{{ route('pekerjaan.index') }}" class="btn btn-secondary">
                         <i class="fas fa-arrow-left me-1"></i> Kembali
                     </a>
-                    <button type="submit" class="btn btn-success">
+                    <button type="submit" class="btn btn-success btn-lg">
                         <i class="fas fa-save me-1"></i> Simpan Pekerjaan
                     </button>
                 </div>
@@ -238,39 +117,15 @@
 @push('scripts')
 <script>
     $(document).ready(function() {
-        // Set current date and time in the manual inputs
-        var now = new Date();
-        var year = now.getFullYear();
-        var month = String(now.getMonth() + 1).padStart(2, '0');
-        var day = String(now.getDate()).padStart(2, '0');
-        var hours = String(now.getHours()).padStart(2, '0');
-        var minutes = String(now.getMinutes()).padStart(2, '0');
-
-        // Set default values for date and time inputs
-        var dateString = year + '-' + month + '-' + day;
-        var timeString = hours + ':' + minutes;
-
-        $('#manual_date').val(dateString);
-        $('#manual_time').val(timeString);
-
-        // Check for shared vehicle data
-        $('#id_kode_a03').change(function() {
-            var vehicleId = $(this).val();
-
-            // Implement sync functionality for shared vehicle data here
-            @if($lastPekerjaan)
-            if(vehicleId == '{{ $lastPekerjaan->id_kode_a03 }}') {
-                if(confirm('Kendaraan ini sebelumnya digunakan. Ingin menggunakan data terakhir kendaraan ini?')) {
-                    // Fill in data from the last job
-                    $('#km_awal_kend').val('{{ $lastPekerjaan->km_akhir_kend }}');
-                    $('#bbm_awal').val('{{ $lastPekerjaan->bbm_akhir }}');
-                    $('#saldo_awal_etoll').val('{{ $lastPekerjaan->saldo_akhir_etoll }}');
-                    $('#saldo_kas_awal').val('{{ $lastPekerjaan->saldo_kas_akhir }}');
-                    $('#kebersihan_awal_kend').val('{{ $lastPekerjaan->kebersihan_akhir_kend }}');
-                }
-            }
-            @endif
-        });
+        function updateClock() {
+            var now = new Date();
+            var time = now.toLocaleTimeString('id-ID');
+            var date = now.toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+            $('#live-clock').text(time);
+            $('#live-date').text(date);
+        }
+        updateClock();
+        setInterval(updateClock, 1000);
     });
 </script>
 @endpush
