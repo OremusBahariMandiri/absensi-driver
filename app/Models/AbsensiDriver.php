@@ -40,4 +40,12 @@ class AbsensiDriver extends Model
     {
         return $this->hasMany(PekerjaanDriver::class, 'id_kode_b01', 'id_kode');
     }
+
+    /**
+     * Laporan harian (1 per absensi)
+     */
+    public function laporanHarian()
+    {
+        return $this->hasOne(PekerjaanDriver::class, 'id_kode_b01', 'id_kode');
+    }
 }

@@ -466,6 +466,7 @@
             font-weight: 700;
         }
     </style>
+    @stack('styles')
 </head>
 
 <body>
@@ -524,16 +525,17 @@
                     @if (auth()->user()->isSuperAdmin() ||
                             auth()->user()->hasAccess('pengguna') ||
                             auth()->user()->hasAccess('kendaraan') ||
-                            auth()->user()->hasAccess('layanan'))
+                            auth()->user()->hasAccess('layanan') ||
+                            auth()->user()->hasAccess('jam-lembur'))
                         <li class="sidebar-menu-item has-dropdown" data-tooltip="Data Master">
-                            <a class="sidebar-menu-link {{ request()->is('users*') || request()->is('kendaraan*') || request()->is('layanan*') ? 'open' : '' }}"
+                            <a class="sidebar-menu-link {{ request()->is('users*') || request()->is('kendaraan*') || request()->is('layanan*') || request()->is('jam-lembur*') ? 'open' : '' }}"
                                 onclick="toggleSubmenu(this)">
                                 <i class="fas fa-database"></i>
                                 <span class="sidebar-menu-text">Data Master</span>
                                 <i class="fas fa-chevron-down menu-dropdown-icon"></i>
                             </a>
                             <ul
-                                class="sidebar-submenu {{ request()->is('users*') || request()->is('kendaraan*') || request()->is('layanan*') ? 'open' : '' }}">
+                                class="sidebar-submenu {{ request()->is('users*') || request()->is('kendaraan*') || request()->is('layanan*') || request()->is('jam-lembur*') ? 'open' : '' }}">
                                 @if (auth()->user()->isSuperAdmin() || auth()->user()->hasAccess('pengguna'))
                                     <li class="sidebar-submenu-item">
                                         <a href="{{ route('users.index') }}"
@@ -560,6 +562,16 @@
                                             class="sidebar-submenu-link {{ request()->is('kendaraan*') ? 'active' : '' }}">
                                             <i class="fas fa-truck"></i>
                                             <span>Kendaraan</span>
+                                        </a>
+                                    </li>
+                                @endif
+
+                                @if (auth()->user()->isSuperAdmin() || auth()->user()->hasAccess('jam-lembur'))
+                                    <li class="sidebar-submenu-item">
+                                        <a href="{{ route('jam-lembur.index') }}"
+                                            class="sidebar-submenu-link {{ request()->is('jam-lembur*') ? 'active' : '' }}">
+                                            <i class="fas fa-clock"></i>
+                                            <span>Data Lembur</span>
                                         </a>
                                     </li>
                                 @endif
@@ -603,6 +615,46 @@
                         </li>
                     @endif
                 @endauth
+
+                    <!-- Laporan Dropdown -->
+                    @auth
+                    @if (auth()->user()->isSuperAdmin() || auth()->user()->isAdmin() || auth()->user()->isDriver())
+                        <li class="sidebar-menu-item has-dropdown" data-tooltip="Laporan">
+                            <a class="sidebar-menu-link {{ request()->is('absensi-report*') || request()->is('absensi/report-bulanan*') || request()->is('absensi/presensi-bulanan*') ? 'open' : '' }}"
+                                onclick="toggleSubmenu(this)">
+                                <i class="fas fa-chart-bar"></i>
+                                <span class="sidebar-menu-text">Laporan</span>
+                                <i class="fas fa-chevron-down menu-dropdown-icon"></i>
+                            </a>
+                            <ul class="sidebar-submenu {{ request()->is('absensi-report*') || request()->is('absensi/report-bulanan*') || request()->is('absensi/presensi-bulanan*') ? 'open' : '' }}">
+                                @if (auth()->user()->isSuperAdmin() || auth()->user()->isAdmin())
+                                <li class="sidebar-submenu-item">
+                                    <a href="{{ route('absensi.report') }}"
+                                        class="sidebar-submenu-link {{ request()->is('absensi-report*') ? 'active' : '' }}">
+                                        <i class="fas fa-calendar-check"></i>
+                                        <span>Rekap Absensi</span>
+                                    </a>
+                                </li>
+                                @endif
+                                <li class="sidebar-submenu-item">
+                                    <a href="{{ route('absensi.presensi.bulanan') }}"
+                                        class="sidebar-submenu-link {{ request()->is('absensi/presensi-bulanan*') ? 'active' : '' }}">
+                                        <i class="fas fa-calendar-week"></i>
+                                        <span>Presensi Bulanan</span>
+                                    </a>
+                                </li>
+                                <li class="sidebar-submenu-item">
+                                    <a href="{{ route('absensi.report.bulanan') }}"
+                                        class="sidebar-submenu-link {{ request()->is('absensi/report-bulanan*') ? 'active' : '' }}">
+                                        <i class="fas fa-file-invoice-dollar"></i>
+                                        <span>Upah Presensi Bulanan</span>
+                                    </a>
+                                </li>
+                            </ul>
+                        </li>
+                    @endif
+                    @endauth
+
                 <li class="sidebar-menu-item" data-tooltip="setting">
                     <a href="{{ route('setting.index') }}" class="sidebar-menu-link">
                         <i class="fas fa-gear"></i>

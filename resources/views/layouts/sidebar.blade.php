@@ -268,6 +268,49 @@
                     </ul>
                 </li>
                 @endif
+                {{-- ===== LAPORAN ===== --}}
+                @php
+                    $laporanActive =
+                        request()->is('absensi-report*') ||
+                        request()->is('absensi/report-bulanan*') ||
+                        request()->is('absensi/presensi-bulanan*');
+                @endphp
+                <li class="nav-item has-submenu">
+                    <a class="nav-link sidebar-menu-item {{ $laporanActive ? 'active' : '' }}" href="#"
+                        data-menu="menuLaporan">
+                        <div class="d-flex align-items-center justify-content-between w-100">
+                            <div class="menu-icon-text">
+                                <i class="fas fa-chart-bar"></i>
+                                <span class="nav-text">Laporan</span>
+                            </div>
+                            <i class="fas fa-chevron-down submenu-indicator {{ $laporanActive ? 'rotated' : '' }}"></i>
+                        </div>
+                    </a>
+                    <ul class="sidebar-submenu {{ $laporanActive ? 'show' : '' }}" id="menuLaporan">
+                        <li class="nav-item">
+                            <a class="submenu-link {{ request()->is('absensi-report*') ? 'active' : '' }}"
+                                href="{{ route('absensi.report') }}">
+                                <i class="fas fa-calendar-check"></i>
+                                <span>Rekap Absensi</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="submenu-link {{ request()->is('absensi/presensi-bulanan*') ? 'active' : '' }}"
+                                href="{{ route('absensi.presensi.bulanan') }}">
+                                <i class="fas fa-calendar-week"></i>
+                                <span>Presensi Bulanan</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="submenu-link {{ request()->is('absensi/report-bulanan*') ? 'active' : '' }}"
+                                href="{{ route('absensi.report.bulanan') }}">
+                                <i class="fas fa-file-invoice-dollar"></i>
+                                <span>Upah Presensi Bulanan</span>
+                            </a>
+                        </li>
+                    </ul>
+                </li>
+
                 <li class="nav-item">
                     <a class="nav-link {{ request()->is('settings.index') ? 'active' : '' }}"
                         href="{{ route('settings.index') }}">

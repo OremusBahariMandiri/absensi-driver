@@ -80,6 +80,10 @@ class UserController extends Controller
             'wilker_kry' => 'required|string|max:50',
             'password_kry' => 'required|min:8',
             'role' => ['required', Rule::in(['driver', 'admin', 'superadmin'])],
+            'jam_kerja_jam'    => 'nullable|integer|min:0|max:23',
+            'jam_kerja_menit'  => 'nullable|integer|min:0|max:59',
+            'hari_kerja_dari'  => 'nullable|string',
+            'hari_kerja_sampai'=> 'nullable|string',
         ]);
 
         $user = new User();
@@ -91,6 +95,11 @@ class UserController extends Controller
         $user->wilker_kry = $request->wilker_kry;
         $user->password_kry = $request->password_kry; // Already hashed by the mutator
         $user->role = $request->role;
+        if ($request->filled('jam_kerja_jam') || $request->filled('jam_kerja_menit')) {
+            $user->jam_kerja = (($request->jam_kerja_jam ?? 0) * 60) + ($request->jam_kerja_menit ?? 0);
+        }
+        $user->hari_kerja_dari   = $request->hari_kerja_dari ?: null;
+        $user->hari_kerja_sampai = $request->hari_kerja_sampai ?: null;
         $user->created_by = Auth::id();
         $user->updated_by = Auth::id();
 
@@ -139,6 +148,10 @@ class UserController extends Controller
             'wilker_kry' => 'required|string|max:50',
             'password_kry' => 'nullable|min:8',
             'role' => ['required', Rule::in(['driver', 'admin', 'superadmin'])],
+            'jam_kerja_jam'    => 'nullable|integer|min:0|max:23',
+            'jam_kerja_menit'  => 'nullable|integer|min:0|max:59',
+            'hari_kerja_dari'  => 'nullable|string',
+            'hari_kerja_sampai'=> 'nullable|string',
         ]);
 
         $user->nrk_kry = $request->nrk_kry;
@@ -153,6 +166,13 @@ class UserController extends Controller
         }
 
         $user->role = $request->role;
+        if ($request->filled('jam_kerja_jam') || $request->filled('jam_kerja_menit')) {
+            $user->jam_kerja = (($request->jam_kerja_jam ?? 0) * 60) + ($request->jam_kerja_menit ?? 0);
+        } else {
+            $user->jam_kerja = null;
+        }
+        $user->hari_kerja_dari   = $request->hari_kerja_dari ?: null;
+        $user->hari_kerja_sampai = $request->hari_kerja_sampai ?: null;
         $user->updated_by = Auth::id();
         $user->save();
 

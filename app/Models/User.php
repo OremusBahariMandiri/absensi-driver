@@ -31,6 +31,9 @@ class User extends Authenticatable
         'wilker_kry',
         'password_kry',
         'role', // Changed from is_admin to role
+        'jam_kerja',
+        'hari_kerja_dari',
+        'hari_kerja_sampai',
         'created_by',
         'updated_by'
     ];
@@ -43,6 +46,33 @@ class User extends Authenticatable
     protected $hidden = [
         'password_kry',
     ];
+
+
+    /**
+     * Format jam kerja (menit) ke HH:MM
+     */
+    public function getJamKerjaFormatAttribute(): string
+    {
+        if (!$this->jam_kerja) return '-';
+        $jam   = intdiv($this->jam_kerja, 60);
+        $menit = $this->jam_kerja % 60;
+        return sprintf('%02d:%02d', $jam, $menit);
+    }
+
+    /**
+     * Label rentang hari kerja
+     */
+    public function getHariKerjaLabelAttribute(): string
+    {
+        $hari = [
+            'senin' => 'Senin', 'selasa' => 'Selasa', 'rabu' => 'Rabu',
+            'kamis' => 'Kamis', 'jumat' => 'Jumat', 'sabtu' => 'Sabtu', 'minggu' => 'Minggu',
+        ];
+        $dari   = $hari[$this->hari_kerja_dari] ?? ucfirst($this->hari_kerja_dari ?? '');
+        $sampai = $hari[$this->hari_kerja_sampai] ?? ucfirst($this->hari_kerja_sampai ?? '');
+        if (!$dari && !$sampai) return '-';
+        return $dari . ' – ' . $sampai;
+    }
 
     /**
      * Set the user's password.
