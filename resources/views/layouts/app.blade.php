@@ -643,13 +643,13 @@
                                         <span>Presensi Bulanan</span>
                                     </a>
                                 </li>
-                                <li class="sidebar-submenu-item">
+                                {{-- <li class="sidebar-submenu-item">
                                     <a href="{{ route('absensi.report.bulanan') }}"
                                         class="sidebar-submenu-link {{ request()->is('absensi/report-bulanan*') ? 'active' : '' }}">
                                         <i class="fas fa-file-invoice-dollar"></i>
                                         <span>Upah Presensi Bulanan</span>
                                     </a>
-                                </li>
+                                </li> --}}
                             </ul>
                         </li>
                     @endif
