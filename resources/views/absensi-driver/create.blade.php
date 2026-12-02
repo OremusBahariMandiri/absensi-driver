@@ -1,8 +1,8 @@
 @extends('layouts.app')
 
 @section('content')
-<div class="container-fluid px-4">
-    <h1 class="mt-4">Absensi Berangkat</h1>
+<div class="container-fluid px-2 px-md-4">
+    <h1 class="mt-3 mt-md-4 fs-3 fs-md-2">Absensi Berangkat</h1>
     <ol class="breadcrumb mb-4">
         <li class="breadcrumb-item"><a href="{{ route('home') }}">Dashboard</a></li>
         <li class="breadcrumb-item"><a href="{{ route('absensi.index') }}">Absensi Driver</a></li>
@@ -37,11 +37,11 @@
                     </div>
                 </div>
 
-                <div class="d-flex justify-content-between mt-4">
-                    <a href="{{ route('absensi.index') }}" class="btn btn-secondary">
+                <div class="d-flex flex-column-reverse flex-sm-row justify-content-between gap-2 mt-4">
+                    <a href="{{ route('absensi.index') }}" class="btn btn-secondary w-100 w-sm-auto">
                         <i class="fas fa-arrow-left me-1"></i> Kembali
                     </a>
-                    <button type="submit" class="btn btn-success" id="submitButton">
+                    <button type="submit" class="btn btn-success w-100 w-sm-auto" id="submitButton">
                         <i class="fas fa-check me-1"></i> Konfirmasi Absensi Berangkat
                     </button>
                 </div>

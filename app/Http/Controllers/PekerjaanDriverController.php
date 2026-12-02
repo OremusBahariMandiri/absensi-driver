@@ -196,8 +196,9 @@ class PekerjaanDriverController extends Controller
     {
         $user = Auth::user();
         $pekerjaan = PekerjaanDriver::with('absensiDriver')->findOrFail($id);
+        $isAdmin = in_array($user->role, ['admin', 'superadmin']);
 
-        if ($pekerjaan->absensiDriver->id_kode_a01 !== $user->id_kode) {
+        if (!$isAdmin && $pekerjaan->absensiDriver->id_kode_a01 !== $user->id_kode) {
             return redirect()->route('pekerjaan.show', $id)
                 ->with('error', 'Anda tidak memiliki akses.');
         }
@@ -270,7 +271,8 @@ class PekerjaanDriverController extends Controller
             ])
             ->findOrFail($id);
 
-        if ($pekerjaan->absensiDriver->id_kode_a01 !== $user->id_kode) {
+        $isAdmin = in_array($user->role, ['admin', 'superadmin']);
+        if (!$isAdmin && $pekerjaan->absensiDriver->id_kode_a01 !== $user->id_kode) {
             return redirect()->route('pekerjaan.index')
                 ->with('error', 'Anda tidak memiliki akses.');
         }
@@ -304,7 +306,8 @@ class PekerjaanDriverController extends Controller
             ])
             ->findOrFail($id);
 
-        if ($pekerjaan->absensiDriver->id_kode_a01 !== $user->id_kode) {
+        $isAdmin = in_array($user->role, ['admin', 'superadmin']);
+        if (!$isAdmin && $pekerjaan->absensiDriver->id_kode_a01 !== $user->id_kode) {
             return redirect()->route('pekerjaan.index')
                 ->with('error', 'Anda tidak memiliki akses.');
         }

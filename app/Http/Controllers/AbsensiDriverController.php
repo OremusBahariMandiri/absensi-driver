@@ -11,6 +11,8 @@ use App\Traits\GenerateIdTrait;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\DB;
 
 class AbsensiDriverController extends Controller
 {
@@ -463,18 +465,41 @@ class AbsensiDriverController extends Controller
     {
         // Get current user
         $user = Auth::user();
+        $isAdmin = in_array($user->role, ['admin', 'superadmin']);
+
+        // Hanya admin/superadmin yang boleh menghapus data absensi
+        if (!$isAdmin) {
+            return redirect()->route('absensi.index')
+                ->with('error', 'Anda tidak memiliki akses untuk menghapus data absensi.');
+        }
 
         // Find the attendance record
-        $absensi = AbsensiDriver::with(['pekerjaanDriver'])->findOrFail($id);
+        $absensi = AbsensiDriver::with(['pekerjaanDriver', 'pekerjaanDriver.kegiatan', 'pekerjaanDriver.kondisiKendaraan'])
+            ->findOrFail($id);
 
-        // Check if there are related jobs
-        if ($absensi->pekerjaanDriver->count() > 0) {
+        // Driver (non-superadmin) tidak boleh menghapus jika masih ada pekerjaan terkait
+        if ($user->role !== 'superadmin' && $absensi->pekerjaanDriver->count() > 0) {
             return redirect()->route('absensi.index')
                 ->with('error', 'Tidak dapat menghapus data absensi karena masih terdapat data pekerjaan terkait.');
         }
 
-        // Delete the attendance record
-        $absensi->delete();
+        // Superadmin: hapus total (cascade) seluruh pekerjaan, kegiatan, kondisi kendaraan & foto terkait
+        DB::transaction(function () use ($absensi) {
+            foreach ($absensi->pekerjaanDriver as $pekerjaan) {
+                foreach ($pekerjaan->kondisiKendaraan as $kondisi) {
+                    foreach (['foto_msk_1', 'foto_msk_2', 'foto_msk_3', 'foto_plg_1', 'foto_plg_2', 'foto_plg_3'] as $f) {
+                        if ($kondisi->$f) {
+                            Storage::disk('public')->delete($kondisi->$f);
+                        }
+                    }
+                }
+                $pekerjaan->kondisiKendaraan()->delete();
+                $pekerjaan->kegiatan()->delete();
+                $pekerjaan->delete();
+            }
+
+            $absensi->delete();
+        });
 
         return redirect()->route('absensi.index')
             ->with('success', 'Data absensi berhasil dihapus.');
