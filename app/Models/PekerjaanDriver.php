@@ -4,6 +4,8 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use App\Models\KegiatanPekerjaan;
+use App\Models\KondisiKendaraan;
 
 class PekerjaanDriver extends Model
 {
@@ -14,31 +16,13 @@ class PekerjaanDriver extends Model
     protected $fillable = [
         'id_kode',
         'id_kode_b01',
-        'id_kode_a03',
-        'id_kode_a04',
-        'ket_kegiatan',
         'lok_mul_keg',
         'lok_sel_keg',
         'wktu_mul_keg',
         'wktu_sel_keg',
-        'km_awal_kend',
-        'km_akhir_kend',
-        'bbm_awal',
-        'bbm_akhir',
-        'saldo_awal_etoll',
-        'saldo_akhir_etoll',
-        'saldo_kas_awal',
-        'saldo_kas_akhir',
-        'kebersihan_awal_kend',
-        'kebersihan_akhir_kend',
+        'share_token',
         'catatan_awal_keg',
         'catatan_akhir_keg',
-        'foto_abs_msk_1',
-        'foto_abs_msk_2',
-        'foto_abs_msk_3',
-        'foto_abs_plg_1',
-        'foto_abs_plg_2',
-        'foto_abs_plg_3',
         'created_by',
         'updated_by',
     ];
@@ -48,27 +32,61 @@ class PekerjaanDriver extends Model
         'wktu_sel_keg' => 'datetime',
     ];
 
-    /**
-     * Relasi ke tabel b01_dm_absensi_driver
-     */
     public function absensiDriver()
     {
         return $this->belongsTo(AbsensiDriver::class, 'id_kode_b01', 'id_kode');
     }
 
-    /**
-     * Relasi ke tabel a03_dm_kendaraan
-     */
-    public function kendaraan()
+    public function kegiatan()
     {
-        return $this->belongsTo(Kendaraan::class, 'id_kode_a03', 'id_kode');
+        return $this->hasMany(KegiatanPekerjaan::class, 'id_kode_b02', 'id_kode')
+                    ->orderBy('urutan');
+    }
+
+    public function kondisiKendaraan()
+    {
+        return $this->hasMany(KondisiKendaraan::class, 'id_kode_b02', 'id_kode');
     }
 
     /**
-     * Relasi ke tabel a04_dm_layanan
+     * Kendaraan unik yang digunakan dalam laporan harian ini
+     * (diambil dari kegiatan, tanpa duplikat)
      */
-    public function layanan()
+    /**
+     * Pastikan laporan ini punya share_token publik (dibuat sekali, lalu dipakai terus).
+     * Dipanggil saat laporan diselesaikan agar bisa langsung dibagikan ke grup.
+     */
+    public function ensureShareToken(): string
     {
-        return $this->belongsTo(Layanan::class, 'id_kode_a04', 'id_kode');
+        if (!$this->share_token) {
+            $this->share_token = \Illuminate\Support\Str::random(40);
+            $this->save();
+        }
+
+        return $this->share_token;
+    }
+
+    /**
+     * URL publik (tanpa login) untuk laporan kegiatan hari ini.
+     */
+    public function getShareUrlAttribute(): ?string
+    {
+        if (!$this->share_token) {
+            return null;
+        }
+
+        return route('pekerjaan.public', $this->share_token);
+    }
+
+    public function kendaraanUnik()
+    {
+        return $this->hasManyThrough(
+            Kendaraan::class,
+            KegiatanPekerjaan::class,
+            'id_kode_b02',   // FK di kegiatan
+            'id_kode',       // FK di kendaraan
+            'id_kode',       // local key di pekerjaan
+            'id_kode_a03'    // local key di kegiatan
+        );
     }
 }

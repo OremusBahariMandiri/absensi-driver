@@ -48,6 +48,8 @@
                             <th>Jabatan</th>
                             <th>Wilayah Kerja</th>
                             <th>Role</th>
+                            <th class="text-center">Jam Kerja</th>
+                            <th class="text-center">Hari Kerja</th>
                             <th class="text-center">Aksi</th>
                         </tr>
                     </thead>
@@ -69,6 +71,8 @@
                                 <span class="badge bg-success">DRIVER</span>
                                 @endif
                             </td>
+                            <td class="text-center">{{ $user->jam_kerja_format }}</td>
+                            <td class="text-center">{{ $user->hari_kerja_label }}</td>
                             <td class="text-center">
                                 <div class="d-flex justify-content-center">
                                     @if(auth()->user()->hasAccess('users', 'detail'))

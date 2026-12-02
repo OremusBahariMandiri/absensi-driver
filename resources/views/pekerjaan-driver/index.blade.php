@@ -42,38 +42,55 @@
                                 ->whereNull('wktu_sel_abs')
                                 ->first();
 
-                            $activePekerjaan = null;
+                            $laporanHariIni = null;
                             if($activeAbsensi) {
-                                $activePekerjaan = $activeAbsensi->pekerjaanDriver()
-                                    ->whereNull('wktu_sel_keg')
-                                    ->first();
+                                $laporanHariIni = $activeAbsensi->pekerjaanDriver()->first();
                             }
                         @endphp
 
-                        @if($activeAbsensi && !$activePekerjaan)
+                        @if($activeAbsensi && !$laporanHariIni)
                         <a href="{{ route('pekerjaan.create') }}" class="btn btn-success btn-sm d-flex align-items-center">
-                            <i class="fas fa-plus me-1"></i> <span>Tambah Pekerjaan</span>
+                            <i class="fas fa-clipboard-plus me-1"></i> <span>Buat Laporan</span>
+                        </a>
+                        @elseif($activeAbsensi && $laporanHariIni)
+                        <a href="{{ route('pekerjaan.show', $laporanHariIni->id) }}" class="btn btn-primary btn-sm d-flex align-items-center">
+                            <i class="fas fa-folder-open me-1"></i> <span>Buka Laporan Hari Ini</span>
                         </a>
                         @endif
                     </div>
                 </div>
                 <div class="card-body p-3">
                     @if($activeAbsensi)
-                        @if($activePekerjaan)
-                        <div class="alert alert-warning mb-0">
+                        @if($laporanHariIni)
+                        <div class="alert alert-{{ $laporanHariIni->wktu_sel_keg ? 'success' : 'warning' }} mb-0">
                             <div class="row gy-2">
                                 <div class="col-12 col-md-8">
-                                    <h5 class="fs-6 fw-bold">Anda memiliki pekerjaan aktif</h5>
-                                    <div class="mb-1"><strong>Kegiatan:</strong> {{ $activePekerjaan->ket_kegiatan }}</div>
-                                    <div class="mb-1"><strong>Kendaraan:</strong> {{ $activePekerjaan->kendaraan->nopol_kend ?? 'N/A' }}
-                                        <small class="text-muted">({{ $activePekerjaan->kendaraan->jenis_kend ?? '' }} {{ $activePekerjaan->kendaraan->merk_kend ?? '' }})</small>
+                                    <h5 class="fs-6 fw-bold">
+                                        @if($laporanHariIni->wktu_sel_keg)
+                                        <i class="fas fa-check-circle me-1"></i> Laporan hari ini sudah selesai
+                                        @else
+                                        <i class="fas fa-clock me-1"></i> Laporan hari ini sedang berjalan
+                                        @endif
+                                    </h5>
+                                    <div class="mb-1">
+                                        <strong>Kegiatan:</strong>
+                                        {{ $laporanHariIni->kegiatan->count() }} kegiatan tercatat
                                     </div>
-                                    <div><strong>Waktu Mulai:</strong> {{ $activePekerjaan->wktu_mul_keg ? $activePekerjaan->wktu_mul_keg->format('d-m-Y H:i:s') : 'N/A' }}</div>
+                                    <div><strong>Mulai:</strong> {{ $laporanHariIni->wktu_mul_keg ? $laporanHariIni->wktu_mul_keg->format('H:i') : '-' }}
+                                        @if($laporanHariIni->wktu_sel_keg)
+                                        – {{ $laporanHariIni->wktu_sel_keg->format('H:i') }}
+                                        @endif
+                                    </div>
                                 </div>
-                                <div class="col-12 col-md-4 d-flex justify-content-start justify-content-md-end mt-2 mt-md-0">
-                                    <a href="{{ route('pekerjaan.complete_view', $activePekerjaan->id) }}" class="btn btn-warning w-100 w-md-auto">
-                                        <i class="fas fa-check-circle me-1"></i> Selesaikan Pekerjaan
+                                <div class="col-12 col-md-4 d-flex flex-column gap-2 justify-content-start justify-content-md-end mt-2 mt-md-0">
+                                    <a href="{{ route('pekerjaan.show', $laporanHariIni->id) }}" class="btn btn-primary w-100">
+                                        <i class="fas fa-folder-open me-1"></i> Buka Laporan
                                     </a>
+                                    @if(!$laporanHariIni->wktu_sel_keg && $laporanHariIni->kegiatan->isNotEmpty())
+                                    <a href="{{ route('pekerjaan.complete_view', $laporanHariIni->id) }}" class="btn btn-warning w-100">
+                                        <i class="fas fa-check-circle me-1"></i> Selesaikan
+                                    </a>
+                                    @endif
                                 </div>
                             </div>
                         </div>
@@ -81,11 +98,11 @@
                         <div class="alert alert-info mb-0">
                             <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center">
                                 <div class="mb-3 mb-md-0">
-                                    <p class="mb-0">Anda memiliki sesi absensi aktif. Silakan tambahkan pekerjaan baru atau selesaikan sesi absensi.</p>
+                                    <p class="mb-0">Anda sudah absen. Buat laporan harian untuk mencatat kegiatan hari ini.</p>
                                 </div>
                                 <div class="d-flex flex-column flex-md-row gap-2">
                                     <a href="{{ route('pekerjaan.create') }}" class="btn btn-success w-100">
-                                        <i class="fas fa-plus-circle me-1"></i> Tambah Pekerjaan
+                                        <i class="fas fa-clipboard-plus me-1"></i> Buat Laporan
                                     </a>
                                     <a href="{{ route('absensi.index') }}" class="btn btn-secondary w-100">
                                         <i class="fas fa-sign-out-alt me-1"></i> Ke Absensi
@@ -151,8 +168,8 @@
                             <th class="text-center">No</th>
                             <th>Driver</th>
                             <th>Tanggal</th>
+                            <th class="text-center">Kegiatan</th>
                             <th>Kendaraan</th>
-                            <th>Kegiatan</th>
                             <th>Lokasi</th>
                             <th>Waktu Mulai</th>
                             <th>Waktu Selesai</th>
@@ -166,11 +183,17 @@
                             <td class="text-center">{{ $index + 1 }}</td>
                             <td>{{ $pekerjaan->absensiDriver->user->nama_kry }}</td>
                             <td>{{ $pekerjaan->wktu_mul_keg ? $pekerjaan->wktu_mul_keg->format('d-m-Y') : 'N/A' }}</td>
-                            <td>
-                                {{ $pekerjaan->kendaraan->nopol_kend ?? 'N/A' }}
-                                <small class="d-block text-muted">{{ $pekerjaan->kendaraan->jenis_kend ?? '' }}</small>
+                            <td class="text-center">
+                                <span class="badge bg-primary fs-6">{{ $pekerjaan->kegiatan->count() }}</span>
+                                @if($pekerjaan->kegiatan->where('is_jalan_dinas', true)->count() > 0)
+                                <br><small class="badge bg-warning text-dark mt-1"><i class="fas fa-road me-1"></i>JD</small>
+                                @endif
                             </td>
-                            <td>{{ \Illuminate\Support\Str::limit($pekerjaan->ket_kegiatan, 30) }}</td>
+                            <td>
+                                @foreach($pekerjaan->kegiatan->unique('id_kode_a03') as $keg)
+                                <span class="badge bg-light text-dark border">{{ $keg->kendaraan->nopol_kend ?? '-' }}</span>
+                                @endforeach
+                            </td>
                             <td>
                                 <span data-bs-toggle="tooltip" title="Lokasi Awal: {{ $pekerjaan->lok_mul_keg }}">
                                     {{ \Illuminate\Support\Str::limit($pekerjaan->lok_mul_keg, 20) }}
@@ -230,10 +253,10 @@
                 @foreach($pekerjaanList as $index => $pekerjaan)
                 <div class="card mb-3 work-card"
                      data-status="{{ $pekerjaan->wktu_sel_keg ? 'Selesai' : 'Aktif' }}"
-                     data-search="{{ $pekerjaan->ket_kegiatan }} {{ $pekerjaan->kendaraan->nopol_kend ?? '' }} {{ $pekerjaan->absensiDriver->user->nama_kry }}">
+                     data-search="{{ $pekerjaan->kegiatan->pluck('ket_kegiatan')->implode(' ') }} {{ $pekerjaan->absensiDriver->user->nama_kry }}">
                     <div class="card-header py-2 d-flex justify-content-between align-items-center">
                         <div class="fw-bold text-truncate" style="max-width: 70%;">
-                            {{ \Illuminate\Support\Str::limit($pekerjaan->ket_kegiatan, 25) }}
+                            {{ $pekerjaan->kegiatan->count() }} Kegiatan – {{ $pekerjaan->wktu_mul_keg ? $pekerjaan->wktu_mul_keg->format('d M') : '-' }}
                         </div>
                         <div>
                             @if($pekerjaan->wktu_sel_keg)
@@ -246,7 +269,16 @@
                     <div class="card-body p-2">
                         <div class="mb-1"><strong>Driver:</strong> {{ $pekerjaan->absensiDriver->user->nama_kry }}</div>
                         <div class="mb-1"><strong>Tanggal:</strong> {{ $pekerjaan->wktu_mul_keg ? $pekerjaan->wktu_mul_keg->format('d-m-Y') : 'N/A' }}</div>
-                        <div class="mb-1"><strong>Kendaraan:</strong> {{ $pekerjaan->kendaraan->nopol_kend ?? 'N/A' }}</div>
+                        <div class="mb-1"><strong>Kegiatan:</strong> {{ $pekerjaan->kegiatan->count() }} item
+                            @if($pekerjaan->kegiatan->where('is_jalan_dinas', true)->count() > 0)
+                            <span class="badge bg-warning text-dark ms-1"><i class="fas fa-road me-1"></i>JD</span>
+                            @endif
+                        </div>
+                        <div class="mb-1">
+                            @foreach($pekerjaan->kegiatan->unique('id_kode_a03')->take(3) as $keg)
+                            <span class="badge bg-light text-dark border">{{ $keg->kendaraan->nopol_kend ?? '-' }}</span>
+                            @endforeach
+                        </div>
                         <div class="mb-1"><strong>Lokasi:</strong>
                             <span class="text-truncate d-inline-block" style="max-width: 200px;">
                                 {{ \Illuminate\Support\Str::limit($pekerjaan->lok_mul_keg, 20) }}
@@ -307,7 +339,7 @@
     </div>
 
     <!-- Floating Action Button (Mobile Only) -->
-    @if($activeAbsensi && !$activePekerjaan)
+    @if($activeAbsensi && !$laporanHariIni)
     <div class="position-fixed bottom-0 end-0 p-3 d-block d-md-none">
         <a href="{{ route('pekerjaan.create') }}" class="btn btn-success btn-lg rounded-circle shadow">
             <i class="fas fa-plus"></i>

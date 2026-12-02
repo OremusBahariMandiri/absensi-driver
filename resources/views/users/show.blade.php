@@ -37,6 +37,15 @@
                             <th>Wilayah Kerja</th>
                             <td>{{ $user->wilker_kry }}</td>
                         </tr>
+
+                        <tr>
+                            <th>Jam Kerja</th>
+                            <td>{{ $user->jam_kerja_format }}</td>
+                        </tr>
+                        <tr>
+                            <th>Hari Kerja</th>
+                            <td>{{ $user->hari_kerja_label }}</td>
+                        </tr>
                         <tr>
                             <th>Role</th>
                             <td>

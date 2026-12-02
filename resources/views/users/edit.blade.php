@@ -79,6 +79,63 @@
                     </div>
                 </div>
 
+
+                <hr class="my-3">
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Total Jam Kerja</label>
+                        @php
+                            $jkJam   = $user->jam_kerja ? intdiv($user->jam_kerja, 60) : 0;
+                            $jkMenit = $user->jam_kerja ? ($user->jam_kerja % 60) : 0;
+                        @endphp
+                        <div class="row g-2 align-items-center">
+                            <div class="col-auto">
+                                <div class="input-group">
+                                    <input type="number" name="jam_kerja_jam" id="jk_jam"
+                                        class="form-control" value="{{ old('jam_kerja_jam', $jkJam) }}"
+                                        min="0" max="23" style="width:75px">
+                                    <span class="input-group-text">Jam</span>
+                                </div>
+                            </div>
+                            <div class="col-auto">
+                                <div class="input-group">
+                                    <input type="number" name="jam_kerja_menit" id="jk_menit"
+                                        class="form-control" value="{{ old('jam_kerja_menit', $jkMenit) }}"
+                                        min="0" max="59" style="width:75px">
+                                    <span class="input-group-text">Menit</span>
+                                </div>
+                            </div>
+                            <div class="col-auto text-muted small" id="jk_preview">= 00:00</div>
+                        </div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Rentang Hari Kerja</label>
+                        <div class="d-flex align-items-center gap-2">
+                            <select name="hari_kerja_dari" class="form-select">
+                                <option value="">-- Dari --</option>
+                                <option value="senin" {{ old('hari_kerja_dari', $user->hari_kerja_dari) == 'senin' ? 'selected' : '' }}>Senin</option>
+                                <option value="selasa" {{ old('hari_kerja_dari', $user->hari_kerja_dari) == 'selasa' ? 'selected' : '' }}>Selasa</option>
+                                <option value="rabu" {{ old('hari_kerja_dari', $user->hari_kerja_dari) == 'rabu' ? 'selected' : '' }}>Rabu</option>
+                                <option value="kamis" {{ old('hari_kerja_dari', $user->hari_kerja_dari) == 'kamis' ? 'selected' : '' }}>Kamis</option>
+                                <option value="jumat" {{ old('hari_kerja_dari', $user->hari_kerja_dari) == 'jumat' ? 'selected' : '' }}>Jumat</option>
+                                <option value="sabtu" {{ old('hari_kerja_dari', $user->hari_kerja_dari) == 'sabtu' ? 'selected' : '' }}>Sabtu</option>
+                                <option value="minggu" {{ old('hari_kerja_dari', $user->hari_kerja_dari) == 'minggu' ? 'selected' : '' }}>Minggu</option>
+                            </select>
+                            <span class="fw-bold">–</span>
+                            <select name="hari_kerja_sampai" class="form-select">
+                                <option value="">-- Sampai --</option>
+                                <option value="senin" {{ old('hari_kerja_sampai', $user->hari_kerja_sampai) == 'senin' ? 'selected' : '' }}>Senin</option>
+                                <option value="selasa" {{ old('hari_kerja_sampai', $user->hari_kerja_sampai) == 'selasa' ? 'selected' : '' }}>Selasa</option>
+                                <option value="rabu" {{ old('hari_kerja_sampai', $user->hari_kerja_sampai) == 'rabu' ? 'selected' : '' }}>Rabu</option>
+                                <option value="kamis" {{ old('hari_kerja_sampai', $user->hari_kerja_sampai) == 'kamis' ? 'selected' : '' }}>Kamis</option>
+                                <option value="jumat" {{ old('hari_kerja_sampai', $user->hari_kerja_sampai) == 'jumat' ? 'selected' : '' }}>Jumat</option>
+                                <option value="sabtu" {{ old('hari_kerja_sampai', $user->hari_kerja_sampai) == 'sabtu' ? 'selected' : '' }}>Sabtu</option>
+                                <option value="minggu" {{ old('hari_kerja_sampai', $user->hari_kerja_sampai) == 'minggu' ? 'selected' : '' }}>Minggu</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
                 <div class="d-flex justify-content-between">
                     <a href="{{ route('users.index') }}" class="btn btn-secondary">Kembali</a>
                     <button type="submit" class="btn btn-primary">Simpan Perubahan</button>
@@ -88,3 +145,16 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+function pad(n) { return String(n).padStart(2,'0'); }
+function updateJkPreview() {
+    var j = parseInt($('#jk_jam').val()) || 0;
+    var m = parseInt($('#jk_menit').val()) || 0;
+    $('#jk_preview').text('= ' + pad(j) + ':' + pad(m));
+}
+$('#jk_jam, #jk_menit').on('input change', updateJkPreview);
+$(document).ready(updateJkPreview);
+</script>
+@endpush

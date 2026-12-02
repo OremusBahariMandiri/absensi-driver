@@ -19,7 +19,7 @@ class UserSeeder extends Seeder
             'departemen_kry' => 'Admin',
             'jabatan_kry' => 'Admin',
             'wilker_kry' => 'Surabaya',
-            'password_kry' => Hash::make('qlogic'),
+            'password_kry' => 'qlogic', // model auto-hash lewat mutator
             'role' => 'superadmin',
             'created_by' => 'system',
             'updated_by' => 'system',
@@ -32,7 +32,7 @@ class UserSeeder extends Seeder
             'departemen_kry' => 'Transport',
             'jabatan_kry' => 'Driver',
             'wilker_kry' => 'Jakarta',
-            'password_kry' => Hash::make('11223344'),
+            'password_kry' => '11223344', // model auto-hash lewat mutator
             'role' => 'driver',
             'created_by' => 'USR001',
             'updated_by' => 'USR001',
@@ -45,7 +45,7 @@ class UserSeeder extends Seeder
             'departemen_kry' => 'Admin',
             'jabatan_kry' => 'Admin',
             'wilker_kry' => 'Admin',
-            'password_kry' => Hash::make('11223344'),
+            'password_kry' => '11223344', // model auto-hash lewat mutator
             'role' => 'admin',
             'created_by' => 'USR001',
             'updated_by' => 'USR001',
