@@ -6,6 +6,8 @@ export default defineConfig({
     plugins: [
         laravel({
             input: [
+		'resources/css/layout.css',
+		'resources/sass/app.scss',
                 'resources/css/app.css',
                 'resources/js/app.js'
             ],
