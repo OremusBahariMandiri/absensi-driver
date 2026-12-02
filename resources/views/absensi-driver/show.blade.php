@@ -1,8 +1,8 @@
 @extends('layouts.app')
 
 @section('content')
-<div class="container-fluid px-4">
-    <h1 class="mt-4">Detail Laporan Harian</h1>
+<div class="container-fluid px-2 px-md-4">
+    <h1 class="mt-3 mt-md-4 fs-3 fs-md-2">Detail Laporan Harian</h1>
     <ol class="breadcrumb mb-4">
         <li class="breadcrumb-item"><a href="{{ route('home') }}">Dashboard</a></li>
         <li class="breadcrumb-item"><a href="{{ route('absensi.index') }}">Absensi Driver</a></li>
@@ -31,7 +31,7 @@
          SECTION 1 — Informasi Absensi
     ================================================================ --}}
     <div class="card mb-4">
-        <div class="card-header d-flex justify-content-between align-items-center">
+        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
             <span><i class="fas fa-id-card me-1"></i> Informasi Absensi</span>
             @if($selesaiAbs)
                 <span class="text-success fw-semibold small"><i class="fas fa-circle fa-xs me-1"></i> Selesai</span>
@@ -94,7 +94,7 @@
             </div>
 
         </div>
-        <div class="card-footer d-flex gap-2">
+        <div class="card-footer d-flex flex-wrap gap-2">
             <a href="{{ route('absensi.index') }}" class="btn btn-outline-secondary btn-sm">
                 <i class="fas fa-arrow-left me-1"></i> Kembali
             </a>
@@ -110,7 +110,7 @@
          SECTION 2 — Daftar Pekerjaan
     ================================================================ --}}
     <div class="card mb-4">
-        <div class="card-header d-flex justify-content-between align-items-center">
+        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
             <span><i class="fas fa-list me-1"></i> Daftar Pekerjaan</span>
             @if(!$selesaiAbs)
             <a href="{{ route('pekerjaan.create') }}" class="btn btn-primary btn-sm">

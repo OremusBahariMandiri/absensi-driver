@@ -59,11 +59,27 @@ class Kendaraan extends Model
     }
 
     /**
-     * Get the driver jobs that used this vehicle.
+     * Kegiatan (pekerjaan) yang memakai kendaraan ini.
+     */
+    public function kegiatanPekerjaan()
+    {
+        return $this->hasMany(KegiatanPekerjaan::class, 'id_kode_a03', 'id_kode');
+    }
+
+    /**
+     * Get the driver jobs that used this vehicle (lewat tabel kegiatan b03,
+     * karena id_kode_a03 ada di kegiatan, bukan langsung di pekerjaan_driver).
      */
     public function pekerjaanDriver()
     {
-        return $this->hasMany(PekerjaanDriver::class, 'id_kode_a03', 'id_kode');
+        return $this->hasManyThrough(
+            PekerjaanDriver::class,
+            KegiatanPekerjaan::class,
+            'id_kode_a03',   // FK di kegiatan (b03) yang merujuk ke kendaraan ini
+            'id_kode',       // FK di pekerjaan (b02) yang dicocokkan dgn local key kegiatan
+            'id_kode',       // local key di kendaraan (a03)
+            'id_kode_b02'    // local key di kegiatan (b03) yang merujuk ke pekerjaan
+        )->distinct();
     }
 
     /**

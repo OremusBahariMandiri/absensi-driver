@@ -191,15 +191,17 @@
                                         <a href="{{ route('absensi.show', $absensi->id) }}" class="btn btn-info btn-sm">
                                             <i class="fas fa-eye"></i>
                                         </a>
-                                        {{-- <form action="{{ route('absensi.destroy', $absensi->id) }}" method="POST"
-                                    class="d-inline"
-                                    onsubmit="return confirm('Apakah Anda yakin ingin menghapus data absensi ini?')">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="btn btn-danger btn-sm" title="Hapus">
-                                        <i class="fas fa-trash"></i>
-                                    </button>
-                                </form> --}}
+                                        @if(in_array(auth()->user()->role, ['admin', 'superadmin']))
+                                        <form action="{{ route('absensi.destroy', $absensi->id) }}" method="POST"
+                                            class="d-inline"
+                                            onsubmit="return confirm('Apakah Anda yakin ingin menghapus data absensi ini? Semua data pekerjaan terkait juga akan terhapus.')">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="btn btn-danger btn-sm" title="Hapus">
+                                                <i class="fas fa-trash"></i>
+                                            </button>
+                                        </form>
+                                        @endif
                                     </td>
                                 </tr>
                             @endforeach
@@ -238,15 +240,17 @@
                                 <a href="{{ route('absensi.show', $absensi->id) }}" class="btn btn-info btn-sm w-100">
                                     <i class="fas fa-eye me-1"></i> Lihat Detail
                                 </a>
-                                {{-- <form action="{{ route('absensi.destroy', $absensi->id) }}" method="POST"
-                            class="ms-1 w-100"
-                            onsubmit="return confirm('Apakah Anda yakin ingin menghapus data absensi ini?')">
-                            @csrf
-                            @method('DELETE')
-                            <button type="submit" class="btn btn-danger btn-sm w-100" title="Hapus">
-                                <i class="fas fa-trash me-1"></i> Hapus
-                            </button>
-                        </form> --}}
+                                @if(in_array(auth()->user()->role, ['admin', 'superadmin']))
+                                <form action="{{ route('absensi.destroy', $absensi->id) }}" method="POST"
+                                    class="ms-1 w-100"
+                                    onsubmit="return confirm('Apakah Anda yakin ingin menghapus data absensi ini? Semua data pekerjaan terkait juga akan terhapus.')">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="btn btn-danger btn-sm w-100" title="Hapus">
+                                        <i class="fas fa-trash me-1"></i> Hapus
+                                    </button>
+                                </form>
+                                @endif
                             </div>
                         </div>
                     @endforeach

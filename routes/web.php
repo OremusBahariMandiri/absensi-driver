@@ -84,6 +84,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/absensi/{id}', [AbsensiDriverController::class, 'show'])->name('absensi.show');
     Route::post('/absensi/{id}/clock-out', [AbsensiDriverController::class, 'clockOut'])->name('absensi.clockOut');
     Route::get('/absensi-report', [AbsensiDriverController::class, 'report'])->name('absensi.report');
+    Route::delete('/absensi/{id}', [AbsensiDriverController::class, 'destroy'])->name('absensi.destroy');
 
     //PEKERJAAN DRIVER ROUTE
     // Laporan Harian Pekerjaan Driver

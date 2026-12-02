@@ -5,6 +5,8 @@
 
     @php
         $isOwner    = $pekerjaan->absensiDriver->id_kode_a01 === auth()->user()->id_kode;
+        $isAdmin    = in_array(auth()->user()->role, ['admin', 'superadmin']);
+        $canManage  = $isOwner || $isAdmin;
         $selesai    = $pekerjaan->wktu_sel_keg !== null;
         $mulKeg     = $pekerjaan->wktu_mul_keg;
         $selKeg     = $pekerjaan->wktu_sel_keg;
@@ -32,11 +34,22 @@
                 </small>
             </div>
         </div>
-        @if(!$selesai && $isOwner)
-        <a href="{{ route('pekerjaan.complete_view', $pekerjaan->id) }}" class="btn btn-warning btn-sm fw-semibold">
-            <i class="fas fa-check-circle me-1"></i> Selesaikan
-        </a>
-        @endif
+        <div class="d-flex align-items-center gap-2">
+            @if(!$selesai && $canManage)
+            <a href="{{ route('pekerjaan.complete_view', $pekerjaan->id) }}" class="btn btn-warning btn-sm fw-semibold">
+                <i class="fas fa-check-circle me-1"></i> Selesaikan
+            </a>
+            @endif
+            @if($isAdmin)
+            <form action="{{ route('pekerjaan.destroy', $pekerjaan->id) }}" method="POST"
+                  onsubmit="return confirm('Hapus laporan ini beserta seluruh kegiatan dan datanya? Tindakan ini tidak bisa dibatalkan.');">
+                @csrf @method('DELETE')
+                <button type="submit" class="btn btn-outline-danger btn-sm fw-semibold" title="Hapus Laporan">
+                    <i class="fas fa-trash me-1"></i> Hapus
+                </button>
+            </form>
+            @endif
+        </div>
     </div>
 
     {{-- Alert --}}
@@ -131,7 +144,7 @@
     <div class="card border-0 shadow-sm mb-3">
         <div class="card-header bg-white border-bottom d-flex justify-content-between align-items-center py-2">
             <span class="fw-semibold"><i class="fas fa-info-circle me-1 text-primary"></i> Info Laporan</span>
-            @if(!$selesai && $isOwner)
+            @if(!$selesai && $canManage)
             <a href="{{ route('pekerjaan.edit', $pekerjaan->id) }}" class="btn btn-sm btn-outline-secondary py-1">
                 <i class="fas fa-edit me-1"></i> Edit
             </a>
@@ -356,7 +369,7 @@
                 <i class="fas fa-list-check me-1 text-primary"></i> Daftar Kegiatan
                 <span class="text-muted small ms-1">({{ $pekerjaan->kegiatan->count() }})</span>
             </span>
-            @if(!$selesai && $isOwner)
+            @if(!$selesai && $canManage)
             <button class="btn btn-sm btn-success py-1" data-bs-toggle="modal" data-bs-target="#modalKegiatan">
                 <i class="fas fa-plus me-1"></i> Tambah
             </button>
@@ -373,6 +386,7 @@
         </div>
         @else
         <div class="card-body p-0">
+            <div class="table-responsive">
             <table class="table table-hover mb-0 align-middle" style="border-collapse:collapse;">
                 <thead>
                     <tr style="border-bottom:2px solid #e5e7eb; background:#f9fafb;">
@@ -381,7 +395,7 @@
                         <th class="py-2 fw-semibold small" style="min-width:140px;">Layanan</th>
                         <th class="py-2 fw-semibold small">Keterangan</th>
                         <th class="text-center py-2 fw-semibold small" style="width:100px;">Jenis</th>
-                        @if(!$selesai && $isOwner)
+                        @if(!$selesai && $canManage)
                         <th class="text-center py-2 pe-3 fw-semibold small" style="width:60px;"></th>
                         @endif
                     </tr>
@@ -403,7 +417,7 @@
                                 <span class="text-secondary small">—</span>
                             @endif
                         </td>
-                        @if(!$selesai && $isOwner)
+                        @if(!$selesai && $canManage)
                         <td class="text-center pe-3 py-3">
                             <form action="{{ route('pekerjaan.kegiatan.destroy', [$pekerjaan->id, $keg->id]) }}"
                                   method="POST" onsubmit="return confirm('Hapus kegiatan ini?')">
@@ -418,9 +432,10 @@
                     @endforeach
                 </tbody>
             </table>
+            </div>
         </div>
 
-        @if(!$selesai && $isOwner && $pekerjaan->kegiatan->isNotEmpty())
+        @if(!$selesai && $canManage && $pekerjaan->kegiatan->isNotEmpty())
         <div class="card-footer bg-white border-top p-2">
             <a href="{{ route('pekerjaan.complete_view', $pekerjaan->id) }}" class="btn btn-warning w-100 fw-semibold">
                 <i class="fas fa-check-circle me-1"></i> Selesaikan Laporan & Isi Data Kendaraan
@@ -433,9 +448,9 @@
 </div>
 
 {{-- Modal Tambah Kegiatan --}}
-@if(!$selesai && $isOwner)
+@if(!$selesai && $canManage)
 <div class="modal fade" id="modalKegiatan" tabindex="-1">
-    <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-dialog modal-dialog-centered modal-fullscreen-sm-down">
         <div class="modal-content">
             <div class="modal-header bg-success text-white">
                 <h5 class="modal-title"><i class="fas fa-plus me-1"></i> Tambah Kegiatan</h5>
@@ -445,7 +460,7 @@
                 @csrf
                 <div class="modal-body">
                     <div class="row g-3">
-                        <div class="col-6">
+                        <div class="col-12 col-sm-6">
                             <label class="form-label fw-semibold">Kendaraan <span class="text-danger">*</span></label>
                             <select class="form-select" name="id_kode_a03" required>
                                 <option value="" disabled selected>-- Pilih --</option>
@@ -454,7 +469,7 @@
                                 @endforeach
                             </select>
                         </div>
-                        <div class="col-6">
+                        <div class="col-12 col-sm-6">
                             <label class="form-label fw-semibold">Layanan <span class="text-danger">*</span></label>
                             <select class="form-select" name="id_kode_a04" required>
                                 <option value="" disabled selected>-- Pilih --</option>

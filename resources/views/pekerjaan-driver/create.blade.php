@@ -33,12 +33,12 @@
                     <form action="{{ route('pekerjaan.store') }}" method="POST">
                         @csrf
                         <div class="row g-3">
-                            <div class="col-6">
+                            <div class="col-12 col-sm-6">
                                 <label class="form-label fw-semibold">Waktu Mulai <span class="text-danger">*</span></label>
                                 <input type="datetime-local" class="form-control" name="wktu_mul_keg"
                                     id="wktu_mul_keg" value="{{ old('wktu_mul_keg', now()->format('Y-m-d\\TH:i')) }}" required>
                             </div>
-                            <div class="col-6">
+                            <div class="col-12 col-sm-6">
                                 <label class="form-label fw-semibold">Lokasi Awal <small class="text-muted fw-normal">(opsional)</small></label>
                                 <input type="text" class="form-control" name="lok_mul_keg"
                                     value="{{ old('lok_mul_keg') }}" placeholder="Kantor / Depo">
@@ -49,11 +49,11 @@
                             </div>
                         </div>
 
-                        <div class="d-flex justify-content-between mt-4 pt-2 border-top">
-                            <a href="{{ route('pekerjaan.index') }}" class="btn btn-secondary">
+                        <div class="d-flex flex-column-reverse flex-sm-row justify-content-between gap-2 mt-4 pt-2 border-top">
+                            <a href="{{ route('pekerjaan.index') }}" class="btn btn-secondary w-100 w-sm-auto">
                                 <i class="fas fa-arrow-left me-1"></i> Kembali
                             </a>
-                            <button type="submit" class="btn btn-primary">
+                            <button type="submit" class="btn btn-primary w-100 w-sm-auto">
                                 <i class="fas fa-folder-open me-1"></i> Buka Laporan
                             </button>
                         </div>
