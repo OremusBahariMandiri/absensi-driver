@@ -66,14 +66,14 @@
             top: 0;
             left: 0;
             right: 0;
-            height: var(--navbar-height);
+            height: calc(var(--navbar-height) + env(safe-area-inset-top, 0px));
             background: linear-gradient(135deg, var(--primary-blue) 0%, var(--secondary-blue) 100%);
             box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
             z-index: 1000;
             display: flex;
             align-items: center;
             justify-content: space-between;
-            padding: 0 2rem;
+            padding: env(safe-area-inset-top, 0px) 2rem 0;
         }
 
         .navbar-brand {
@@ -180,10 +180,10 @@
         /* Sidebar Styles */
         .sidebar {
             position: fixed;
-            top: var(--navbar-height);
+            top: calc(var(--navbar-height) + env(safe-area-inset-top, 0px));
             left: 0;
             width: var(--sidebar-width);
-            height: calc(100vh - var(--navbar-height));
+            height: calc(100vh - var(--navbar-height) - env(safe-area-inset-top, 0px));
             background: white;
             box-shadow: 2px 0 10px rgba(0, 0, 0, 0.1);
             z-index: 900;
@@ -295,8 +295,8 @@
         /* Main Content */
         .main-content {
             margin-left: var(--sidebar-width);
-            margin-top: var(--navbar-height);
-            min-height: calc(100vh - var(--navbar-height));
+            margin-top: calc(var(--navbar-height) + env(safe-area-inset-top, 0px));
+            min-height: calc(100vh - var(--navbar-height) - env(safe-area-inset-top, 0px));
             padding: 2rem;
             transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
         }
@@ -397,7 +397,7 @@
         /* Mobile Responsiveness */
         @media (max-width: 768px) {
             .modern-navbar {
-                padding: 0 1rem;
+                padding: env(safe-area-inset-top, 0px) 1rem 0;
             }
 
             .navbar-brand {
