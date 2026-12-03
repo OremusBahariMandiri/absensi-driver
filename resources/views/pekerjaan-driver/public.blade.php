@@ -152,7 +152,7 @@
         }
         .keg-title .sep { color: #d1d5db; }
         .keg-title .layanan { color: #6b7280; font-weight: 500; }
-        .keg-desc { font-size: .76rem; color: #6b7280; margin-top: .1rem; }
+        .keg-desc { font-size: .76rem; color: #6b7280; margin-top: .1rem; white-space: pre-line; }
         .tag-dinas {
             display: inline-flex;
             align-items: center;

@@ -1,140 +1,319 @@
 @extends('layouts.app')
 
 @section('content')
-<div class="container-fluid px-2 px-md-4">
-    <h1 class="mt-3 mt-md-4 fs-3 fs-md-2">Absensi Hari Ini</h1>
-    <ol class="breadcrumb mb-4">
-        <li class="breadcrumb-item"><a href="{{ route('home') }}">Dashboard</a></li>
-        <li class="breadcrumb-item"><a href="{{ route('absensi.index') }}">Absensi Driver</a></li>
-        <li class="breadcrumb-item active">Absensi Hari Ini</li>
-    </ol>
+<div class="ad-page">
 
-    @if (session('success'))
-        <div class="alert alert-success alert-dismissible fade show" role="alert">
-            {{ session('success') }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    {{-- ===== Header ===== --}}
+    <div class="ad-header">
+        <div class="d-flex align-items-center gap-2">
+            <a href="{{ route('absensi.index') }}" class="ad-icon-btn" title="Kembali">
+                <i class="fas fa-arrow-left"></i>
+            </a>
+            <div>
+                <h1 class="ad-title" style="font-size:1.3rem;">Absensi Hari Ini</h1>
+                <nav aria-label="breadcrumb">
+                    <ol class="breadcrumb mb-0 ad-breadcrumb">
+                        <li class="breadcrumb-item"><a href="{{ route('home') }}">Dashboard</a></li>
+                        <li class="breadcrumb-item"><a href="{{ route('absensi.index') }}">Absensi Driver</a></li>
+                        <li class="breadcrumb-item active">Absensi Hari Ini</li>
+                    </ol>
+                </nav>
+            </div>
+        </div>
+    </div>
+
+    {{-- ===== Alerts ===== --}}
+    @foreach(['success','error'] as $t)
+        @if(session($t))
+        <div class="alert alert-{{ $t === 'error' ? 'danger' : $t }} alert-dismissible fade show ad-alert" role="alert">
+            {{ session($t) }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+        @endif
+    @endforeach
+
+    {{-- ===== Jam Server (live) ===== --}}
+    <div class="ad-clock-card mb-3">
+        <i class="fas fa-clock ad-clock-icon"></i>
+        <div class="ad-clock-label">Waktu Sekarang</div>
+        <div id="live-clock" class="ad-clock-value">00:00:00</div>
+        <div id="live-date" class="ad-clock-date"></div>
+    </div>
+
+    @if ($activeAbsensi)
+        {{-- ===== SESI AKTIF: Absen Pulang ===== --}}
+        <div class="ad-status-card is-danger mb-3">
+            <div class="ad-status-icon"><i class="fas fa-sign-out-alt"></i></div>
+            <div class="ad-status-body">
+                <div class="ad-status-title">Absen Pulang</div>
+                <div class="ad-status-sub">
+                    Sesi sejak {{ $activeAbsensi->wktu_mul_abs->format('d-m-Y H:i:s') }}
+                </div>
+            </div>
+            <div class="ad-status-chip">
+                <span class="chip chip-warning chip-lg">Aktif</span>
+            </div>
+        </div>
+
+        <div class="ad-section mb-3">
+            <div class="ad-alert-soft">
+                <i class="fas fa-info-circle me-1"></i>
+                Waktu perangkat Anda saat ini akan dicatat sebagai waktu pulang.
+            </div>
+            <p class="ad-note mt-2 mb-0">
+                Setelah absen pulang, laporan kegiatan hari ini masih bisa dilengkapi
+                maksimal <strong>2 hari</strong> ke depan melalui halaman detail absensi.
+            </p>
+
+            <form action="{{ route('absensi.clockOut', $activeAbsensi->id) }}" method="POST" id="absensiForm">
+                @csrf
+                <input type="hidden" name="device_timestamp" id="device_timestamp">
+                <input type="hidden" name="lat" id="geo_lat">
+                <input type="hidden" name="lng" id="geo_lng">
+
+                <div class="ad-device-time">
+                    <strong>Waktu Perangkat:</strong> <span id="current-date-time"></span>
+                </div>
+
+                <div class="d-flex flex-column-reverse flex-sm-row justify-content-between gap-2 mt-3">
+                    <a href="{{ route('absensi.index') }}" class="ad-link-btn ad-link-btn-soft w-100 w-sm-auto justify-content-center">
+                        <i class="fas fa-arrow-left me-1"></i> Kembali
+                    </a>
+                    <button type="button" class="ad-link-btn w-100 w-sm-auto justify-content-center" id="submitButton"
+                        style="background:linear-gradient(135deg,#f87171,#dc2626);"
+                        data-bs-toggle="modal" data-bs-target="#konfirmasiPulangModal">
+                        <i class="fas fa-check me-1"></i> Konfirmasi Absen Pulang
+                    </button>
+                </div>
+            </form>
+        </div>
+    @elseif ($sudahCheckoutHariIni)
+        {{-- ===== SUDAH CHECKOUT HARI INI: tidak boleh absen berangkat lagi ===== --}}
+        <div class="ad-status-card is-muted mb-3">
+            <div class="ad-status-icon"><i class="fas fa-circle-check"></i></div>
+            <div class="ad-status-body">
+                <div class="ad-status-title">Absensi Hari Ini Selesai</div>
+                <div class="ad-status-sub">Anda sudah absen berangkat & pulang hari ini</div>
+            </div>
+            <div class="ad-status-chip">
+                <span class="chip chip-success chip-lg">Selesai</span>
+            </div>
+        </div>
+
+        <div class="ad-section mb-3">
+            <div class="ad-alert-soft">
+                <i class="fas fa-info-circle me-1"></i>
+                Absen berangkat hanya bisa dilakukan <strong>sekali per hari</strong>.
+                Silakan kembali besok untuk melakukan absensi berikutnya.
+            </div>
+            <div class="d-flex justify-content-center mt-3">
+                <a href="{{ route('absensi.index') }}" class="ad-link-btn ad-link-btn-soft">
+                    <i class="fas fa-arrow-left me-1"></i> Kembali ke Absensi Driver
+                </a>
+            </div>
+        </div>
+    @else
+        {{-- ===== TIDAK ADA SESI AKTIF: Absen Berangkat ===== --}}
+        <div class="ad-status-card is-idle mb-3">
+            <div class="ad-status-icon"><i class="fas fa-sign-in-alt"></i></div>
+            <div class="ad-status-body">
+                <div class="ad-status-title">Absen Berangkat</div>
+                <div class="ad-status-sub">Mulai sesi absensi hari ini</div>
+            </div>
+        </div>
+
+        <div class="ad-section mb-3">
+            <form action="{{ route('absensi.store') }}" method="POST" id="absensiForm">
+                @csrf
+                <input type="hidden" name="id_kode" value="{{ $newId }}">
+                <input type="hidden" name="device_timestamp" id="device_timestamp">
+                <input type="hidden" name="lat" id="geo_lat">
+                <input type="hidden" name="lng" id="geo_lng">
+
+                <div class="ad-alert-soft">
+                    <i class="fas fa-info-circle me-1"></i>
+                    Anda akan melakukan absensi berangkat. Waktu perangkat Anda saat ini akan
+                    dicatat sebagai waktu mulai absensi. Setelah absensi berangkat, Anda dapat
+                    membuka laporan kegiatan dari halaman detail absensi.
+                </div>
+
+                <div class="ad-device-time mt-3">
+                    <strong>Waktu Perangkat:</strong> <span id="current-date-time"></span>
+                </div>
+
+                <div class="d-flex flex-column-reverse flex-sm-row justify-content-between gap-2 mt-3">
+                    <a href="{{ route('absensi.index') }}" class="ad-link-btn ad-link-btn-soft w-100 w-sm-auto justify-content-center">
+                        <i class="fas fa-arrow-left me-1"></i> Kembali
+                    </a>
+                    <button type="submit" class="ad-link-btn w-100 w-sm-auto justify-content-center" id="submitButton"
+                        style="background:linear-gradient(135deg,#34d399,#16a34a);">
+                        <i class="fas fa-check me-1"></i> Konfirmasi Absensi Berangkat
+                    </button>
+                </div>
+            </form>
         </div>
     @endif
-    @if (session('error'))
-        <div class="alert alert-danger alert-dismissible fade show" role="alert">
-            {{ session('error') }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+
+    @if ($targetAbsensi && $targetAbsensi->id !== optional($activeAbsensi)->id)
+        {{-- Info laporan tertunda dari sesi sebelumnya (tidak memblokir absen berangkat) --}}
+        @php $statusLap = $targetAbsensi->status_laporan; @endphp
+        <div class="ad-mini-card {{ $statusLap === 'terlambat' ? 'is-danger' : 'is-warning' }}">
+            <div class="ad-mini-text">
+                <i class="fas fa-hourglass-half me-1"></i>
+                Anda masih punya laporan kegiatan yang belum lengkap dari sesi
+                {{ $targetAbsensi->wktu_mul_abs->format('d-m-Y') }}
+                ({{ $statusLap === 'terlambat' ? 'sudah lewat tempo' : 'batas ' . $targetAbsensi->batas_laporan->format('d-m-Y H:i') }}).
+            </div>
+            <a href="{{ route('absensi.show', $targetAbsensi->id) }}" class="ad-link-btn ad-link-btn-soft">
+                <i class="fas fa-arrow-right me-1"></i> Lengkapi
+            </a>
         </div>
     @endif
 
-    <div class="row g-3">
-        <div class="col-12 col-md-6">
+</div>
 
-            @if ($activeAbsensi)
-                {{-- ── SESI AKTIF: tampilkan form Absen Pulang ── --}}
-                <div class="card mb-3 border-danger">
-                    <div class="card-header bg-danger text-white">
-                        <i class="fas fa-sign-out-alt me-1"></i> Absen Pulang
-                    </div>
-                    <div class="card-body">
-                        <div class="alert alert-info">
-                            <i class="fas fa-info-circle me-1"></i>
-                            Anda sedang dalam sesi absensi sejak
-                            <strong>{{ $activeAbsensi->wktu_mul_abs->format('d-m-Y H:i:s') }}</strong>.
-                            Waktu perangkat Anda saat ini akan dicatat sebagai waktu pulang.
-                        </div>
-
-                        <p class="text-muted small">
-                            Setelah absen pulang, laporan kegiatan hari ini masih bisa dilengkapi
-                            maksimal <strong>2 hari</strong> ke depan melalui halaman detail absensi.
-                        </p>
-
-                        <form action="{{ route('absensi.clockOut', $activeAbsensi->id) }}" method="POST" id="absensiForm">
-                            @csrf
-                            <input type="hidden" name="device_timestamp" id="device_timestamp">
-                            <input type="hidden" name="lat" id="geo_lat">
-                            <input type="hidden" name="lng" id="geo_lng">
-
-                            <div class="text-center mb-3">
-                                <strong>Tanggal & Waktu Perangkat: </strong><span id="current-date-time"></span>
-                            </div>
-
-                            <div class="d-flex flex-column-reverse flex-sm-row justify-content-between gap-2 mt-4">
-                                <a href="{{ route('absensi.index') }}" class="btn btn-secondary w-100 w-sm-auto">
-                                    <i class="fas fa-arrow-left me-1"></i> Kembali
-                                </a>
-                                <button type="submit" class="btn btn-danger w-100 w-sm-auto" id="submitButton"
-                                    onclick="return confirm('Absen pulang sekarang?')">
-                                    <i class="fas fa-check me-1"></i> Konfirmasi Absen Pulang
-                                </button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            @else
-                {{-- ── TIDAK ADA SESI AKTIF: tampilkan form Absen Berangkat ── --}}
-                <div class="card mb-3">
-                    <div class="card-header bg-success text-white">
-                        <i class="fas fa-sign-in-alt me-1"></i> Absen Berangkat
-                    </div>
-                    <div class="card-body">
-                        <form action="{{ route('absensi.store') }}" method="POST" id="absensiForm">
-                            @csrf
-                            <input type="hidden" name="id_kode" value="{{ $newId }}">
-                            <input type="hidden" name="device_timestamp" id="device_timestamp">
-                            <input type="hidden" name="lat" id="geo_lat">
-                            <input type="hidden" name="lng" id="geo_lng">
-
-                            <div class="alert alert-info">
-                                <div class="d-flex align-items-center">
-                                    <i class="fas fa-info-circle me-3 fa-2x"></i>
-                                    <div>
-                                        <p class="mb-0">Anda akan melakukan absensi berangkat. Waktu perangkat Anda saat ini akan dicatat sebagai waktu mulai absensi.</p>
-                                        <p class="mb-0">Setelah absensi berangkat, Anda dapat membuka laporan kegiatan dari halaman detail absensi.</p>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div class="row mt-4">
-                                <div class="col-12 text-center">
-                                    <p><strong>Tanggal & Waktu Perangkat: </strong><span id="current-date-time"></span></p>
-                                </div>
-                            </div>
-
-                            <div class="d-flex flex-column-reverse flex-sm-row justify-content-between gap-2 mt-4">
-                                <a href="{{ route('absensi.index') }}" class="btn btn-secondary w-100 w-sm-auto">
-                                    <i class="fas fa-arrow-left me-1"></i> Kembali
-                                </a>
-                                <button type="submit" class="btn btn-success w-100 w-sm-auto" id="submitButton">
-                                    <i class="fas fa-check me-1"></i> Konfirmasi Absensi Berangkat
-                                </button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            @endif
-
-            @if ($targetAbsensi && $targetAbsensi->id !== optional($activeAbsensi)->id)
-                {{-- Info laporan tertunda dari sesi sebelumnya (tidak memblokir absen berangkat) --}}
-                @php $statusLap = $targetAbsensi->status_laporan; @endphp
-                <div class="alert {{ $statusLap === 'terlambat' ? 'alert-danger' : 'alert-warning' }} small">
-                    <i class="fas fa-hourglass-half me-1"></i>
-                    Anda masih punya laporan kegiatan yang belum lengkap dari sesi
-                    {{ $targetAbsensi->wktu_mul_abs->format('d-m-Y') }}
-                    ({{ $statusLap === 'terlambat' ? 'sudah lewat tempo' : 'batas ' . $targetAbsensi->batas_laporan->format('d-m-Y H:i') }}).
-                    <a href="{{ route('absensi.show', $targetAbsensi->id) }}" class="fw-semibold">Lengkapi sekarang &raquo;</a>
-                </div>
-            @endif
+{{-- Modal konfirmasi Absen Pulang (ganti native confirm() browser) --}}
+<div class="modal fade" id="konfirmasiPulangModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content" style="border-radius:18px; border:none;">
+            <div class="modal-header border-0 pb-0">
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+            </div>
+            <div class="modal-body text-center pt-0">
+                <i class="fas fa-sign-out-alt fa-3x text-danger mb-3"></i>
+                <h5 class="fw-semibold mb-2">Absen Pulang Sekarang?</h5>
+                <p class="text-muted mb-0">Waktu perangkat Anda saat ini akan dicatat sebagai waktu pulang.</p>
+            </div>
+            <div class="modal-footer border-0 justify-content-center pb-4">
+                <button type="button" class="btn btn-secondary px-4 rounded-pill" data-bs-dismiss="modal">Batal</button>
+                <button type="button" class="btn btn-danger px-4 rounded-pill" id="konfirmasiPulangSubmit">
+                    <i class="fas fa-check me-1"></i> Ya, Absen Pulang
+                </button>
+            </div>
         </div>
+    </div>
+</div>
 
-        <div class="col-12 col-md-6">
-            <div class="card bg-dark text-white mb-3">
-                <div class="card-body text-center py-4">
-                    <i class="fas fa-clock fa-2x mb-2 text-warning"></i>
-                    <div class="text-muted small mb-1">Waktu Sekarang</div>
-                    <div id="live-clock" class="display-5 fw-bold text-warning font-monospace">00:00:00</div>
-                    <div id="live-date" class="text-muted mt-1 small"></div>
-                </div>
+{{-- Modal peringatan jam/tanggal perangkat tidak sesuai (ganti native alert() browser) --}}
+<div class="modal fade" id="jamTidakSesuaiModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content" style="border-radius:18px; border:none;">
+            <div class="modal-header border-0 pb-0">
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+            </div>
+            <div class="modal-body text-center pt-0">
+                <i class="fas fa-triangle-exclamation fa-3x text-warning mb-3"></i>
+                <h5 class="fw-semibold mb-2">Absensi Tidak Bisa Dilakukan</h5>
+                <p class="text-muted mb-0">
+                    Jam/tanggal di perangkat Anda tampaknya diubah atau tidak sesuai dengan waktu server.
+                    Aktifkan pengaturan tanggal &amp; waktu otomatis di HP Anda, lalu muat ulang halaman ini
+                    dan coba lagi.
+                </p>
+            </div>
+            <div class="modal-footer border-0 justify-content-center pb-4">
+                <button type="button" class="btn btn-warning px-4 rounded-pill" data-bs-dismiss="modal">Mengerti</button>
             </div>
         </div>
     </div>
 </div>
 @endsection
+
+@push('styles')
+<style>
+    .ad-page { padding: 0 .25rem 2rem; max-width: 640px; margin: 0 auto; }
+
+    .ad-header {
+        display: flex; flex-wrap: wrap; gap: .75rem;
+        justify-content: space-between; align-items: center;
+        margin: 1rem 0 1.25rem;
+        background: #fff; border-radius: 18px; padding: 1.1rem 1.25rem;
+        box-shadow: 0 2px 10px rgba(17,24,39,.06); border: 1px solid var(--border-color, #e5e7eb);
+    }
+    .ad-title { font-weight: 700; color: var(--text-dark, #1f2937); margin: 0 0 .1rem; }
+    .ad-breadcrumb { font-size: .8rem; }
+
+    .ad-alert { border-radius: 14px; border: none; }
+
+    .ad-icon-btn {
+        width: 38px; height: 38px; display: flex; align-items: center; justify-content: center;
+        border-radius: 10px; background: var(--light-blue, #eff6ff); color: var(--primary-blue, #2563eb);
+        border: none; text-decoration: none; font-size: .9rem; cursor: pointer; flex-shrink: 0;
+    }
+
+    .ad-clock-card {
+        background: linear-gradient(135deg, #1f2937, #111827); color: #fff;
+        border-radius: 18px; padding: 1.4rem 1.25rem; text-align: center;
+        box-shadow: 0 2px 10px rgba(17,24,39,.12);
+    }
+    .ad-clock-icon { color: #facc15; font-size: 1.4rem; margin-bottom: .4rem; }
+    .ad-clock-label { font-size: .78rem; color: #9ca3af; margin-bottom: .2rem; }
+    .ad-clock-value { font-size: 2.1rem; font-weight: 700; color: #facc15; font-family: 'Courier New', monospace; letter-spacing: 1px; }
+    .ad-clock-date { font-size: .82rem; color: #9ca3af; margin-top: .2rem; }
+
+    .ad-status-card {
+        display: flex; align-items: center; gap: 1rem;
+        background: #fff; border-radius: 18px; padding: 1.1rem 1.25rem;
+        box-shadow: 0 2px 10px rgba(17,24,39,.06); border: 1px solid var(--border-color, #e5e7eb);
+        position: relative; overflow: hidden;
+    }
+    .ad-status-card::before {
+        content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px;
+    }
+    .ad-status-card.is-idle::before   { background: #22c55e; }
+    .ad-status-card.is-danger::before { background: #dc2626; }
+    .ad-status-card.is-muted::before  { background: #64748b; }
+
+    .ad-status-icon {
+        width: 46px; height: 46px; min-width: 46px; border-radius: 14px;
+        display: flex; align-items: center; justify-content: center; font-size: 1.15rem;
+        background: var(--light-blue, #eff6ff); color: var(--primary-blue, #2563eb);
+    }
+    .ad-status-card.is-idle .ad-status-icon   { background: #dcfce7; color: #15803d; }
+    .ad-status-card.is-danger .ad-status-icon { background: #fee2e2; color: #b91c1c; }
+    .ad-status-card.is-muted .ad-status-icon  { background: #f1f5f9; color: #475569; }
+
+    .ad-status-body { flex: 1; min-width: 0; }
+    .ad-status-title { font-weight: 700; font-size: 1.02rem; color: var(--text-dark, #1f2937); }
+    .ad-status-sub   { font-size: .85rem; color: var(--text-light, #6b7280); margin-top: 2px; }
+    .ad-status-chip  { flex-shrink: 0; align-self: center; }
+
+    .ad-section { background: #fff; border-radius: 18px; border: 1px solid var(--border-color, #e5e7eb);
+        box-shadow: 0 2px 10px rgba(17,24,39,.05); padding: 1.1rem 1.1rem 1.25rem; }
+
+    .ad-alert-soft {
+        background: var(--light-blue, #eff6ff); border: 1px solid #bfdbfe; border-radius: 14px;
+        padding: .8rem 1rem; font-size: .85rem; color: #1e40af;
+    }
+    .ad-note { font-size: .8rem; color: var(--text-light, #6b7280); }
+    .ad-device-time { text-align: center; font-size: .88rem; color: var(--text-dark, #1f2937); }
+
+    .ad-mini-card {
+        display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; justify-content: space-between;
+        background: var(--light-blue, #eff6ff); border: 1px solid #bfdbfe; border-radius: 16px;
+        padding: .85rem 1.1rem; margin-top: 1rem; font-size: .85rem;
+    }
+    .ad-mini-card.is-warning { background: #fffbeb; border-color: #fde68a; }
+    .ad-mini-card.is-danger  { background: #fef2f2; border-color: #fecaca; }
+    .ad-mini-text { flex: 1 1 200px; color: var(--text-dark, #1f2937); }
+
+    .chip {
+        display: inline-flex; align-items: center; padding: .28rem .7rem; border-radius: 999px;
+        font-size: .75rem; font-weight: 600; white-space: nowrap;
+    }
+    .chip-lg { padding: .4rem .9rem; font-size: .8rem; }
+    .chip-success { background: #dcfce7; color: #15803d; }
+    .chip-warning { background: #fef3c7; color: #b45309; }
+    .chip-danger  { background: #fee2e2; color: #b91c1c; }
+
+    .ad-link-btn {
+        display: inline-flex; align-items: center; padding: .6rem 1.1rem; border-radius: 999px;
+        background: var(--primary-blue, #2563eb); color: #fff; font-weight: 600; font-size: .9rem;
+        text-decoration: none; border: none; cursor: pointer;
+    }
+    .ad-link-btn:hover { color: #fff; opacity: .92; }
+    .ad-link-btn-soft { background: var(--light-blue, #eff6ff); color: var(--primary-blue, #2563eb); }
+</style>
+@endpush
 
 @push('scripts')
 <script>
@@ -188,33 +367,63 @@
         updateDateTime();
         setInterval(updateDateTime, 1000);
 
-        // Set the device timestamp when form is submitted
-        $('#absensiForm').on('submit', function(e) {
+        // Cek drift jam perangkat vs server. Return true kalau aman, atau
+        // false + tampilkan modal peringatan (bukan alert() bawaan browser,
+        // supaya tampilannya konsisten dengan PWA) kalau menyimpang.
+        function jamPerangkatValid() {
             var now = new Date();
-
-            // Perkirakan waktu sekarang yang SEHARUSNYA, berdasarkan waktu server
-            // saat halaman dimuat + waktu nyata yang sudah berlalu (performance.now()).
             var elapsedMs = performance.now() - PERF_SAAT_LOAD;
             var expectedNowMs = SERVER_NOW_MS_SAAT_LOAD + elapsedMs;
             var driftMs = Math.abs(now.getTime() - expectedNowMs);
 
             if (driftMs > TOLERANSI_DRIFT_MS) {
-                e.preventDefault();
-                alert('Absensi tidak bisa dilakukan: jam/tanggal di perangkat Anda tampaknya diubah atau tidak sesuai dengan waktu server. Aktifkan pengaturan tanggal & waktu otomatis di HP Anda, lalu muat ulang halaman ini dan coba lagi.');
+                var modalEl = document.getElementById('jamTidakSesuaiModal');
+                if (modalEl) {
+                    var modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+                    modal.show();
+                }
                 return false;
             }
+            return true;
+        }
 
+        function isiDeviceTimestamp() {
+            var now = new Date();
             var year = now.getFullYear();
             var month = String(now.getMonth() + 1).padStart(2, '0');
             var day = String(now.getDate()).padStart(2, '0');
             var hours = String(now.getHours()).padStart(2, '0');
             var minutes = String(now.getMinutes()).padStart(2, '0');
             var seconds = String(now.getSeconds()).padStart(2, '0');
-
             var localDateTime = year + '-' + month + '-' + day + ' ' + hours + ':' + minutes + ':' + seconds;
             $('#device_timestamp').val(localDateTime);
-
             console.log("Submitting local time: " + localDateTime);
+        }
+
+        var absensiForm = document.getElementById('absensiForm');
+
+        // Form Absen Berangkat (submit langsung lewat tombol submit biasa)
+        $(absensiForm).on('submit', function(e) {
+            if (!jamPerangkatValid()) {
+                e.preventDefault();
+                return false;
+            }
+            isiDeviceTimestamp();
+        });
+
+        // Form Absen Pulang: tombolnya cuma membuka modal konfirmasi dulu
+        // (lihat data-bs-target di tombol "Konfirmasi Absen Pulang"). Submit
+        // sesungguhnya terjadi saat tombol "Ya, Absen Pulang" di modal ditekan.
+        $('#konfirmasiPulangSubmit').on('click', function() {
+            if (!jamPerangkatValid()) {
+                // Tutup modal konfirmasi, modal peringatan jam akan tampil menggantikannya.
+                var konfirmasiModalEl = document.getElementById('konfirmasiPulangModal');
+                var konfirmasiModal = bootstrap.Modal.getInstance(konfirmasiModalEl);
+                if (konfirmasiModal) konfirmasiModal.hide();
+                return;
+            }
+            isiDeviceTimestamp();
+            absensiForm.submit();
         });
     });
 

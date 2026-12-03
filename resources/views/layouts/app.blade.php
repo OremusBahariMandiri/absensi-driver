@@ -478,7 +478,7 @@
             </button>
             <a class="navbar-brand" href="#">
                 <i class="fas fa-car"></i>
-                Absensi Driver
+                Absensi & Pekerjaan
             </a>
         </div>
 
@@ -599,7 +599,7 @@
                             <a href="{{ route('absensi.index') }}"
                                 class="sidebar-menu-link {{ request()->is('absensi-driver*') || request()->is('pekerjaan-driver*') ? 'open' : '' }}">
                                 <i class="fas fa-clipboard-list"></i>
-                                <span class="sidebar-menu-text">Absensi Driver</span>
+                                <span class="sidebar-menu-text">Absensi & Pekerjaan</span>
                             </a>
                         </li>
                     @endif

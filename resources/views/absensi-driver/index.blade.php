@@ -6,7 +6,7 @@
     {{-- ===== Header ===== --}}
     <div class="ad-header">
         <div>
-            <h1 class="ad-title">Absensi Driver</h1>
+            <h1 class="ad-title">Absensi & Pekerjaan</h1>
             <nav aria-label="breadcrumb">
                 <ol class="breadcrumb mb-0 ad-breadcrumb">
                     <li class="breadcrumb-item"><a href="{{ route('home') }}">Dashboard</a></li>

@@ -47,6 +47,8 @@
                         <tr>
                             <th class="text-center">No</th>
                             <th>Kendaraan</th>
+                            <th>Jenis</th>
+                            <th>Layanan</th>
                             <th class="text-center">Jarak Tempuh (km)</th>
                             <th class="text-center">Jumlah Pekerjaan</th>
                             <th class="text-center">Penggunaan E-Toll</th>
@@ -59,8 +61,10 @@
                             <td class="text-center">{{ $loop->iteration }}</td>
                             <td>
                                 {{ $summary['vehicle']->nopol_kend ?? 'N/A' }}
-                                <small class="d-block text-muted">{{ $summary['vehicle']->jenis_kend ?? '' }} {{ $summary['vehicle']->merk_kend ?? '' }}</small>
+                                <small class="d-block text-muted">{{ $summary['vehicle']->merk_kend ?? '' }}</small>
                             </td>
+                            <td>{{ $summary['vehicle']->jenis_kend ?? '-' }}</td>
+                            <td>{{ $summary['layanan'] ?: '-' }}</td>
                             <td class="text-center">{{ number_format($summary['total_distance'], 1) }} km</td>
                             <td class="text-center">{{ $summary['total_jobs'] }}</td>
                             <td class="text-center">Rp {{ number_format($summary['etol_used'], 0, ',', '.') }}</td>
@@ -68,7 +72,7 @@
                         </tr>
                         @empty
                         <tr>
-                            <td colspan="6" class="text-center">Tidak ada data untuk periode yang dipilih</td>
+                            <td colspan="8" class="text-center">Tidak ada data untuk periode yang dipilih</td>
                         </tr>
                         @endforelse
                     </tbody>
@@ -94,15 +98,24 @@
                             <th>Waktu Mulai</th>
                             <th>Waktu Selesai</th>
                             <th>Durasi</th>
+                            <th>Layanan</th>
                             <th>Jumlah Pekerjaan</th>
                             <th class="text-center">Aksi</th>
                         </tr>
                     </thead>
                     <tbody>
                         @forelse($absensiList as $index => $absensi)
+                        @php
+                            $layananAbsensi = $absensi->pekerjaanDriver
+                                ->flatMap(fn($p) => $p->kegiatan)
+                                ->pluck('layanan.nama_layanan')
+                                ->filter()
+                                ->unique()
+                                ->implode(', ');
+                        @endphp
                         <tr>
                             <td class="text-center">{{ $index + 1 }}</td>
-                            <td>{{ $absensi->user->name ?? 'N/A' }}</td>
+                            <td>{{ $absensi->user->nama_kry ?? 'N/A' }}</td>
                             <td>{{ $absensi->wktu_mul_abs->format('d-m-Y') }}</td>
                             <td>{{ $absensi->wktu_mul_abs->format('H:i:s') }}</td>
                             <td>{{ $absensi->wktu_sel_abs ? $absensi->wktu_sel_abs->format('H:i:s') : '-' }}</td>
@@ -118,6 +131,7 @@
                                     -
                                 @endif
                             </td>
+                            <td>{{ $layananAbsensi ?: '-' }}</td>
                             <td class="text-center">{{ $absensi->pekerjaanDriver->count() }}</td>
                             <td class="text-center">
                                 <a href="{{ route('absensi.show', $absensi->id) }}" class="btn btn-info btn-sm">
@@ -127,7 +141,7 @@
                         </tr>
                         @empty
                         <tr>
-                            <td colspan="8" class="text-center">Tidak ada data untuk periode yang dipilih</td>
+                            <td colspan="9" class="text-center">Tidak ada data untuk periode yang dipilih</td>
                         </tr>
                         @endforelse
                     </tbody>

@@ -26,7 +26,7 @@ class DashboardDriverController extends Controller
             ->first();
 
         // Get ongoing jobs
-        $ongoingJobs = PekerjaanDriver::with(['kegiatan.kendaraan', 'kegiatan.layanan'])
+        $ongoingJobs = PekerjaanDriver::with(['kegiatan.kendaraan', 'kegiatan.layanan', 'absensiDriver'])
             ->whereHas('absensiDriver', function($query) use ($user) {
                 $query->where('id_kode_a01', $user->id_kode);
             })
@@ -35,7 +35,7 @@ class DashboardDriverController extends Controller
             ->get();
 
         // Get completed jobs today
-        $completedJobsToday = PekerjaanDriver::with(['kegiatan.kendaraan', 'kegiatan.layanan'])
+        $completedJobsToday = PekerjaanDriver::with(['kegiatan.kendaraan', 'kegiatan.layanan', 'absensiDriver'])
             ->whereHas('absensiDriver', function($query) use ($user) {
                 $query->where('id_kode_a01', $user->id_kode);
             })

@@ -70,7 +70,7 @@
                                                 </td>
                                                 <td>{{ $job->kendaraan ? $job->kendaraan->nama_kend : '-' }}</td>
                                                 <td>{{ $job->layanan ? $job->layanan->nama_lay : '-' }}</td>
-                                                <td>{{ $job->ket_kegiatan }}</td>
+                                                <td style="white-space: pre-line;">{{ $job->ket_kegiatan }}</td>
                                                 <td>
                                                     @if($job->wktu_sel_keg)
                                                         <span class="badge badge-success">Selesai</span>
@@ -147,7 +147,7 @@
                                                                         @if(!empty($job->wktu_sel_keg))
                                                                             <tr>
                                                                                 <td>{{ $job->layanan ? $job->layanan->nama_lay : '-' }}</td>
-                                                                                <td>{{ Str::limit($job->ket_kegiatan, 20) }}</td>
+                                                                                <td style="white-space: pre-line;">{{ Str::limit($job->ket_kegiatan, 20) }}</td>
                                                                                 <td>{{ number_format(($job->km_akhir_kend ?? 0) - ($job->km_awal_kend ?? 0), 1) }} km</td>
                                                                             </tr>
                                                                         @endif

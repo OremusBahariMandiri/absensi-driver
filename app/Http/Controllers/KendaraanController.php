@@ -58,6 +58,7 @@ class KendaraanController extends Controller
             'merk_kend'    => 'required',
             'jenis_spedo'  => 'required|in:digital,jarum',
             'kapasitas_bbm'=> 'required|numeric|min:1',
+            'digit_odometer' => 'nullable|integer|min:1|max:10',
         ], [
             'nopol_kend.required'    => 'Nomor polisi kendaraan harus diisi',
             'jenis_kend.required'    => 'Jenis kendaraan harus diisi',
@@ -81,6 +82,7 @@ class KendaraanController extends Controller
             'merk_kend'     => $request->merk_kend,
             'jenis_spedo'   => $request->jenis_spedo,
             'kapasitas_bbm' => $request->kapasitas_bbm,
+            'digit_odometer'=> $request->digit_odometer ?: null,
             'created_by'    => auth()->user()->id_kode ?? null,
         ]);
 
@@ -110,6 +112,7 @@ class KendaraanController extends Controller
             'merk_kend'    => 'required',
             'jenis_spedo'  => 'required|in:digital,jarum',
             'kapasitas_bbm'=> 'required|numeric|min:1',
+            'digit_odometer' => 'nullable|integer|min:1|max:10',
         ], [
             'nopol_kend.required'    => 'Nomor polisi kendaraan harus diisi',
             'jenis_kend.required'    => 'Jenis kendaraan harus diisi',
@@ -125,6 +128,7 @@ class KendaraanController extends Controller
             'merk_kend'     => $request->merk_kend,
             'jenis_spedo'   => $request->jenis_spedo,
             'kapasitas_bbm' => $request->kapasitas_bbm,
+            'digit_odometer'=> $request->digit_odometer ?: null,
             'updated_by'    => auth()->user()->id_kode ?? null,
         ]);
 
@@ -159,6 +163,7 @@ class KendaraanController extends Controller
             'nopol_kend'    => $kendaraan->nopol_kend,
             'jenis_spedo'   => $kendaraan->jenis_spedo,
             'kapasitas_bbm' => (float) $kendaraan->kapasitas_bbm,
+            'digit_odometer'=> $kendaraan->digit_odometer,
         ]);
     }
 }
