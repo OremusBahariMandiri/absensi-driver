@@ -114,10 +114,10 @@ class LayananController extends Controller
     {
         $layanan = Layanan::findOrFail($id);
 
-        // Check if there are related absences
-        if ($layanan->absensiDriver()->count() > 0) {
+        // Cek apakah layanan ini masih dipakai di kegiatan laporan harian driver
+        if ($layanan->kegiatanPekerjaan()->count() > 0) {
             return redirect()->route('layanan.index')
-                ->with('error', 'Layanan tidak dapat dihapus karena masih memiliki data absensi terkait.');
+                ->with('error', 'Layanan tidak dapat dihapus karena masih dipakai di data kegiatan driver.');
         }
 
         $layanan->delete();
