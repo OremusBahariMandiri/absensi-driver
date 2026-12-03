@@ -125,9 +125,11 @@
     <div class="ad-section">
         <div class="ad-section-header">
             <h2><i class="fas fa-history me-2"></i>Riwayat Absensi</h2>
+            @if(auth()->user()->isSuperAdmin() || auth()->user()->hasAccess('absensi-report'))
             <a href="{{ route('absensi.report') }}" class="ad-link-btn ad-link-btn-soft">
                 <i class="fas fa-file-alt me-1"></i> Laporan
             </a>
+            @endif
         </div>
 
         <div class="ad-toolbar">

@@ -29,8 +29,31 @@ class AbsensiDriverController extends Controller
         // akses menu "absensi-driver" untuk memantau semua driver. Role di luar
         // itu (mis. role custom tanpa akses sama sekali) harus ditolak total,
         // bukan cuma disembunyikan dari menu.
+        //
+        // Halaman Laporan (Rekap Absensi, Presensi Bulanan, Upah Lembur Bulanan)
+        // punya permission menu sendiri2 di RBAC (terpisah dari "absensi-driver"),
+        // supaya bisa diberikan ke role lain (mis. "Payroll") tanpa harus memberi
+        // akses penuh ke menu check-in/check-out & kelola laporan kegiatan.
         $this->middleware(function ($request, $next) {
             $user = auth()->user();
+            $method = $request->route()?->getActionMethod();
+
+            $reportMenus = [
+                'report' => 'absensi-report',
+                'reportBulanan' => 'upah-lembur',
+                'presensiBulanan' => 'presensi-bulanan',
+            ];
+
+            if (array_key_exists($method, $reportMenus)) {
+                // Murni ikut RBAC: driver (atau role manapun) hanya boleh akses
+                // halaman laporan ini kalau role-nya memang diberi permission
+                // untuk menu tersebut. Tidak ada bypass khusus untuk driver lagi.
+                if ($user->isSuperAdmin() || $user->hasAccess($reportMenus[$method])) {
+                    return $next($request);
+                }
+                abort(403, 'Anda tidak memiliki akses ke halaman tersebut.');
+            }
+
             if (!$user->isDriver() && !$user->isSuperAdmin() && !$user->isAdmin() && !$user->hasAccess('absensi-driver')) {
                 abort(403, 'Anda tidak memiliki akses ke halaman tersebut.');
             }
@@ -106,7 +129,49 @@ class AbsensiDriverController extends Controller
         // Generate new ID for attendance record (dipakai saat absen berangkat)
         $newId = $this->generateId('B01', 'b01_dm_absensi_driver');
 
-        return view('absensi-driver.create', compact('newId', 'activeAbsensi', 'targetAbsensi'));
+        // Waktu server saat halaman dimuat (milidetik epoch) — dipakai di JS
+        // untuk mendeteksi kalau jam HP driver diubah manual sebelum submit,
+        // tanpa harus mempercayai jam sistem perangkat itu sendiri.
+        $serverNowMs = (int) round(microtime(true) * 1000);
+
+        return view('absensi-driver.create', compact('newId', 'activeAbsensi', 'targetAbsensi', 'serverNowMs'));
+    }
+
+    /**
+     * Batas toleransi selisih waktu perangkat vs waktu server (menit).
+     * Kalau selisihnya lebih dari ini, kemungkinan besar jam HP driver
+     * sengaja dimundurkan/dimajukan, jadi absensi ditolak.
+     */
+    private const TOLERANSI_DRIFT_WAKTU_MENIT = 5;
+
+    /**
+     * Validasi bahwa waktu perangkat (device_timestamp) yang dikirim dari
+     * form tidak menyimpang terlalu jauh dari waktu server. Ini validasi
+     * yang menentukan (tidak bisa di-bypass dari browser), sebagai lapisan
+     * kedua setelah pengecekan di JavaScript. Return null kalau valid, atau
+     * pesan error kalau menyimpang.
+     */
+    private function validasiWaktuPerangkat(Request $request): ?string
+    {
+        if (!$request->filled('device_timestamp')) {
+            // Tidak ada data jam perangkat sama sekali (mis. JS dimatikan) —
+            // tolak juga, karena kita tidak bisa memastikan jam HP-nya benar.
+            return 'Tidak bisa membaca jam perangkat Anda. Pastikan JavaScript aktif di browser, lalu muat ulang halaman dan coba lagi.';
+        }
+
+        try {
+            $deviceTime = Carbon::parse($request->device_timestamp);
+        } catch (\Throwable $e) {
+            return 'Format jam perangkat tidak valid. Silakan muat ulang halaman dan coba lagi.';
+        }
+
+        $selisihMenit = abs($deviceTime->diffInMinutes(now()));
+
+        if ($selisihMenit > self::TOLERANSI_DRIFT_WAKTU_MENIT) {
+            return 'Absensi tidak bisa dilakukan karena jam/tanggal di perangkat Anda tidak sesuai dengan waktu server (selisih ' . $selisihMenit . ' menit). Aktifkan pengaturan tanggal & waktu otomatis di HP Anda, lalu coba lagi.';
+        }
+
+        return null;
     }
 
     public function store(Request $request)
@@ -122,6 +187,12 @@ class AbsensiDriverController extends Controller
         if ($activeAbsensi) {
             return redirect()->route('absensi.index')
                 ->with('error', 'Anda masih memiliki sesi absensi yang aktif.');
+        }
+
+        // Tolak absensi kalau jam perangkat driver menyimpang dari waktu server
+        // (indikasi jam HP dimundurkan/dimajukan secara sengaja).
+        if ($errorWaktu = $this->validasiWaktuPerangkat($request)) {
+            return back()->with('error', $errorWaktu);
         }
 
         // Generate ID if not present
@@ -174,6 +245,11 @@ class AbsensiDriverController extends Controller
         // melengkapi laporan kegiatan maksimal AbsensiDriver::TEMPO_LAPORAN_HARI
         // hari setelah absen pulang (lihat panel "Laporan Kegiatan Hari Ini"
         // & countdown pada halaman absensi).
+
+        // Tolak absen pulang kalau jam perangkat menyimpang dari waktu server.
+        if ($errorWaktu = $this->validasiWaktuPerangkat($request)) {
+            return back()->with('error', $errorWaktu);
+        }
 
         // Use client device time if provided
         if ($request->has('device_timestamp')) {
