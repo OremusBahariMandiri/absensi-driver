@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Carbon\Carbon;
 
 class AbsensiDriver extends Model
 {
@@ -16,6 +17,10 @@ class AbsensiDriver extends Model
         'id_kode_a01',
         'wktu_mul_abs',
         'wktu_sel_abs',
+        'lat_mul_abs',
+        'lng_mul_abs',
+        'lat_sel_abs',
+        'lng_sel_abs',
         'created_by',
         'updated_by',
     ];
@@ -47,5 +52,99 @@ class AbsensiDriver extends Model
     public function laporanHarian()
     {
         return $this->hasOne(PekerjaanDriver::class, 'id_kode_b01', 'id_kode');
+    }
+
+    /**
+     * Berapa hari tempo yang diberikan untuk melengkapi laporan kegiatan
+     * setelah absen pulang.
+     */
+    public const TEMPO_LAPORAN_HARI = 2;
+
+    /**
+     * Batas waktu (deadline) melengkapi laporan kegiatan, dihitung
+     * TEMPO_LAPORAN_HARI hari setelah absen pulang. Null jika belum absen pulang.
+     */
+    public function getBatasLaporanAttribute(): ?Carbon
+    {
+        if (!$this->wktu_sel_abs) {
+            return null;
+        }
+
+        return $this->wktu_sel_abs->copy()->addDays(self::TEMPO_LAPORAN_HARI);
+    }
+
+    /**
+     * Apakah laporan kegiatan (laporanHarian) untuk absensi ini sudah lengkap
+     * (laporan dibuat dan sudah ditutup / diselesaikan).
+     */
+    public function getLaporanLengkapAttribute(): bool
+    {
+        $laporan = $this->laporanHarian;
+
+        return $laporan !== null && $laporan->wktu_sel_keg !== null;
+    }
+
+    /**
+     * Status laporan kegiatan untuk absensi ini:
+     * - 'berjalan'  : belum absen pulang (sesi masih aktif)
+     * - 'lengkap'   : sudah absen pulang dan laporan sudah diselesaikan
+     * - 'menunggu'  : sudah absen pulang, laporan belum selesai, masih dalam tempo
+     * - 'terlambat' : sudah absen pulang, laporan belum selesai, tempo lewat
+     */
+    public function getStatusLaporanAttribute(): string
+    {
+        if (!$this->wktu_sel_abs) {
+            return 'berjalan';
+        }
+
+        if ($this->laporan_lengkap) {
+            return 'lengkap';
+        }
+
+        $batas = $this->batas_laporan;
+
+        return ($batas && now()->greaterThan($batas)) ? 'terlambat' : 'menunggu';
+    }
+
+    /**
+     * Cari absensi milik user yang masih membutuhkan laporan kegiatan:
+     * diprioritaskan sesi yang masih aktif (belum absen pulang), jika tidak ada
+     * maka absensi terakhir yang sudah absen pulang namun laporannya belum lengkap.
+     */
+    /**
+     * Link Google Maps untuk koordinat absen masuk (jika tersedia).
+     */
+    public function getMapsUrlMulAttribute(): ?string
+    {
+        if ($this->lat_mul_abs === null || $this->lng_mul_abs === null) {
+            return null;
+        }
+
+        return "https://www.google.com/maps?q={$this->lat_mul_abs},{$this->lng_mul_abs}";
+    }
+
+    /**
+     * Link Google Maps untuk koordinat absen pulang (jika tersedia).
+     */
+    public function getMapsUrlSelAttribute(): ?string
+    {
+        if ($this->lat_sel_abs === null || $this->lng_sel_abs === null) {
+            return null;
+        }
+
+        return "https://www.google.com/maps?q={$this->lat_sel_abs},{$this->lng_sel_abs}";
+    }
+
+    public static function perluLaporan(string $idKodeUser): ?self
+    {
+        return static::where('id_kode_a01', $idKodeUser)
+            ->where(function ($q) {
+                $q->whereNull('wktu_sel_abs')
+                  ->orWhereDoesntHave('laporanHarian', function ($q2) {
+                      $q2->whereNotNull('wktu_sel_keg');
+                  });
+            })
+            ->orderBy('wktu_mul_abs', 'desc')
+            ->first();
     }
 }

@@ -6,6 +6,7 @@ use App\Models\AbsensiDriver;
 use App\Models\JamLembur;
 use App\Models\Kendaraan;
 use App\Models\Layanan;
+use App\Models\PekerjaanDriver;
 use App\Models\User;
 use App\Traits\GenerateIdTrait;
 use Illuminate\Http\Request;
@@ -37,6 +38,21 @@ class AbsensiDriverController extends Controller
             ->whereNull('wktu_sel_abs')
             ->first();
 
+        // Absensi yang masih membutuhkan laporan kegiatan (aktif, atau sudah
+        // absen pulang namun laporan belum lengkap). Dipakai untuk panel
+        // "Laporan Kegiatan Hari Ini" di halaman ini & untuk countdown tempo.
+        $targetAbsensi = $user->role === 'driver'
+            ? AbsensiDriver::perluLaporan($user->id_kode)
+            : null;
+
+        if ($targetAbsensi) {
+            $targetAbsensi->load(['laporanHarian.kegiatan.kendaraan', 'laporanHarian.kegiatan.layanan']);
+        }
+
+        // Data referensi untuk form tambah laporan / tambah kegiatan inline
+        $kendaraans = Kendaraan::orderBy('nopol_kend')->get();
+        $layanans   = Layanan::orderBy('nama_layanan')->get();
+
         // Create query builder
         $query = AbsensiDriver::query();
 
@@ -46,30 +62,37 @@ class AbsensiDriverController extends Controller
         }
 
         // Get attendance records ordered by created_at
-        $absensiList = $query->orderBy('created_at', 'desc')->get();
+        $absensiList = $query->with('laporanHarian')->orderBy('created_at', 'desc')->get();
 
-        return view('absensi-driver.index', compact('activeAbsensi', 'absensiList'));
+        return view('absensi-driver.index', compact(
+            'activeAbsensi', 'absensiList', 'targetAbsensi', 'kendaraans', 'layanans'
+        ));
     }
 
+    /**
+     * Halaman khusus "Absensi Hari Ini" — satu halaman untuk melakukan
+     * absen berangkat ATAU absen pulang (tergantung status sesi saat ini).
+     * Tidak lagi redirect ketika ada sesi aktif: halaman ini justru dipakai
+     * untuk menutup (absen pulang) sesi tersebut.
+     */
     public function create()
     {
         // Get current user
         $user = Auth::user();
 
-        // Check if driver already has an active attendance record
+        // Sesi absensi yang masih aktif (belum absen pulang)
         $activeAbsensi = AbsensiDriver::where('id_kode_a01', $user->id_kode)
             ->whereNull('wktu_sel_abs')
             ->first();
 
-        if ($activeAbsensi) {
-            return redirect()->route('absensi.index')
-                ->with('error', 'Anda masih memiliki sesi absensi yang aktif. Harap selesaikan pekerjaan dan absensi pulang terlebih dahulu.');
-        }
+        // Sesi yang laporannya masih perlu dilengkapi (aktif ATAU sudah pulang
+        // tapi laporan belum selesai) — dipakai untuk info status di halaman ini
+        $targetAbsensi = AbsensiDriver::perluLaporan($user->id_kode);
 
-        // Generate new ID for attendance record
+        // Generate new ID for attendance record (dipakai saat absen berangkat)
         $newId = $this->generateId('B01', 'b01_dm_absensi_driver');
 
-        return view('absensi-driver.create', compact('newId'));
+        return view('absensi-driver.create', compact('newId', 'activeAbsensi', 'targetAbsensi'));
     }
 
     public function store(Request $request)
@@ -102,10 +125,15 @@ class AbsensiDriverController extends Controller
         }
 
         // Create new attendance record
+        // Koordinat lokasi (lat/lng) diambil diam-diam dari browser via
+        // Geolocation API saat halaman absensi dibuka — opsional, tanpa
+        // memberi tahu atau memblokir driver jika tidak tersedia/ditolak.
         AbsensiDriver::create([
             'id_kode' => $idKode,
             'id_kode_a01' => $user->id_kode,
             'wktu_mul_abs' => $deviceTime,
+            'lat_mul_abs' => $request->filled('lat') ? $request->input('lat') : null,
+            'lng_mul_abs' => $request->filled('lng') ? $request->input('lng') : null,
             'created_by' => $user->id_kode,
         ]);
 
@@ -127,15 +155,11 @@ class AbsensiDriverController extends Controller
                 ->with('error', 'Anda tidak memiliki akses untuk mengubah data ini.');
         }
 
-        // Check if there are any unfinished jobs
-        $unfinishedJobs = $absensi->pekerjaanDriver()
-            ->whereNull('wktu_sel_keg')
-            ->count();
-
-        if ($unfinishedJobs > 0) {
-            return redirect()->route('absensi.index')
-                ->with('error', 'Anda masih memiliki pekerjaan yang belum diselesaikan. Harap selesaikan semua pekerjaan terlebih dahulu.');
-        }
+        // Catatan: absen pulang TIDAK lagi diblokir oleh laporan kegiatan yang
+        // belum selesai. Driver boleh absen pulang terlebih dahulu, lalu
+        // melengkapi laporan kegiatan maksimal AbsensiDriver::TEMPO_LAPORAN_HARI
+        // hari setelah absen pulang (lihat panel "Laporan Kegiatan Hari Ini"
+        // & countdown pada halaman absensi).
 
         // Use client device time if provided
         if ($request->has('device_timestamp')) {
@@ -145,13 +169,22 @@ class AbsensiDriverController extends Controller
         }
 
         // Update the attendance record with clock out time
+        // (koordinat lokasi juga diambil diam-diam seperti saat absen masuk)
         $absensi->update([
             'wktu_sel_abs' => $deviceTime,
+            'lat_sel_abs' => $request->filled('lat') ? $request->input('lat') : null,
+            'lng_sel_abs' => $request->filled('lng') ? $request->input('lng') : null,
             'updated_by' => $user->id_kode,
         ]);
 
+        $batas = $absensi->fresh()->batas_laporan;
+        $pesan = 'Absensi pulang berhasil dicatat.';
+        if ($batas) {
+            $pesan .= ' Lengkapi laporan kegiatan paling lambat ' . $batas->format('d-m-Y H:i') . '.';
+        }
+
         return redirect()->route('absensi.index')
-            ->with('success', 'Absensi pulang berhasil dicatat.');
+            ->with('success', $pesan);
     }
 
     public function show($id)
@@ -174,7 +207,12 @@ class AbsensiDriverController extends Controller
                 ->with('error', 'Anda tidak memiliki akses untuk melihat data ini.');
         }
 
-        return view('absensi-driver.show', compact('absensi'));
+        // Data referensi untuk form "buka laporan" / "tambah kegiatan" inline
+        // di halaman ini (laporan kegiatan dikelola langsung dari sini).
+        $kendaraans = Kendaraan::orderBy('nopol_kend')->get();
+        $layanans   = Layanan::orderBy('nama_layanan')->get();
+
+        return view('absensi-driver.show', compact('absensi', 'kendaraans', 'layanans'));
     }
 
     public function report()
@@ -459,6 +497,53 @@ class AbsensiDriverController extends Controller
     public function presensiBulanan(Request $request)
     {
         return view('absensi-driver.presensi-bulanan', $this->buildLaporanBulananData($request));
+    }
+
+    /**
+     * Form edit absensi — pemilik (driver) atau admin boleh mengoreksi waktu
+     * absen masuk/pulang jika salah input. Menghapus tetap hanya admin.
+     */
+    public function edit($id)
+    {
+        $user = Auth::user();
+        $absensi = AbsensiDriver::findOrFail($id);
+        $isAdmin = in_array($user->role, ['admin', 'superadmin']);
+
+        if (!$isAdmin && $absensi->id_kode_a01 !== $user->id_kode) {
+            return redirect()->route('absensi.index')
+                ->with('error', 'Anda tidak memiliki akses untuk mengubah data ini.');
+        }
+
+        return view('absensi-driver.edit', compact('absensi'));
+    }
+
+    public function update(Request $request, $id)
+    {
+        $user = Auth::user();
+        $absensi = AbsensiDriver::findOrFail($id);
+        $isAdmin = in_array($user->role, ['admin', 'superadmin']);
+
+        if (!$isAdmin && $absensi->id_kode_a01 !== $user->id_kode) {
+            return redirect()->route('absensi.index')
+                ->with('error', 'Anda tidak memiliki akses untuk mengubah data ini.');
+        }
+
+        $request->validate([
+            'wktu_mul_abs' => 'required|date',
+            'wktu_sel_abs' => 'nullable|date|after:wktu_mul_abs',
+        ], [
+            'wktu_mul_abs.required' => 'Waktu absen masuk harus diisi',
+            'wktu_sel_abs.after'    => 'Waktu absen pulang harus setelah waktu absen masuk',
+        ]);
+
+        $absensi->update([
+            'wktu_mul_abs' => $request->wktu_mul_abs,
+            'wktu_sel_abs' => $request->wktu_sel_abs ?: null,
+            'updated_by'   => $user->id_kode,
+        ]);
+
+        return redirect()->route('absensi.show', $absensi->id)
+            ->with('success', 'Data absensi berhasil diperbarui.');
     }
 
     public function destroy($id)

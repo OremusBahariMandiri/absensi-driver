@@ -72,13 +72,16 @@ class PekerjaanDriverController extends Controller
     {
         $user = Auth::user();
 
-        $activeAbsensi = AbsensiDriver::where('id_kode_a01', $user->id_kode)
-            ->whereNull('wktu_sel_abs')
-            ->first();
+        $activeAbsensi = AbsensiDriver::perluLaporan($user->id_kode);
 
         if (!$activeAbsensi) {
             return redirect()->route('absensi.index')
                 ->with('error', 'Anda harus melakukan absensi berangkat terlebih dahulu.');
+        }
+
+        if ($activeAbsensi->status_laporan === 'terlambat' && $user->role === 'driver') {
+            return redirect()->route('absensi.index')
+                ->with('error', 'Batas waktu melengkapi laporan untuk absensi tersebut sudah lewat. Hubungi admin.');
         }
 
         $existingPekerjaan = PekerjaanDriver::where('id_kode_b01', $activeAbsensi->id_kode)->first();
@@ -94,18 +97,21 @@ class PekerjaanDriverController extends Controller
     {
         $user = Auth::user();
 
-        $activeAbsensi = AbsensiDriver::where('id_kode_a01', $user->id_kode)
-            ->whereNull('wktu_sel_abs')
-            ->first();
+        $activeAbsensi = AbsensiDriver::perluLaporan($user->id_kode);
 
         if (!$activeAbsensi) {
             return redirect()->route('absensi.index')
                 ->with('error', 'Anda harus melakukan absensi berangkat terlebih dahulu.');
         }
 
+        if ($activeAbsensi->status_laporan === 'terlambat' && $user->role === 'driver') {
+            return redirect()->route('absensi.index')
+                ->with('error', 'Batas waktu melengkapi laporan untuk absensi tersebut sudah lewat. Hubungi admin.');
+        }
+
         $existing = PekerjaanDriver::where('id_kode_b01', $activeAbsensi->id_kode)->first();
         if ($existing) {
-            return redirect()->route('pekerjaan.show', $existing->id)
+            return $this->redirectAfterAction($request, $existing->id)
                 ->with('info', 'Laporan harian sudah ada.');
         }
 
@@ -124,8 +130,22 @@ class PekerjaanDriverController extends Controller
             'created_by'       => $user->id_kode,
         ]);
 
-        return redirect()->route('pekerjaan.show', $pekerjaan->id)
+        return $this->redirectAfterAction($request, $pekerjaan->id)
             ->with('success', 'Laporan harian dibuat. Silakan tambahkan kegiatan.');
+    }
+
+    /**
+     * Setelah membuat laporan / menambah kegiatan, kembalikan ke halaman
+     * Absensi (panel "Laporan Kegiatan Hari Ini") jika formulir dikirim dari
+     * sana, atau ke halaman detail laporan seperti biasa.
+     */
+    private function redirectAfterAction(Request $request, $pekerjaanId)
+    {
+        if ($request->input('redirect_to') === 'absensi') {
+            return redirect()->route('absensi.index');
+        }
+
+        return redirect()->route('pekerjaan.show', $pekerjaanId);
     }
 
     // ─── SHOW ────────────────────────────────────────────────────────────────
@@ -206,6 +226,10 @@ class PekerjaanDriverController extends Controller
             return redirect()->route('pekerjaan.show', $id)
                 ->with('error', 'Laporan sudah selesai. Tidak dapat menambah kegiatan.');
         }
+        if (!$isAdmin && $pekerjaan->absensiDriver->status_laporan === 'terlambat') {
+            return redirect()->route('absensi.index')
+                ->with('error', 'Batas waktu melengkapi laporan ini sudah lewat. Hubungi admin.');
+        }
 
         $request->validate([
             'id_kode_a03'  => 'required',
@@ -231,22 +255,73 @@ class PekerjaanDriverController extends Controller
             'created_by'     => $user->id_kode,
         ]);
 
-        return redirect()->route('pekerjaan.show', $id)
+        return $this->redirectAfterAction($request, $id)
             ->with('success', 'Kegiatan berhasil ditambahkan.');
     }
 
     // ─── KEGIATAN: DESTROY ───────────────────────────────────────────────────
 
+    /**
+     * Mengubah data kegiatan yang sudah ditambahkan (kendaraan, layanan,
+     * keterangan, jalan dinas). Driver pemilik laporan boleh mengedit,
+     * tapi TIDAK boleh menghapus — hanya admin/superadmin yang boleh hapus
+     * (lihat destroyKegiatan di bawah).
+     */
+    public function updateKegiatan(Request $request, $id, $kid)
+    {
+        $user = Auth::user();
+        $pekerjaan = PekerjaanDriver::with('absensiDriver')->findOrFail($id);
+        $kegiatan  = KegiatanPekerjaan::findOrFail($kid);
+        $isAdmin   = in_array($user->role, ['admin', 'superadmin']);
+
+        if (!$isAdmin && $pekerjaan->absensiDriver->id_kode_a01 !== $user->id_kode) {
+            return redirect()->route('pekerjaan.show', $id)
+                ->with('error', 'Anda tidak memiliki akses.');
+        }
+        if ($pekerjaan->wktu_sel_keg) {
+            return redirect()->route('pekerjaan.show', $id)
+                ->with('error', 'Laporan sudah selesai. Tidak dapat mengubah kegiatan.');
+        }
+        if (!$isAdmin && $pekerjaan->absensiDriver->status_laporan === 'terlambat') {
+            return redirect()->route('absensi.index')
+                ->with('error', 'Batas waktu melengkapi laporan ini sudah lewat. Hubungi admin.');
+        }
+
+        $request->validate([
+            'id_kode_a03'  => 'required',
+            'id_kode_a04'  => 'required',
+            'ket_kegiatan' => 'required',
+        ], [
+            'id_kode_a03.required'  => 'Kendaraan harus dipilih',
+            'id_kode_a04.required'  => 'Layanan harus dipilih',
+            'ket_kegiatan.required' => 'Keterangan harus diisi',
+        ]);
+
+        $kegiatan->update([
+            'id_kode_a03'    => $request->id_kode_a03,
+            'id_kode_a04'    => $request->id_kode_a04,
+            'ket_kegiatan'   => $request->ket_kegiatan,
+            'is_jalan_dinas' => $request->boolean('is_jalan_dinas'),
+            'updated_by'     => $user->id_kode,
+        ]);
+
+        return $this->redirectAfterAction($request, $id)
+            ->with('success', 'Kegiatan berhasil diperbarui.');
+    }
+
+    /**
+     * Menghapus kegiatan — HANYA admin/superadmin. Driver tidak diberi akses
+     * hapus; jika salah input, driver menggunakan fitur edit kegiatan.
+     */
     public function destroyKegiatan($id, $kid)
     {
         $user = Auth::user();
         $pekerjaan = PekerjaanDriver::with('absensiDriver')->findOrFail($id);
         $kegiatan  = KegiatanPekerjaan::findOrFail($kid);
 
-        if ($pekerjaan->absensiDriver->id_kode_a01 !== $user->id_kode
-            && !in_array($user->role, ['admin', 'superadmin'])) {
+        if (!in_array($user->role, ['admin', 'superadmin'])) {
             return redirect()->route('pekerjaan.show', $id)
-                ->with('error', 'Anda tidak memiliki akses.');
+                ->with('error', 'Anda tidak memiliki akses untuk menghapus kegiatan. Gunakan fitur edit.');
         }
         if ($pekerjaan->wktu_sel_keg) {
             return redirect()->route('pekerjaan.show', $id)
@@ -279,6 +354,10 @@ class PekerjaanDriverController extends Controller
         if ($pekerjaan->wktu_sel_keg) {
             return redirect()->route('pekerjaan.show', $id)
                 ->with('error', 'Laporan sudah selesai.');
+        }
+        if (!$isAdmin && $pekerjaan->absensiDriver->status_laporan === 'terlambat') {
+            return redirect()->route('absensi.index')
+                ->with('error', 'Batas waktu melengkapi laporan ini sudah lewat. Hubungi admin.');
         }
         if ($pekerjaan->kegiatan->isEmpty()) {
             return redirect()->route('pekerjaan.show', $id)
@@ -314,6 +393,10 @@ class PekerjaanDriverController extends Controller
         if ($pekerjaan->wktu_sel_keg) {
             return redirect()->route('pekerjaan.index')
                 ->with('error', 'Laporan sudah selesai.');
+        }
+        if (!$isAdmin && $pekerjaan->absensiDriver->status_laporan === 'terlambat') {
+            return redirect()->route('absensi.index')
+                ->with('error', 'Batas waktu melengkapi laporan ini sudah lewat. Hubungi admin.');
         }
 
         // Kendaraan unik dari kegiatan
@@ -449,19 +532,19 @@ class PekerjaanDriverController extends Controller
 
     // ─── DESTROY ─────────────────────────────────────────────────────────────
 
+    /**
+     * Menghapus laporan harian — HANYA admin/superadmin. Driver tidak lagi
+     * diberi akses hapus untuk laporan/absensinya sendiri.
+     */
     public function destroy($id)
     {
         $user = Auth::user();
         $pekerjaan = PekerjaanDriver::with(['absensiDriver', 'kegiatan', 'kondisiKendaraan'])->findOrFail($id);
 
         $isAdmin = in_array($user->role, ['admin', 'superadmin']);
-        if (!$isAdmin && $pekerjaan->absensiDriver->id_kode_a01 !== $user->id_kode) {
+        if (!$isAdmin) {
             return redirect()->route('pekerjaan.index')
-                ->with('error', 'Anda tidak memiliki akses.');
-        }
-        if (!$isAdmin && $pekerjaan->wktu_sel_keg) {
-            return redirect()->route('pekerjaan.index')
-                ->with('error', 'Laporan sudah selesai dan tidak dapat dihapus.');
+                ->with('error', 'Anda tidak memiliki akses untuk menghapus laporan ini.');
         }
 
         // Hapus foto kondisi kendaraan

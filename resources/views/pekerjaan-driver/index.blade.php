@@ -222,7 +222,7 @@
 
                                     @php
                                         $isOwner = $pekerjaan->absensiDriver->id_kode_a01 === auth()->user()->id_kode;
-                                        $isAdmin = auth()->user()->role === 'admin';
+                                        $isAdmin = in_array(auth()->user()->role, ['admin', 'superadmin']);
                                     @endphp
 
                                     @if(!$pekerjaan->wktu_sel_keg && $isOwner)
@@ -230,9 +230,12 @@
                                             <i class="fas fa-check"></i>
                                         </a>
                                     @endif
-                                        <a href="{{ route('pekerjaan.edit', $pekerjaan->id) }}" class="btn btn-primary btn-sm me-1" title="Edit"">
+                                        @if(($isOwner && !$pekerjaan->wktu_sel_keg) || $isAdmin)
+                                        <a href="{{ route('pekerjaan.edit', $pekerjaan->id) }}" class="btn btn-primary btn-sm me-1" title="Edit">
                                             <i class="fas fa-edit"></i>
                                         </a>
+                                        @endif
+                                        @if($isAdmin)
                                         <form action="{{ route('pekerjaan.destroy', $pekerjaan->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Apakah Anda yakin ingin menghapus data ini?');">
                                             @csrf
                                             @method('DELETE')
@@ -240,6 +243,7 @@
                                                 <i class="fas fa-trash"></i>
                                             </button>
                                         </form>
+                                        @endif
                                 </div>
                             </td>
                         </tr>
@@ -299,7 +303,7 @@
                     <div class="card-footer p-2 d-flex justify-content-between bg-light">
                         @php
                             $isOwner = $pekerjaan->absensiDriver->id_kode_a01 === auth()->user()->id_kode;
-                            $isAdmin = auth()->user()->role === 'admin';
+                            $isAdmin = in_array(auth()->user()->role, ['admin', 'superadmin']);
                         @endphp
                         <div>
                             <a href="{{ route('pekerjaan.show', $pekerjaan->id) }}" class="btn btn-info btn-sm">
@@ -312,13 +316,17 @@
                             @endif
                         </div>
                         <div>
+                            @if(($isOwner && !$pekerjaan->wktu_sel_keg) || $isAdmin)
                             <a href="{{ route('pekerjaan.edit', $pekerjaan->id) }}" class="btn btn-primary btn-sm">
                                 <i class="fas fa-edit"></i>
                             </a>
+                            @endif
+                            @if($isAdmin)
                             <button type="button" class="btn btn-danger btn-sm ms-1"
                                     onclick="confirmDelete('{{ route('pekerjaan.destroy', $pekerjaan->id) }}')">
                                 <i class="fas fa-trash"></i>
                             </button>
+                            @endif
                         </div>
                     </div>
                 </div>
