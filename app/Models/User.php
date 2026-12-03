@@ -86,11 +86,21 @@ class User extends Authenticatable
     }
 
     /**
-     * Get the user's access rights.
+     * Get the user's access rights. (Legacy, per-user access - sudah digantikan oleh RBAC
+     * berbasis role di bawah, tapi relasi ini dibiarkan agar data lama tidak error.)
      */
     public function userAccess()
     {
         return $this->hasMany(UserAccess::class, 'id_kode_a01', 'id_kode');
+    }
+
+    /**
+     * Role (master) milik user ini. Dicocokkan lewat kolom `role` (berisi slug role)
+     * terhadap `m01_dm_role.slug`.
+     */
+    public function roleData()
+    {
+        return $this->belongsTo(Role::class, 'role', 'slug');
     }
 
     /**
@@ -153,10 +163,15 @@ class User extends Authenticatable
             return true;
         }
 
-        // For other roles, check specific permissions
-        foreach ($this->userAccess as $access) {
-            if ($access->menu_acs === $menu) {
-                // If no specific operation is requested, just check if they have access to this menu
+        // RBAC: cari izin dari role (master) milik user, bukan lagi per-user.
+        $role = $this->roleData;
+        if (!$role) {
+            return false;
+        }
+
+        foreach ($role->rolePermissions as $access) {
+            if (optional($access->permission)->menu_kode === $menu) {
+                // If no specific operation is requested, just check if the role has access to this menu
                 if ($operation === null) {
                     return true;
                 }

@@ -6,7 +6,7 @@
         <div class="card-header d-flex justify-content-between align-items-center">
             <h5 class="mb-0">Detail Pengguna</h5>
             <div>
-                @if(auth()->user()->hasAccess('users', 'ubah'))
+                @if(auth()->user()->hasAccess('pengguna', 'ubah'))
                 <a href="{{ route('users.edit', $user->id_kode) }}" class="btn btn-warning">Edit</a>
                 @endif
 
@@ -49,34 +49,40 @@
                         <tr>
                             <th>Role</th>
                             <td>
-                                @if($user->role == 'superadmin')
-                                <span class="badge bg-danger">Superadmin</span>
-                                @elseif($user->role == 'admin')
-                                <span class="badge bg-primary">Admin</span>
-                                @else
-                                <span class="badge bg-success">Driver</span>
-                                @endif
+                                @php
+                                    $roleBadgeColor = match($user->role) {
+                                        'superadmin' => 'bg-danger',
+                                        'admin' => 'bg-primary',
+                                        'driver' => 'bg-success',
+                                        default => 'bg-secondary',
+                                    };
+                                @endphp
+                                <span class="badge {{ $roleBadgeColor }}">{{ $user->roleData->nama_role ?? ucfirst($user->role) }}</span>
                             </td>
                         </tr>
                     </table>
                 </div>
 
-                <!-- Display user access rights if current user is superadmin -->
+                <!-- Hak akses sekarang diatur lewat Role (RBAC), bukan per-user lagi -->
                 @if(auth()->user()->isSuperAdmin())
                 <div class="col-md-6">
                     <div class="card">
                         <div class="card-header d-flex justify-content-between align-items-center">
-                            <h6 class="mb-0">Hak Akses</h6>
-                            <a href="{{ route('users.access.edit', $user->id_kode) }}" class="btn btn-sm btn-secondary">
-                                <i class="bi bi-key"></i> Kelola Hak Akses
+                            <h6 class="mb-0">Hak Akses (Role: {{ $user->roleData->nama_role ?? $user->role }})</h6>
+                            @if($user->roleData)
+                            <a href="{{ route('roles.matrix.edit', $user->roleData->id_kode) }}" class="btn btn-sm btn-secondary">
+                                <i class="bi bi-key"></i> Kelola Hak Akses Role
                             </a>
+                            @endif
                         </div>
                         <div class="card-body">
-                            @if(count($user->userAccess) > 0)
+                            @if($user->isSuperAdmin())
+                            <p class="text-muted text-center mb-0">Super Admin otomatis memiliki akses penuh ke semua menu.</p>
+                            @elseif($user->roleData && count($user->roleData->rolePermissions) > 0)
                             <ul class="list-group">
-                                @foreach($user->userAccess as $access)
+                                @foreach($user->roleData->rolePermissions as $access)
                                 <li class="list-group-item">
-                                    <strong>{{ ucfirst($access->menu_acs) }}</strong>
+                                    <strong>{{ optional($access->permission)->nama_menu ?? '-' }}</strong>
                                     <div class="mt-2 d-flex flex-wrap gap-1">
                                         @if($access->tambah_acs)
                                         <span class="badge bg-success">Tambah</span>
@@ -106,7 +112,7 @@
                                 @endforeach
                             </ul>
                             @else
-                            <p class="text-muted text-center mb-0">Tidak ada hak akses yang diberikan</p>
+                            <p class="text-muted text-center mb-0">Role ini belum diberi hak akses menu apapun</p>
                             @endif
                         </div>
                     </div>

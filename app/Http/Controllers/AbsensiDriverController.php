@@ -22,6 +22,20 @@ class AbsensiDriverController extends Controller
     public function __construct()
     {
         $this->middleware('auth');
+
+        // Halaman ini dipakai 2 jenis orang: (1) driver yang mengelola absensi
+        // miliknya sendiri (dibatasi lewat pengecekan kepemilikan data di tiap
+        // method), dan (2) admin/superadmin/role lain yang memang diberi hak
+        // akses menu "absensi-driver" untuk memantau semua driver. Role di luar
+        // itu (mis. role custom tanpa akses sama sekali) harus ditolak total,
+        // bukan cuma disembunyikan dari menu.
+        $this->middleware(function ($request, $next) {
+            $user = auth()->user();
+            if (!$user->isDriver() && !$user->isSuperAdmin() && !$user->isAdmin() && !$user->hasAccess('absensi-driver')) {
+                abort(403, 'Anda tidak memiliki akses ke halaman tersebut.');
+            }
+            return $next($request);
+        });
     }
 
     public function index()

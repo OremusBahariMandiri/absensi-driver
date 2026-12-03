@@ -139,21 +139,25 @@
                         <tr>
                             <th>Kendaraan</th>
                             <th>Layanan</th>
-                            <th>Kegiatan</th>
+                            <th>Jml Kegiatan</th>
                             <th>Waktu Mulai</th>
                             <th>Aksi</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach($ongoingJobs as $job)
+                        @php
+                            $kendaraanList = $job->kegiatan->pluck('kendaraan.nopol_kend')->filter()->unique()->implode(', ');
+                            $layananList = $job->kegiatan->pluck('layanan.nama_layanan')->filter()->unique()->implode(', ');
+                        @endphp
                         <tr>
-                            <td><strong>{{ $job->kendaraan->nopol_kend }}</strong></td>
-                            <td>{{ $job->layanan->nama_layanan }}</td>
-                            <td>{{ Str::limit($job->ket_kegiatan, 50) }}</td>
-                            <td>{{ $job->wktu_mul_keg->format('H:i') }}</td>
+                            <td><strong>{{ $kendaraanList ?: '-' }}</strong></td>
+                            <td>{{ $layananList ?: '-' }}</td>
+                            <td>{{ $job->kegiatan->count() }}</td>
+                            <td>{{ $job->wktu_mul_keg ? $job->wktu_mul_keg->format('H:i') : '-' }}</td>
                             <td>
-                                <a href="{{ route('pekerjaan.edit', $job->id) }}" class="btn btn-sm btn-success">
-                                    <i class="fas fa-check"></i> Selesaikan
+                                <a href="{{ route('pekerjaan.show', $job->id) }}" class="btn btn-sm btn-success">
+                                    <i class="fas fa-check"></i> Kelola / Selesaikan
                                 </a>
                             </td>
                         </tr>
@@ -180,19 +184,21 @@
                             <th>Tanggal</th>
                             <th>Kendaraan</th>
                             <th>Layanan</th>
-                            <th>Kegiatan</th>
-                            <th>Jarak (KM)</th>
+                            <th>Jml Kegiatan</th>
                             <th>Status</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach($recentJobs as $job)
+                        @php
+                            $kendaraanList = $job->kegiatan->pluck('kendaraan.nopol_kend')->filter()->unique()->implode(', ');
+                            $layananList = $job->kegiatan->pluck('layanan.nama_layanan')->filter()->unique()->implode(', ');
+                        @endphp
                         <tr>
-                            <td>{{ $job->wktu_sel_keg->format('d/m/Y') }}</td>
-                            <td><strong>{{ $job->kendaraan->nopol_kend }}</strong></td>
-                            <td>{{ $job->layanan->nama_layanan }}</td>
-                            <td>{{ Str::limit($job->ket_kegiatan, 40) }}</td>
-                            <td>{{ number_format(($job->km_akhir_kend ?? 0) - ($job->km_awal_kend ?? 0), 0) }}</td>
+                            <td>{{ $job->wktu_sel_keg ? $job->wktu_sel_keg->format('d/m/Y') : '-' }}</td>
+                            <td><strong>{{ $kendaraanList ?: '-' }}</strong></td>
+                            <td>{{ $layananList ?: '-' }}</td>
+                            <td>{{ $job->kegiatan->count() }}</td>
                             <td><span class="badge bg-success">Selesai</span></td>
                         </tr>
                         @endforeach

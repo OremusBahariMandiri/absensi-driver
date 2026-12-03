@@ -26,7 +26,7 @@ class DashboardDriverController extends Controller
             ->first();
 
         // Get ongoing jobs
-        $ongoingJobs = PekerjaanDriver::with(['kendaraan', 'layanan'])
+        $ongoingJobs = PekerjaanDriver::with(['kegiatan.kendaraan', 'kegiatan.layanan'])
             ->whereHas('absensiDriver', function($query) use ($user) {
                 $query->where('id_kode_a01', $user->id_kode);
             })
@@ -35,7 +35,7 @@ class DashboardDriverController extends Controller
             ->get();
 
         // Get completed jobs today
-        $completedJobsToday = PekerjaanDriver::with(['kendaraan', 'layanan'])
+        $completedJobsToday = PekerjaanDriver::with(['kegiatan.kendaraan', 'kegiatan.layanan'])
             ->whereHas('absensiDriver', function($query) use ($user) {
                 $query->where('id_kode_a01', $user->id_kode);
             })
@@ -61,15 +61,10 @@ class DashboardDriverController extends Controller
                 ->whereNotNull('wktu_sel_keg')
                 ->count(),
 
-            'total_distance' => PekerjaanDriver::whereHas('absensiDriver', function($query) use ($user) {
-                    $query->where('id_kode_a01', $user->id_kode);
-                })
-                ->whereBetween('wktu_mul_keg', [$startOfMonth, $endOfMonth])
-                ->whereNotNull('wktu_sel_keg')
-                ->get()
-                ->sum(function($job) {
-                    return ($job->km_akhir_kend ?? 0) - ($job->km_awal_kend ?? 0);
-                }),
+            // Catatan: jarak tempuh (km) sekarang dicatat per-kegiatan lewat
+            // tabel kondisi kendaraan (kegiatan->kendaraan), bukan lagi kolom
+            // km_awal_kend/km_akhir_kend di tabel pekerjaan (sudah dihapus).
+            'total_distance' => 0,
         ];
 
         // Recent activity (last 5 completed jobs)

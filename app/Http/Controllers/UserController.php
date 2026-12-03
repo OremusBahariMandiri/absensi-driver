@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Role;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -38,7 +39,8 @@ class UserController extends Controller
      */
     public function create()
     {
-        return view('users.create');
+        $roles = Role::orderBy('nama_role')->get();
+        return view('users.create', compact('roles'));
     }
 
     /**
@@ -79,7 +81,7 @@ class UserController extends Controller
             'jabatan_kry' => 'required|string|max:50',
             'wilker_kry' => 'required|string|max:50',
             'password_kry' => 'required|min:8',
-            'role' => ['required', Rule::in(['driver', 'admin', 'superadmin'])],
+            'role' => ['required', Rule::in(Role::pluck('slug')->toArray())],
             'jam_kerja_jam'    => 'nullable|integer|min:0|max:23',
             'jam_kerja_menit'  => 'nullable|integer|min:0|max:59',
             'hari_kerja_dari'  => 'nullable|string',
@@ -128,7 +130,8 @@ class UserController extends Controller
      */
     public function edit(User $user)
     {
-        return view('users.edit', compact('user'));
+        $roles = Role::orderBy('nama_role')->get();
+        return view('users.edit', compact('user', 'roles'));
     }
 
     /**
@@ -147,7 +150,7 @@ class UserController extends Controller
             'jabatan_kry' => 'required|string|max:50',
             'wilker_kry' => 'required|string|max:50',
             'password_kry' => 'nullable|min:8',
-            'role' => ['required', Rule::in(['driver', 'admin', 'superadmin'])],
+            'role' => ['required', Rule::in(Role::pluck('slug')->toArray())],
             'jam_kerja_jam'    => 'nullable|integer|min:0|max:23',
             'jam_kerja_menit'  => 'nullable|integer|min:0|max:59',
             'hari_kerja_dari'  => 'nullable|string',

@@ -13,6 +13,11 @@ class JamLemburController extends Controller
     public function __construct()
     {
         $this->middleware('auth');
+        $this->middleware('check.access:jam-lembur')->only('index');
+        $this->middleware('check.access:jam-lembur,detail')->only('show');
+        $this->middleware('check.access:jam-lembur,tambah')->only('create', 'store');
+        $this->middleware('check.access:jam-lembur,ubah')->only('edit', 'update');
+        $this->middleware('check.access:jam-lembur,hapus')->only('destroy');
     }
 
     public function index()
@@ -192,20 +197,13 @@ class JamLemburController extends Controller
     {
         if (!auth()->check()) return [];
         $user = auth()->user();
-        if ($user->isSuperAdmin() || $user->role) {
-            return ['tambah' => true, 'ubah' => true, 'hapus' => true, 'download' => true, 'detail' => true, 'monitoring' => true];
-        }
-        $access = $user->userAccess()->where('MenuAcs', 'jam-lembur')->first();
-        if ($access) {
-            return [
-                'tambah'     => (bool) $access->TambahAcs,
-                'ubah'       => (bool) $access->UbahAcs,
-                'hapus'      => (bool) $access->HapusAcs,
-                'download'   => (bool) $access->DownloadAcs,
-                'detail'     => (bool) $access->DetailAcs,
-                'monitoring' => (bool) $access->MonitoringAcs,
-            ];
-        }
-        return [];
+        return [
+            'tambah' => $user->hasAccess('jam-lembur', 'tambah'),
+            'ubah' => $user->hasAccess('jam-lembur', 'ubah'),
+            'hapus' => $user->hasAccess('jam-lembur', 'hapus'),
+            'download' => $user->hasAccess('jam-lembur', 'download'),
+            'detail' => $user->hasAccess('jam-lembur', 'detail'),
+            'monitoring' => $user->hasAccess('jam-lembur', 'monitoring'),
+        ];
     }
 }

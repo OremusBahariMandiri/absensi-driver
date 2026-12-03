@@ -94,21 +94,14 @@ class LoginController extends Controller
      */
     protected function authenticated(Request $request, $user)
     {
-        // Check if the user is a driver by directly querying the database
+        // Driver punya dashboard & alur kerja sendiri (absensi harian).
         if ($user->role === 'driver') {
             return redirect()->route('dashboarddriver');
         }
 
-        // Check for other specific roles if needed
-        if ($user->role === 'admin') {
-            return redirect()->route('home');
-        }
-
-        if ($user->role === 'superadmin') {
-            return redirect()->route('home');
-        }
-
-        // Default fallback
-        return redirect()->route('dashboard');
+        // Semua role lain (admin, superadmin, maupun role custom buatan RBAC)
+        // diarahkan ke halaman utama yang sama; menu & tombol yang tampil di
+        // dalamnya otomatis menyesuaikan hak akses role masing-masing.
+        return redirect()->route('home');
     }
 }

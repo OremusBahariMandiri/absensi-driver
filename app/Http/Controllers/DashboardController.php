@@ -8,7 +8,6 @@ use App\Models\User;
 use App\Models\AbsensiDriver;
 use App\Models\Kendaraan;
 use App\Models\Layanan;
-use Illuminate\Support\Facades\DB;
 
 class DashboardController extends Controller
 {
@@ -33,7 +32,7 @@ class DashboardController extends Controller
 
         // If user is a driver, redirect to driver dashboard
         if ($user->isDriver()) {
-            return redirect()->route('driver.dashboard');
+            return redirect()->route('dashboarddriver');
         }
 
         // Get counts for dashboard statistics
@@ -41,25 +40,21 @@ class DashboardController extends Controller
         $totalVehicles = Kendaraan::count();
         $totalServices = Layanan::count();
 
-        // Get today's attendance stats
+        // Status laporan tidak lagi disimpan sebagai kolom statis (status_abs),
+        // melainkan dihitung otomatis lewat accessor status_laporan pada model.
         $today = now()->format('Y-m-d');
-        $todayStats = AbsensiDriver::whereDate('created_at', $today)
-            ->select('status_abs', DB::raw('count(*) as total'))
-            ->groupBy('status_abs')
-            ->pluck('total', 'status_abs')
-            ->toArray();
+        $todayAbsensi = AbsensiDriver::whereDate('wktu_mul_abs', $today)->get();
 
-        // Initialize all status types with 0 if not present
         $attendanceStats = [
-            'hadir' => $todayStats['hadir'] ?? 0,
-            'sakit' => $todayStats['sakit'] ?? 0,
-            'izin' => $todayStats['izin'] ?? 0,
-            'cuti' => $todayStats['cuti'] ?? 0,
-            'alpa' => $todayStats['alpa'] ?? 0,
+            'hadir' => $todayAbsensi->count(),
+            'berjalan' => $todayAbsensi->where('status_laporan', 'berjalan')->count(),
+            'lengkap' => $todayAbsensi->where('status_laporan', 'lengkap')->count(),
+            'menunggu' => $todayAbsensi->where('status_laporan', 'menunggu')->count(),
+            'terlambat' => $todayAbsensi->where('status_laporan', 'terlambat')->count(),
         ];
 
         // Get recent attendance records
-        $recentAttendances = AbsensiDriver::with(['user', 'kendaraan', 'layanan'])
+        $recentAttendances = AbsensiDriver::with('user')
             ->orderBy('created_at', 'desc')
             ->take(10)
             ->get();
