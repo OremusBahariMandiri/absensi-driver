@@ -83,6 +83,8 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/absensi', [AbsensiDriverController::class, 'store'])->name('absensi.store');
     Route::get('/absensi/{id}', [AbsensiDriverController::class, 'show'])->name('absensi.show');
     Route::post('/absensi/{id}/clock-out', [AbsensiDriverController::class, 'clockOut'])->name('absensi.clockOut');
+    Route::get('/absensi/{id}/edit', [AbsensiDriverController::class, 'edit'])->name('absensi.edit');
+    Route::put('/absensi/{id}', [AbsensiDriverController::class, 'update'])->name('absensi.update');
     Route::get('/absensi-report', [AbsensiDriverController::class, 'report'])->name('absensi.report');
     Route::delete('/absensi/{id}', [AbsensiDriverController::class, 'destroy'])->name('absensi.destroy');
 
@@ -99,6 +101,7 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/pekerjaan/{id}/complete', [PekerjaanDriverController::class, 'complete'])->name('pekerjaan.complete');
     // Kegiatan di dalam laporan harian
     Route::post('/pekerjaan/{id}/kegiatan', [PekerjaanDriverController::class, 'storeKegiatan'])->name('pekerjaan.kegiatan.store');
+    Route::put('/pekerjaan/{id}/kegiatan/{kid}', [PekerjaanDriverController::class, 'updateKegiatan'])->name('pekerjaan.kegiatan.update');
     Route::delete('/pekerjaan/{id}/kegiatan/{kid}', [PekerjaanDriverController::class, 'destroyKegiatan'])->name('pekerjaan.kegiatan.destroy');
 
     //SETTING ROUTE

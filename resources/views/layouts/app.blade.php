@@ -579,39 +579,16 @@
                         </li>
                     @endif
 
-                    <!-- Absensi Driver Dropdown -->
+                    <!-- Absensi Driver (halaman tunggal, absensi + pekerjaan sudah digabung) -->
                     @if (auth()->user()->isSuperAdmin() ||
                             auth()->user()->hasAccess('absensi-driver') ||
                             auth()->user()->hasAccess('pekerjaan-driver'))
-                        <li class="sidebar-menu-item has-dropdown" data-tooltip="Absensi Driver">
-                            <a class="sidebar-menu-link {{ request()->is('absensi-driver*') || request()->is('pekerjaan-driver*') ? 'open' : '' }}"
-                                onclick="toggleSubmenu(this)">
+                        <li class="sidebar-menu-item" data-tooltip="Absensi Driver">
+                            <a href="{{ route('absensi.index') }}"
+                                class="sidebar-menu-link {{ request()->is('absensi-driver*') || request()->is('pekerjaan-driver*') ? 'open' : '' }}">
                                 <i class="fas fa-clipboard-list"></i>
                                 <span class="sidebar-menu-text">Absensi Driver</span>
-                                <i class="fas fa-chevron-down menu-dropdown-icon"></i>
                             </a>
-                            <ul
-                                class="sidebar-submenu {{ request()->is('absensi-driver*') || request()->is('pekerjaan-driver*') ? 'open' : '' }}">
-                                @if (auth()->user()->isSuperAdmin() || auth()->user()->hasAccess('absensi-driver'))
-                                    <li class="sidebar-submenu-item">
-                                        <a href="{{ route('absensi.index') }}"
-                                            class="sidebar-submenu-link {{ request()->is('absensi-driver*') ? 'active' : '' }}">
-                                            <i class="fas fa-clipboard-check"></i>
-                                            <span>Absensi</span>
-                                        </a>
-                                    </li>
-                                @endif
-
-                                @if (auth()->user()->isSuperAdmin() || auth()->user()->hasAccess('pekerjaan-driver'))
-                                    <li class="sidebar-submenu-item">
-                                        <a href="{{ route('pekerjaan.index') }}"
-                                            class="sidebar-submenu-link {{ request()->is('pekerjaan-driver*') ? 'active' : '' }}">
-                                            <i class="fas fa-tasks"></i>
-                                            <span>Pekerjaan</span>
-                                        </a>
-                                    </li>
-                                @endif
-                            </ul>
                         </li>
                     @endif
                 @endauth

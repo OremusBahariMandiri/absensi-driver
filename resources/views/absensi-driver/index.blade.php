@@ -1,402 +1,462 @@
 @extends('layouts.app')
 
 @section('content')
-    <div class="container-fluid px-2 px-md-4">
-        <!-- Header Section - More Mobile Friendly -->
-        <h1 class="mt-3 mt-md-4 fs-3 fs-md-2">Absensi Driver</h1>
-        <nav aria-label="breadcrumb" class="mb-2 mb-md-4">
-            <ol class="breadcrumb">
-                <li class="breadcrumb-item"><a href="{{ route('home') }}">Dashboard</a></li>
-                <li class="breadcrumb-item active">Absensi Driver</li>
-            </ol>
-        </nav>
+<div class="ad-page">
 
-        <!-- Alert Messages -->
-        @if (session('success'))
-            <div class="alert alert-success alert-dismissible fade show" role="alert">
-                {{ session('success') }}
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-            </div>
-        @endif
-
-        @if (session('error'))
-            <div class="alert alert-danger alert-dismissible fade show" role="alert">
-                {{ session('error') }}
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-            </div>
-        @endif
-
-        <!-- Status Absensi Card - Responsive Redesign -->
-        <div class="row mb-3 mb-md-4">
-            <div class="col-12">
-                @if (auth()->user()->isDriver())
-                    <div class="card shadow-sm">
-                        <div class="card-header py-2 py-md-3">
-                            <div
-                                class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center">
-                                <div class="mb-2 mb-md-0">
-                                    <i class="fas fa-clock me-1"></i>
-                                    <span class="fw-bold">Status Absensi Hari Ini</span>
-                                </div>
-                                <div>
-                                    <span id="current-date-time" class="fs-7 badge bg-light text-dark"></span>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="card-body p-3">
-                            @if ($activeAbsensi)
-                                <div class="alert alert-info mb-0">
-                                    <div class="row gy-3">
-                                        <div class="col-12 col-md-6">
-                                            <h5 class="fs-6 fw-bold">Anda sedang dalam sesi absensi aktif</h5>
-                                            <div class="mb-2">
-                                                <strong>Waktu mulai:</strong>
-                                                {{ $activeAbsensi->wktu_mul_abs->format('d-m-Y H:i:s') }}
-                                            </div>
-                                            <div>
-                                                <strong>Status:</strong> <span class="badge bg-success">Aktif</span>
-                                            </div>
-                                        </div>
-                                        <div
-                                            class="col-12 col-md-6 d-flex flex-column flex-md-row justify-content-start justify-content-md-end align-items-start gap-2">
-                                            <a href="{{ route('pekerjaan.create') }}"
-                                                class="btn btn-primary w-100 w-md-auto">
-                                                <i class="fas fa-plus-circle me-1"></i> <span
-                                                    class="d-md-none d-lg-inline">Tambah</span> Pekerjaan
-                                            </a>
-
-                                            <!-- Check if there are no unfinished jobs before allowing clock out -->
-                                            @php
-                                                $unfinishedJobs = $activeAbsensi
-                                                    ->pekerjaanDriver()
-                                                    ->whereNull('wktu_sel_keg')
-                                                    ->count();
-                                                $hasJobs = $activeAbsensi->pekerjaanDriver()->count() > 0;
-                                            @endphp
-
-                                            @if ($hasJobs && $unfinishedJobs == 0)
-                                                <form action="{{ route('absensi.clockOut', $activeAbsensi->id) }}"
-                                                    method="POST" class="d-inline w-100 w-md-auto" id="clockOutForm">
-                                                    @csrf
-                                                    <input type="hidden" name="device_timestamp" id="device_timestamp">
-                                                    <button type="submit" class="btn btn-danger w-100" id="clockOutButton"
-                                                        onclick="return confirm('Apakah Anda yakin ingin absen pulang?')">
-                                                        <i class="fas fa-sign-out-alt me-1"></i> Absen Pulang
-                                                    </button>
-                                                </form>
-                                            @elseif(!$hasJobs)
-                                                <div class="alert alert-warning p-2 mb-0 w-100">
-                                                    <i class="fas fa-exclamation-triangle me-1"></i> Belum ada pekerjaan.
-                                                    Tambahkan pekerjaan terlebih dahulu.
-                                                </div>
-                                            @else
-                                                <div class="alert alert-warning p-2 mb-0 w-100">
-                                                    <i class="fas fa-exclamation-triangle me-1"></i> Selesaikan semua
-                                                    pekerjaan
-                                                    terlebih dahulu untuk absen pulang.
-                                                </div>
-                                            @endif
-                                        </div>
-                                    </div>
-                                </div>
-                            @else
-                                <div
-                                    class="d-flex flex-column flex-md-row justify-content-between align-items-center gap-3">
-                                    <div class="text-center text-md-start w-100">
-                                        <p class="mb-0">Anda belum melakukan absensi hari ini</p>
-                                    </div>
-
-                                    <a href="{{ route('absensi.create') }}" class="btn btn-success w-100 w-md-auto">
-                                        <i class="fas fa-sign-in-alt me-1"></i> Absen Berangkat
-                                    </a>
-
-                                </div>
-                            @endif
-                        </div>
-                    </div>
-            </div>
-            @endif
+    {{-- ===== Header ===== --}}
+    <div class="ad-header">
+        <div>
+            <h1 class="ad-title">Absensi Driver</h1>
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-0 ad-breadcrumb">
+                    <li class="breadcrumb-item"><a href="{{ route('home') }}">Dashboard</a></li>
+                    <li class="breadcrumb-item active">Absensi Driver</li>
+                </ol>
+            </nav>
         </div>
-
-        <!-- Riwayat Absensi Card - Mobile Optimized -->
-        <div class="card shadow-sm mb-4">
-            <div class="card-header py-2 py-md-3">
-                <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center">
-                    <div class="mb-2 mb-md-0">
-                        <i class="fas fa-history me-1"></i>
-                        <span class="fw-bold">Riwayat Absensi</span>
-                    </div>
-                    <div class="d-flex align-items-center">
-                        <a href="{{ route('absensi.report') }}" class="btn btn-info btn-sm me-2">
-                            <i class="fas fa-file-alt me-1"></i> <span class="d-none d-md-inline">Laporan</span> Absensi
-                        </a>
-                        <div class="d-block d-md-none">
-                            <button class="btn btn-sm btn-outline-primary" type="button" data-bs-toggle="collapse"
-                                data-bs-target="#collapseFilter" aria-expanded="false">
-                                <i class="fas fa-filter"></i>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Mobile filter collapse section -->
-                <div class="collapse mt-2" id="collapseFilter">
-                    <div class="card card-body bg-light p-2">
-                        <div class="input-group mb-2">
-                            <span class="input-group-text"><i class="fas fa-search"></i></span>
-                            <input type="text" id="mobileSearch" class="form-control form-control-sm"
-                                placeholder="Cari...">
-                        </div>
-                        <select id="mobileStatusFilter" class="form-select form-select-sm">
-                            <option value="">Semua Status</option>
-                            <option value="Aktif">Aktif</option>
-                            <option value="Selesai">Selesai</option>
-                        </select>
-                    </div>
-                </div>
-            </div>
-            <div class="card-body p-0 p-md-3">
-                <!-- Desktop Table View -->
-                <div class="table-responsive d-none d-md-block">
-                    <table id="dataTable" class="table table-bordered table-hover">
-                        <thead class="table-primary">
-                            <tr>
-                                <th class="text-center">No</th>
-                                <th>Driver</th>
-                                <th>Tanggal</th>
-                                <th>Waktu Mulai</th>
-                                <th>Waktu Selesai</th>
-                                <th>Status</th>
-                                <th>Jumlah Pekerjaan</th>
-                                <th class="text-center">Aksi</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($absensiList as $index => $absensi)
-                                <tr>
-                                    <td class="text-center">{{ $index + 1 }}</td>
-                                    <td>{{ $absensi->user->nama_kry }}</td>
-                                    <td>{{ $absensi->wktu_mul_abs->format('d-m-Y') }}</td>
-                                    <td>{{ $absensi->wktu_mul_abs->format('H:i:s') }}</td>
-                                    <td>{{ $absensi->wktu_sel_abs ? $absensi->wktu_sel_abs->format('H:i:s') : '-' }}</td>
-                                    <td>
-                                        @if ($absensi->wktu_sel_abs)
-                                            <span class="badge bg-success">Selesai</span>
-                                        @else
-                                            <span class="badge bg-warning">Aktif</span>
-                                        @endif
-                                    </td>
-                                    <td class="text-center">{{ $absensi->pekerjaanDriver->count() }}</td>
-                                    <td class="text-center">
-                                        <a href="{{ route('absensi.show', $absensi->id) }}" class="btn btn-info btn-sm">
-                                            <i class="fas fa-eye"></i>
-                                        </a>
-                                        @if(in_array(auth()->user()->role, ['admin', 'superadmin']))
-                                        <form action="{{ route('absensi.destroy', $absensi->id) }}" method="POST"
-                                            class="d-inline"
-                                            onsubmit="return confirm('Apakah Anda yakin ingin menghapus data absensi ini? Semua data pekerjaan terkait juga akan terhapus.')">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="btn btn-danger btn-sm" title="Hapus">
-                                                <i class="fas fa-trash"></i>
-                                            </button>
-                                        </form>
-                                        @endif
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-
-                <!-- Mobile Card View -->
-                <div class="d-block d-md-none">
-                    @foreach ($absensiList as $index => $absensi)
-                        <div class="card mb-3 absensi-card"
-                            data-status="{{ $absensi->wktu_sel_abs ? 'Selesai' : 'Aktif' }}"
-                            data-search="{{ $absensi->user->nama_kry }} {{ $absensi->wktu_mul_abs->format('d-m-Y') }}">
-                            <div class="card-header py-2 d-flex justify-content-between align-items-center">
-                                <div class="fw-bold">
-                                    {{ $absensi->wktu_mul_abs->format('d-m-Y') }}
-                                </div>
-                                <div>
-                                    @if ($absensi->wktu_sel_abs)
-                                        <span class="badge bg-success">Selesai</span>
-                                    @else
-                                        <span class="badge bg-warning">Aktif</span>
-                                    @endif
-                                </div>
-                            </div>
-                            <div class="card-body p-2">
-                                <div class="mb-1"><strong>Driver:</strong> {{ $absensi->user->nama_kry }}</div>
-                                <div class="mb-1"><strong>Waktu Mulai:</strong>
-                                    {{ $absensi->wktu_mul_abs->format('H:i:s') }}</div>
-                                <div class="mb-1"><strong>Waktu Selesai:</strong>
-                                    {{ $absensi->wktu_sel_abs ? $absensi->wktu_sel_abs->format('H:i:s') : '-' }}</div>
-                                <div><strong>Jumlah Pekerjaan:</strong> <span
-                                        class="badge bg-secondary">{{ $absensi->pekerjaanDriver->count() }}</span></div>
-                            </div>
-                            <div class="card-footer p-2 d-flex justify-content-between bg-light">
-                                <a href="{{ route('absensi.show', $absensi->id) }}" class="btn btn-info btn-sm w-100">
-                                    <i class="fas fa-eye me-1"></i> Lihat Detail
-                                </a>
-                                @if(in_array(auth()->user()->role, ['admin', 'superadmin']))
-                                <form action="{{ route('absensi.destroy', $absensi->id) }}" method="POST"
-                                    class="ms-1 w-100"
-                                    onsubmit="return confirm('Apakah Anda yakin ingin menghapus data absensi ini? Semua data pekerjaan terkait juga akan terhapus.')">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="btn btn-danger btn-sm w-100" title="Hapus">
-                                        <i class="fas fa-trash me-1"></i> Hapus
-                                    </button>
-                                </form>
-                                @endif
-                            </div>
-                        </div>
-                    @endforeach
-
-                    <!-- Mobile Pagination -->
-                    <div class="d-flex justify-content-center my-3">
-                        <button id="loadMore" class="btn btn-outline-primary btn-sm">Tampilkan Lebih Banyak</button>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Floating Action Button for quick attendance (Mobile Only) -->
-        @if (!$activeAbsensi)
-            <div class="position-fixed bottom-0 end-0 p-3 d-block d-md-none">
-                <a href="{{ route('absensi.create') }}" class="btn btn-success btn-lg rounded-circle shadow">
-                    <i class="fas fa-sign-in-alt"></i>
-                </a>
-            </div>
+        @if (auth()->user()->isDriver())
+            <a href="{{ route('absensi.create') }}"
+                class="ad-cta {{ $activeAbsensi ? 'ad-cta-danger' : 'ad-cta-success' }}">
+                <i class="fas {{ $activeAbsensi ? 'fa-sign-out-alt' : 'fa-sign-in-alt' }}"></i>
+                <span>{{ $activeAbsensi ? 'Absen Pulang' : 'Absensi Hari Ini' }}</span>
+            </a>
         @endif
     </div>
+
+    {{-- ===== Alerts ===== --}}
+    @if (session('success'))
+        <div class="alert alert-success alert-dismissible fade show ad-alert" role="alert">
+            {{ session('success') }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    @endif
+    @if (session('error'))
+        <div class="alert alert-danger alert-dismissible fade show ad-alert" role="alert">
+            {{ session('error') }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    @endif
+    @if (session('info'))
+        <div class="alert alert-info alert-dismissible fade show ad-alert" role="alert">
+            {{ session('info') }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    @endif
+
+    @php
+        $laporan = $targetAbsensi?->laporanHarian;
+        $laporanSelesai = $laporan && $laporan->wktu_sel_keg;
+        $terlambat = $targetAbsensi && $targetAbsensi->status_laporan === 'terlambat';
+    @endphp
+
+    {{-- ===== Status Hari Ini ===== --}}
+    @if (auth()->user()->isDriver())
+        <div class="ad-status-card {{ $activeAbsensi ? 'is-active' : ($terlambat ? 'is-danger' : ($targetAbsensi ? 'is-warning' : 'is-idle')) }}">
+            <div class="ad-status-icon">
+                @if($activeAbsensi)
+                    <i class="fas fa-bolt"></i>
+                @elseif($targetAbsensi)
+                    <i class="fas fa-hourglass-half"></i>
+                @else
+                    <i class="fas fa-moon"></i>
+                @endif
+            </div>
+            <div class="ad-status-body">
+                @if ($activeAbsensi)
+                    <div class="ad-status-title">Sesi absensi aktif</div>
+                    <div class="ad-status-sub">
+                        Mulai {{ $activeAbsensi->wktu_mul_abs->format('d M Y, H:i') }}
+                    </div>
+                    <div class="ad-status-note">
+                        Boleh absen pulang kapan saja — laporan kegiatan bisa dilengkapi maksimal
+                        <strong>2 hari</strong> setelahnya.
+                    </div>
+                @elseif ($targetAbsensi)
+                    <div class="ad-status-title">
+                        {{ $terlambat ? 'Batas waktu laporan sudah lewat' : 'Laporan kegiatan belum lengkap' }}
+                    </div>
+                    <div class="ad-status-sub">
+                        Absen pulang {{ $targetAbsensi->wktu_sel_abs->format('d M Y, H:i') }}
+                        &middot; Batas {{ $targetAbsensi->batas_laporan->format('d M Y, H:i') }}
+                    </div>
+                @else
+                    <div class="ad-status-title">Belum absen hari ini</div>
+                    <div class="ad-status-sub">Tap "Absensi Hari Ini" untuk absen berangkat.</div>
+                @endif
+            </div>
+            @if ($targetAbsensi && !$activeAbsensi)
+                <div class="ad-status-chip">
+                    @if($terlambat)
+                        <span class="chip chip-danger chip-lg">Lewat Tempo</span>
+                    @else
+                        <span class="chip chip-warning chip-lg countdown-badge"
+                            data-deadline="{{ $targetAbsensi->batas_laporan->toIso8601String() }}">
+                            menghitung...
+                        </span>
+                    @endif
+                </div>
+            @endif
+        </div>
+    @endif
+
+    {{-- ===== Ringkasan Laporan Kegiatan ===== --}}
+    @if ($targetAbsensi)
+        <div class="ad-mini-card">
+            <div class="ad-mini-text">
+                <i class="fas fa-clipboard-list me-1"></i>
+                <span class="fw-semibold">Laporan Kegiatan:</span>
+                @if(!$laporan)
+                    <span class="text-muted">belum dibuka</span>
+                @elseif($laporanSelesai)
+                    <span class="chip chip-success">Lengkap</span>
+                @elseif($terlambat)
+                    <span class="chip chip-danger">Terlambat</span>
+                @else
+                    <span>{{ $laporan->kegiatan->count() }} kegiatan tercatat</span>
+                @endif
+            </div>
+            <a href="{{ route('absensi.show', $targetAbsensi->id) }}" class="ad-link-btn">
+                <i class="fas fa-tasks me-1"></i> Kelola Laporan
+            </a>
+        </div>
+    @endif
+
+    {{-- ===== Riwayat Absensi ===== --}}
+    <div class="ad-section">
+        <div class="ad-section-header">
+            <h2><i class="fas fa-history me-2"></i>Riwayat Absensi</h2>
+            <a href="{{ route('absensi.report') }}" class="ad-link-btn ad-link-btn-soft">
+                <i class="fas fa-file-alt me-1"></i> Laporan
+            </a>
+        </div>
+
+        <div class="ad-toolbar">
+            <div class="ad-search">
+                <i class="fas fa-search"></i>
+                <input type="text" id="riwayatSearch" placeholder="Cari nama / tanggal...">
+            </div>
+            <div class="ad-filter-group" id="statusFilterGroup">
+                <button type="button" class="ad-filter-chip active" data-filter="">Semua</button>
+                <button type="button" class="ad-filter-chip" data-filter="Aktif">Aktif</button>
+                <button type="button" class="ad-filter-chip" data-filter="Selesai">Selesai</button>
+            </div>
+        </div>
+
+        <div class="ad-list" id="riwayatList">
+            @forelse ($absensiList as $absensi)
+                <div class="ad-item"
+                     data-status="{{ $absensi->wktu_sel_abs ? 'Selesai' : 'Aktif' }}"
+                     data-search="{{ strtolower($absensi->user->nama_kry . ' ' . $absensi->wktu_mul_abs->format('d-m-Y')) }}">
+                    <div class="ad-item-dot {{ $absensi->wktu_sel_abs ? 'dot-done' : 'dot-active' }}"></div>
+
+                    <div class="ad-item-main">
+                        <div class="ad-item-top">
+                            <span class="ad-item-date">{{ $absensi->wktu_mul_abs->format('d M Y') }}</span>
+                            @if ($absensi->wktu_sel_abs)
+                                <span class="chip chip-success chip-sm">Selesai</span>
+                            @else
+                                <span class="chip chip-warning chip-sm">Aktif</span>
+                            @endif
+                        </div>
+                        <div class="ad-item-driver">{{ $absensi->user->nama_kry }}</div>
+                        <div class="ad-item-times">
+                            <span><i class="fas fa-sign-in-alt text-success me-1"></i>{{ $absensi->wktu_mul_abs->format('H:i') }}</span>
+                            <span class="mx-1 text-muted">&rarr;</span>
+                            <span>
+                                <i class="fas fa-sign-out-alt text-danger me-1"></i>{{ $absensi->wktu_sel_abs ? $absensi->wktu_sel_abs->format('H:i') : '—' }}
+                            </span>
+                            <span class="ad-item-jobs ms-2">
+                                <i class="fas fa-briefcase me-1"></i>{{ $absensi->pekerjaanDriver->count() }} pekerjaan
+                            </span>
+                        </div>
+                        <div class="ad-item-laporan">
+                            @include('absensi-driver.partials.laporan-badge', ['absensi' => $absensi])
+                        </div>
+                    </div>
+
+                    <div class="ad-item-actions">
+                        <a href="{{ route('absensi.show', $absensi->id) }}" class="ad-icon-btn" title="Lihat Detail">
+                            <i class="fas fa-eye"></i>
+                        </a>
+                        @if(auth()->user()->id_kode === $absensi->id_kode_a01 || in_array(auth()->user()->role, ['admin', 'superadmin']))
+                            <a href="{{ route('absensi.edit', $absensi->id) }}" class="ad-icon-btn" title="Edit">
+                                <i class="fas fa-pen"></i>
+                            </a>
+                        @endif
+                        @if(in_array(auth()->user()->role, ['admin', 'superadmin']))
+                            <form action="{{ route('absensi.destroy', $absensi->id) }}" method="POST"
+                                onsubmit="return confirm('Apakah Anda yakin ingin menghapus data absensi ini? Semua data pekerjaan terkait juga akan terhapus.')">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="ad-icon-btn ad-icon-btn-danger" title="Hapus">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </form>
+                        @endif
+                    </div>
+                </div>
+            @empty
+                <div class="ad-empty">
+                    <i class="fas fa-inbox"></i>
+                    <p>Belum ada riwayat absensi.</p>
+                </div>
+            @endforelse
+        </div>
+
+        <div class="text-center mt-3" id="loadMoreWrap">
+            <button id="loadMore" class="ad-link-btn ad-link-btn-soft">Tampilkan Lebih Banyak</button>
+        </div>
+        <div class="ad-empty d-none" id="noResult">
+            <i class="fas fa-search"></i>
+            <p>Tidak ada data yang cocok.</p>
+        </div>
+    </div>
+
+    {{-- ===== Floating Action Button (Mobile) ===== --}}
+    @if (auth()->user()->isDriver())
+        <a href="{{ route('absensi.create') }}"
+            class="ad-fab d-md-none {{ $activeAbsensi ? 'ad-fab-danger' : 'ad-fab-success' }}">
+            <i class="fas {{ $activeAbsensi ? 'fa-sign-out-alt' : 'fa-sign-in-alt' }}"></i>
+        </a>
+    @endif
+</div>
 @endsection
 
+@push('styles')
+<style>
+    .ad-page { padding: 0 .25rem 2rem; max-width: 1100px; margin: 0 auto; }
+
+    .ad-header {
+        display: flex; flex-wrap: wrap; gap: .75rem;
+        justify-content: space-between; align-items: center;
+        margin: 1rem 0 1.25rem;
+        background: #fff; border-radius: 18px; padding: 1.1rem 1.25rem;
+        box-shadow: 0 2px 10px rgba(17,24,39,.06); border: 1px solid var(--border-color, #e5e7eb);
+    }
+    .ad-title { font-size: 1.5rem; font-weight: 700; color: var(--text-dark, #1f2937); margin: 0 0 .1rem; }
+    .ad-breadcrumb { font-size: .85rem; }
+
+    .ad-cta {
+        display: inline-flex; align-items: center; gap: .5rem;
+        padding: .7rem 1.25rem; border-radius: 999px; font-weight: 600; font-size: .95rem;
+        color: #fff; text-decoration: none; box-shadow: 0 6px 16px rgba(0,0,0,.12);
+        transition: transform .15s ease, box-shadow .15s ease;
+        width: 100%; max-width: 320px; justify-content: center;
+    }
+    .ad-cta:hover { transform: translateY(-1px); color: #fff; }
+    .ad-cta-success { background: linear-gradient(135deg, #22c55e, #16a34a); }
+    .ad-cta-danger  { background: linear-gradient(135deg, #f87171, #dc2626); }
+    @media (min-width: 768px) { .ad-cta { width: auto; } }
+
+    .ad-alert { border-radius: 14px; border: none; }
+
+    /* Status hero card */
+    .ad-status-card {
+        display: flex; align-items: flex-start; gap: 1rem;
+        background: #fff; border-radius: 18px; padding: 1.1rem 1.25rem;
+        box-shadow: 0 2px 10px rgba(17,24,39,.06); border: 1px solid var(--border-color, #e5e7eb);
+        margin-bottom: 1rem; position: relative; overflow: hidden;
+    }
+    .ad-status-card::before {
+        content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px;
+    }
+    .ad-status-card.is-idle::before   { background: #cbd5e1; }
+    .ad-status-card.is-active::before { background: #2563eb; }
+    .ad-status-card.is-warning::before{ background: #f59e0b; }
+    .ad-status-card.is-danger::before { background: #dc2626; }
+
+    .ad-status-icon {
+        width: 46px; height: 46px; min-width: 46px; border-radius: 14px;
+        display: flex; align-items: center; justify-content: center; font-size: 1.15rem;
+        background: var(--light-blue, #eff6ff); color: var(--primary-blue, #2563eb);
+    }
+    .ad-status-card.is-warning .ad-status-icon { background: #fef3c7; color: #b45309; }
+    .ad-status-card.is-danger .ad-status-icon  { background: #fee2e2; color: #b91c1c; }
+    .ad-status-card.is-idle .ad-status-icon    { background: #f1f5f9; color: #64748b; }
+
+    .ad-status-body { flex: 1; min-width: 0; }
+    .ad-status-title { font-weight: 700; font-size: 1.02rem; color: var(--text-dark, #1f2937); }
+    .ad-status-sub   { font-size: .85rem; color: var(--text-light, #6b7280); margin-top: 2px; }
+    .ad-status-note  { font-size: .8rem; color: var(--text-light, #6b7280); margin-top: 6px; }
+    .ad-status-chip  { flex-shrink: 0; align-self: center; }
+
+    /* Mini card: ringkasan laporan */
+    .ad-mini-card {
+        display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; justify-content: space-between;
+        background: var(--light-blue, #eff6ff); border: 1px solid #bfdbfe; border-radius: 16px;
+        padding: .85rem 1.1rem; margin-bottom: 1.25rem; font-size: .9rem;
+    }
+
+    /* Chips */
+    .chip {
+        display: inline-flex; align-items: center; padding: .28rem .7rem; border-radius: 999px;
+        font-size: .75rem; font-weight: 600; white-space: nowrap;
+    }
+    .chip-sm { padding: .18rem .55rem; font-size: .7rem; }
+    .chip-lg { padding: .4rem .9rem; font-size: .8rem; }
+    .chip-success { background: #dcfce7; color: #15803d; }
+    .chip-warning { background: #fef3c7; color: #b45309; }
+    .chip-danger  { background: #fee2e2; color: #b91c1c; }
+    .chip-muted   { background: #f1f5f9; color: #64748b; }
+
+    /* Section */
+    .ad-section { background: #fff; border-radius: 18px; border: 1px solid var(--border-color, #e5e7eb);
+        box-shadow: 0 2px 10px rgba(17,24,39,.05); padding: 1.1rem 1.1rem 1.25rem; }
+    .ad-section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: .9rem; flex-wrap: wrap; gap: .5rem; }
+    .ad-section-header h2 { font-size: 1.05rem; font-weight: 700; color: var(--text-dark, #1f2937); margin: 0; }
+
+    .ad-link-btn {
+        display: inline-flex; align-items: center; padding: .5rem 1rem; border-radius: 999px;
+        background: var(--primary-blue, #2563eb); color: #fff; font-weight: 600; font-size: .85rem;
+        text-decoration: none; border: none; cursor: pointer;
+    }
+    .ad-link-btn:hover { color: #fff; opacity: .92; }
+    .ad-link-btn-soft { background: var(--light-blue, #eff6ff); color: var(--primary-blue, #2563eb); }
+
+    /* Toolbar: search + filter */
+    .ad-toolbar { display: flex; flex-wrap: wrap; gap: .6rem; margin-bottom: 1rem; align-items: center; }
+    .ad-search { position: relative; flex: 1 1 220px; }
+    .ad-search i { position: absolute; left: .85rem; top: 50%; transform: translateY(-50%); color: #9ca3af; font-size: .85rem; }
+    .ad-search input {
+        width: 100%; padding: .55rem .9rem .55rem 2.1rem; border-radius: 999px;
+        border: 1px solid var(--border-color, #e5e7eb); font-size: .88rem; background: #f9fafb;
+    }
+    .ad-search input:focus { outline: none; border-color: var(--primary-blue, #2563eb); background: #fff; }
+
+    .ad-filter-group { display: flex; gap: .4rem; flex-wrap: wrap; }
+    .ad-filter-chip {
+        border: 1px solid var(--border-color, #e5e7eb); background: #fff; color: var(--text-light, #6b7280);
+        padding: .4rem .9rem; border-radius: 999px; font-size: .8rem; font-weight: 600; cursor: pointer;
+    }
+    .ad-filter-chip.active { background: var(--primary-blue, #2563eb); border-color: var(--primary-blue, #2563eb); color: #fff; }
+
+    /* Riwayat list — card style, dipakai di SEMUA ukuran layar (bukan tabel) */
+    .ad-list { display: flex; flex-direction: column; gap: .65rem; }
+    .ad-item {
+        display: flex; align-items: flex-start; gap: .75rem;
+        padding: .85rem .9rem; border-radius: 14px; border: 1px solid var(--border-color, #e5e7eb);
+        background: #fff; transition: box-shadow .15s ease, transform .15s ease;
+    }
+    .ad-item:hover { box-shadow: 0 4px 14px rgba(17,24,39,.08); }
+    .ad-item-dot { width: 10px; height: 10px; border-radius: 50%; margin-top: 6px; flex-shrink: 0; }
+    .dot-active { background: #f59e0b; box-shadow: 0 0 0 4px #fef3c7; }
+    .dot-done   { background: #22c55e; box-shadow: 0 0 0 4px #dcfce7; }
+
+    .ad-item-main { flex: 1; min-width: 0; }
+    .ad-item-top { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+    .ad-item-date { font-weight: 700; font-size: .9rem; color: var(--text-dark, #1f2937); }
+    .ad-item-driver { font-size: .82rem; color: var(--text-light, #6b7280); margin-top: 1px; }
+    .ad-item-times { font-size: .82rem; color: var(--text-dark, #1f2937); margin-top: 4px; display: flex; flex-wrap: wrap; align-items: center; }
+    .ad-item-jobs { font-size: .78rem; color: var(--text-light, #6b7280); }
+    .ad-item-laporan { margin-top: 6px; }
+
+    .ad-item-actions { display: flex; flex-direction: column; gap: .4rem; flex-shrink: 0; }
+    .ad-icon-btn {
+        width: 34px; height: 34px; display: flex; align-items: center; justify-content: center;
+        border-radius: 10px; background: var(--light-blue, #eff6ff); color: var(--primary-blue, #2563eb);
+        border: none; text-decoration: none; font-size: .85rem; cursor: pointer;
+    }
+    .ad-icon-btn-danger { background: #fee2e2; color: #b91c1c; }
+
+    .ad-empty { text-align: center; padding: 2.5rem 1rem; color: var(--text-light, #6b7280); }
+    .ad-empty i { font-size: 2rem; opacity: .35; margin-bottom: .6rem; display: block; }
+
+    /* Floating Action Button */
+    .ad-fab {
+        position: fixed; right: 1.1rem; bottom: 1.3rem; width: 56px; height: 56px; border-radius: 50%;
+        display: flex; align-items: center; justify-content: center; color: #fff; font-size: 1.2rem;
+        box-shadow: 0 10px 24px rgba(0,0,0,.22); z-index: 1030; text-decoration: none;
+    }
+    .ad-fab-success { background: linear-gradient(135deg, #22c55e, #16a34a); }
+    .ad-fab-danger  { background: linear-gradient(135deg, #f87171, #dc2626); }
+</style>
+@endpush
+
 @push('scripts')
-    <script>
-        $(document).ready(function() {
-            // DataTables initialization for desktop
-            $('#dataTable').DataTable({
-                responsive: true,
-                language: {
-                    url: "{{ asset('js/dataTables.indonesian.json') }}"
-                }
+<script>
+    (function () {
+        var PAGE_SIZE = 8;
+        var items = Array.prototype.slice.call(document.querySelectorAll('#riwayatList .ad-item'));
+        var searchInput = document.getElementById('riwayatSearch');
+        var filterChips = document.querySelectorAll('#statusFilterGroup .ad-filter-chip');
+        var loadMoreBtn = document.getElementById('loadMore');
+        var loadMoreWrap = document.getElementById('loadMoreWrap');
+        var noResult = document.getElementById('noResult');
+
+        var activeFilter = '';
+        var visibleCount = PAGE_SIZE;
+
+        function applyFilters() {
+            var term = (searchInput.value || '').toLowerCase().trim();
+            var matched = items.filter(function (el) {
+                var matchesSearch = term === '' || el.getAttribute('data-search').indexOf(term) !== -1;
+                var matchesStatus = activeFilter === '' || el.getAttribute('data-status') === activeFilter;
+                return matchesSearch && matchesStatus;
             });
 
-            // Mobile card view pagination
-            const absensiCards = $('.absensi-card');
-            const cardsPerPage = 5;
-            let currentPage = 1;
+            items.forEach(function (el) { el.style.display = 'none'; });
+            matched.slice(0, visibleCount).forEach(function (el) { el.style.display = ''; });
 
-            // Initially hide all cards except first page
-            absensiCards.slice(cardsPerPage).hide();
+            loadMoreWrap.classList.toggle('d-none', matched.length <= visibleCount);
+            noResult.classList.toggle('d-none', matched.length !== 0);
+        }
 
-            // Check if we need the "Load More" button
-            if (absensiCards.length <= cardsPerPage) {
-                $('#loadMore').hide();
-            }
+        searchInput?.addEventListener('keyup', function () {
+            visibleCount = PAGE_SIZE;
+            applyFilters();
+        });
 
-            // Load More button click handler
-            $('#loadMore').on('click', function() {
-                currentPage++;
-                const nextBatch = absensiCards.slice((currentPage - 1) * cardsPerPage, currentPage *
-                    cardsPerPage);
-                nextBatch.slideDown();
-
-                // Hide the button if no more cards
-                if (currentPage * cardsPerPage >= absensiCards.length) {
-                    $(this).hide();
-                }
-            });
-
-            // Mobile search functionality
-            $('#mobileSearch').on('keyup', function() {
-                const searchTerm = $(this).val().toLowerCase();
-                const statusFilter = $('#mobileStatusFilter').val();
-
-                filterMobileCards(searchTerm, statusFilter);
-            });
-
-            // Mobile status filter functionality
-            $('#mobileStatusFilter').on('change', function() {
-                const statusFilter = $(this).val();
-                const searchTerm = $('#mobileSearch').val().toLowerCase();
-
-                filterMobileCards(searchTerm, statusFilter);
-            });
-
-            // Filter function for mobile cards
-            function filterMobileCards(searchTerm, statusFilter) {
-                // Reset pagination
-                currentPage = 1;
-                $('#loadMore').show();
-
-                // Filter cards based on search term and status
-                absensiCards.each(function() {
-                    const card = $(this);
-                    const cardText = card.data('search').toLowerCase();
-                    const cardStatus = card.data('status');
-
-                    const matchesSearch = searchTerm === '' || cardText.includes(searchTerm);
-                    const matchesStatus = statusFilter === '' || cardStatus === statusFilter;
-
-                    if (matchesSearch && matchesStatus) {
-                        card.removeClass('filtered-out');
-                    } else {
-                        card.addClass('filtered-out');
-                    }
-                });
-
-                // Show first page of filtered cards
-                const visibleCards = absensiCards.not('.filtered-out');
-                absensiCards.hide();
-                visibleCards.slice(0, cardsPerPage).show();
-
-                // Hide "Load More" if no more cards to show
-                if (visibleCards.length <= cardsPerPage) {
-                    $('#loadMore').hide();
-                }
-            }
-
-            // Update current date and time
-            function updateDateTime() {
-                var now = new Date();
-                var options = {
-                    weekday: 'long',
-                    year: 'numeric',
-                    month: 'long',
-                    day: 'numeric',
-                    hour: '2-digit',
-                    minute: '2-digit',
-                    second: '2-digit'
-                };
-                document.getElementById('current-date-time').textContent = now.toLocaleDateString('id-ID', options);
-            }
-
-            updateDateTime();
-            setInterval(updateDateTime, 1000);
-
-            // Set the device timestamp when form is submitted
-            $('#clockOutForm').on('submit', function() {
-                var now = new Date();
-
-                // Format as YYYY-MM-DD HH:MM:SS in local timezone
-                var year = now.getFullYear();
-                var month = String(now.getMonth() + 1).padStart(2, '0');
-                var day = String(now.getDate()).padStart(2, '0');
-                var hours = String(now.getHours()).padStart(2, '0');
-                var minutes = String(now.getMinutes()).padStart(2, '0');
-                var seconds = String(now.getSeconds()).padStart(2, '0');
-
-                var localDateTime = year + '-' + month + '-' + day + ' ' + hours + ':' + minutes + ':' +
-                    seconds;
-                $('#device_timestamp').val(localDateTime);
-
-                // Also log the time being submitted for debugging
-                console.log("Submitting local time: " + localDateTime);
+        filterChips.forEach(function (chip) {
+            chip.addEventListener('click', function () {
+                filterChips.forEach(function (c) { c.classList.remove('active'); });
+                chip.classList.add('active');
+                activeFilter = chip.getAttribute('data-filter');
+                visibleCount = PAGE_SIZE;
+                applyFilters();
             });
         });
-    </script>
+
+        loadMoreBtn?.addEventListener('click', function () {
+            visibleCount += PAGE_SIZE;
+            applyFilters();
+        });
+
+        applyFilters();
+
+        // ── Countdown tempo laporan kegiatan (maks 2 hari setelah absen pulang) ──
+        function renderCountdowns() {
+            document.querySelectorAll('.countdown-badge').forEach(function (el) {
+                var deadline = new Date(el.getAttribute('data-deadline')).getTime();
+                var diff = deadline - Date.now();
+
+                if (diff <= 0) {
+                    el.textContent = 'Lewat Tempo';
+                    el.classList.remove('chip-warning');
+                    el.classList.add('chip-danger');
+                    return;
+                }
+
+                var d = Math.floor(diff / 86400000);
+                var h = Math.floor((diff % 86400000) / 3600000);
+                var m = Math.floor((diff % 3600000) / 60000);
+                var s = Math.floor((diff % 60000) / 1000);
+
+                var label = 'Sisa ';
+                if (d > 0) label += d + 'h ' + h + 'j';
+                else if (h > 0) label += h + 'j ' + m + 'm';
+                else label += m + 'm ' + s + 'd';
+
+                el.textContent = label;
+
+                if (diff < 6 * 3600000) {
+                    el.classList.remove('chip-warning');
+                    el.classList.add('chip-danger');
+                }
+            });
+        }
+
+        renderCountdowns();
+        setInterval(renderCountdowns, 1000);
+    })();
+</script>
 @endpush

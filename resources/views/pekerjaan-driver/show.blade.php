@@ -396,7 +396,7 @@
                         <th class="py-2 fw-semibold small">Keterangan</th>
                         <th class="text-center py-2 fw-semibold small" style="width:100px;">Jenis</th>
                         @if(!$selesai && $canManage)
-                        <th class="text-center py-2 pe-3 fw-semibold small" style="width:60px;"></th>
+                        <th class="text-center py-2 pe-3 fw-semibold small" style="width:80px;"></th>
                         @endif
                     </tr>
                 </thead>
@@ -418,14 +418,20 @@
                             @endif
                         </td>
                         @if(!$selesai && $canManage)
-                        <td class="text-center pe-3 py-3">
+                        <td class="text-center pe-3 py-3 text-nowrap">
+                            <button type="button" class="btn btn-outline-primary btn-sm py-0 px-1"
+                                data-bs-toggle="modal" data-bs-target="#editKegiatanModal{{ $keg->id }}" title="Edit">
+                                <i class="fas fa-pen"></i>
+                            </button>
+                            @if($isAdmin)
                             <form action="{{ route('pekerjaan.kegiatan.destroy', [$pekerjaan->id, $keg->id]) }}"
-                                  method="POST" onsubmit="return confirm('Hapus kegiatan ini?')">
+                                  method="POST" class="d-inline" onsubmit="return confirm('Hapus kegiatan ini?')">
                                 @csrf @method('DELETE')
-                                <button class="btn btn-outline-danger btn-sm py-0 px-1">
+                                <button class="btn btn-outline-danger btn-sm py-0 px-1" title="Hapus (admin)">
                                     <i class="fas fa-trash"></i>
                                 </button>
                             </form>
+                            @endif
                         </td>
                         @endif
                     </tr>
@@ -502,6 +508,65 @@
         </div>
     </div>
 </div>
+
+{{-- Modal edit per kegiatan --}}
+@foreach($pekerjaan->kegiatan as $keg)
+<div class="modal fade" id="editKegiatanModal{{ $keg->id }}" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-fullscreen-sm-down">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="fas fa-pen me-1"></i> Edit Kegiatan</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form action="{{ route('pekerjaan.kegiatan.update', [$pekerjaan->id, $keg->id]) }}" method="POST">
+                @csrf @method('PUT')
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-12 col-sm-6">
+                            <label class="form-label fw-semibold">Kendaraan <span class="text-danger">*</span></label>
+                            <select class="form-select" name="id_kode_a03" required>
+                                @foreach($kendaraans as $k)
+                                <option value="{{ $k->id_kode }}" @selected($k->id_kode === $keg->id_kode_a03)>
+                                    {{ $k->nopol_kend }} - {{ $k->merk_kend }}
+                                </option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-12 col-sm-6">
+                            <label class="form-label fw-semibold">Layanan <span class="text-danger">*</span></label>
+                            <select class="form-select" name="id_kode_a04" required>
+                                @foreach($layanans as $l)
+                                <option value="{{ $l->id_kode }}" @selected($l->id_kode === $keg->id_kode_a04)>
+                                    {{ $l->nama_layanan }}
+                                </option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">Keterangan <span class="text-danger">*</span></label>
+                            <textarea class="form-control" name="ket_kegiatan" rows="2" required>{{ $keg->ket_kegiatan }}</textarea>
+                        </div>
+                        <div class="col-12">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" role="switch"
+                                    id="edit_jalan_dinas_pk_{{ $keg->id }}" name="is_jalan_dinas" value="1"
+                                    @checked($keg->is_jalan_dinas)>
+                                <label class="form-check-label" for="edit_jalan_dinas_pk_{{ $keg->id }}">
+                                    <i class="fas fa-road me-1 text-warning"></i> Ini adalah Jalan Dinas
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-save me-1"></i> Simpan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+@endforeach
 @endif
 
 @endsection
