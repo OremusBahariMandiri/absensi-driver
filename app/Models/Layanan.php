@@ -46,10 +46,14 @@ class Layanan extends Model
     }
 
     /**
-     * Get the absences that used this service.
+     * Kegiatan (dalam laporan harian driver) yang memakai layanan ini.
+     * (Dulu relasi ini salah mengarah ke tabel absensi lewat kolom
+     * id_kode_a04 yang sebenarnya sudah dipindah ke tabel kegiatan sejak
+     * redesign laporan harian - diperbaiki supaya tidak error waktu dipakai
+     * untuk cek data terkait sebelum hapus layanan.)
      */
-    public function absensiDriver()
+    public function kegiatanPekerjaan()
     {
-        return $this->hasMany(AbsensiDriver::class, 'id_kode_a04', 'id_kode');
+        return $this->hasMany(KegiatanPekerjaan::class, 'id_kode_a04', 'id_kode');
     }
 }
