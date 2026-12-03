@@ -607,7 +607,10 @@
 
                     <!-- Laporan Dropdown -->
                     @auth
-                    @if (auth()->user()->isSuperAdmin() || auth()->user()->isAdmin() || auth()->user()->isDriver())
+                    @if (auth()->user()->isSuperAdmin() ||
+                            auth()->user()->hasAccess('absensi-report') ||
+                            auth()->user()->hasAccess('presensi-bulanan') ||
+                            auth()->user()->hasAccess('upah-lembur'))
                         <li class="sidebar-menu-item has-dropdown" data-tooltip="Laporan">
                             <a class="sidebar-menu-link {{ request()->is('absensi-report*') || request()->is('absensi/report-bulanan*') || request()->is('absensi/presensi-bulanan*') ? 'open' : '' }}"
                                 onclick="toggleSubmenu(this)">
@@ -616,7 +619,7 @@
                                 <i class="fas fa-chevron-down menu-dropdown-icon"></i>
                             </a>
                             <ul class="sidebar-submenu {{ request()->is('absensi-report*') || request()->is('absensi/report-bulanan*') || request()->is('absensi/presensi-bulanan*') ? 'open' : '' }}">
-                                @if (auth()->user()->isSuperAdmin() || auth()->user()->isAdmin())
+                                @if (auth()->user()->isSuperAdmin() || auth()->user()->hasAccess('absensi-report'))
                                 <li class="sidebar-submenu-item">
                                     <a href="{{ route('absensi.report') }}"
                                         class="sidebar-submenu-link {{ request()->is('absensi-report*') ? 'active' : '' }}">
@@ -625,6 +628,7 @@
                                     </a>
                                 </li>
                                 @endif
+                                @if (auth()->user()->isSuperAdmin() || auth()->user()->hasAccess('presensi-bulanan'))
                                 <li class="sidebar-submenu-item">
                                     <a href="{{ route('absensi.presensi.bulanan') }}"
                                         class="sidebar-submenu-link {{ request()->is('absensi/presensi-bulanan*') ? 'active' : '' }}">
@@ -632,13 +636,16 @@
                                         <span>Presensi Bulanan</span>
                                     </a>
                                 </li>
-                                {{-- <li class="sidebar-submenu-item">
+                                @endif
+                                @if (auth()->user()->isSuperAdmin() || auth()->user()->hasAccess('upah-lembur'))
+                                <li class="sidebar-submenu-item">
                                     <a href="{{ route('absensi.report.bulanan') }}"
                                         class="sidebar-submenu-link {{ request()->is('absensi/report-bulanan*') ? 'active' : '' }}">
                                         <i class="fas fa-file-invoice-dollar"></i>
-                                        <span>Upah Presensi Bulanan</span>
+                                        <span>Upah Lembur Bulanan</span>
                                     </a>
-                                </li> --}}
+                                </li>
+                                @endif
                             </ul>
                         </li>
                     @endif

@@ -159,6 +159,16 @@
         );
     }
 
+    // Waktu server saat halaman ini dimuat (dikirim dari backend), dipakai
+    // untuk mendeteksi kalau jam/tanggal HP driver diubah manual sebelum
+    // submit. performance.now() di bawah ini monotonic (terus berjalan maju
+    // mengikuti waktu nyata) dan TIDAK ikut berubah walau user mengubah jam
+    // sistem perangkatnya, jadi dipakai sebagai acuan "berapa detik sudah
+    // berlalu sejak halaman dibuka" yang tidak bisa dimanipulasi dari jam HP.
+    var SERVER_NOW_MS_SAAT_LOAD = {{ $serverNowMs }};
+    var PERF_SAAT_LOAD = performance.now();
+    var TOLERANSI_DRIFT_MS = 5 * 60 * 1000; // 5 menit, samakan dengan toleransi di server
+
     $(document).ready(function() {
         // Update current date and time (dipakai pada input device_timestamp)
         function updateDateTime() {
@@ -179,8 +189,20 @@
         setInterval(updateDateTime, 1000);
 
         // Set the device timestamp when form is submitted
-        $('#absensiForm').on('submit', function() {
+        $('#absensiForm').on('submit', function(e) {
             var now = new Date();
+
+            // Perkirakan waktu sekarang yang SEHARUSNYA, berdasarkan waktu server
+            // saat halaman dimuat + waktu nyata yang sudah berlalu (performance.now()).
+            var elapsedMs = performance.now() - PERF_SAAT_LOAD;
+            var expectedNowMs = SERVER_NOW_MS_SAAT_LOAD + elapsedMs;
+            var driftMs = Math.abs(now.getTime() - expectedNowMs);
+
+            if (driftMs > TOLERANSI_DRIFT_MS) {
+                e.preventDefault();
+                alert('Absensi tidak bisa dilakukan: jam/tanggal di perangkat Anda tampaknya diubah atau tidak sesuai dengan waktu server. Aktifkan pengaturan tanggal & waktu otomatis di HP Anda, lalu muat ulang halaman ini dan coba lagi.');
+                return false;
+            }
 
             var year = now.getFullYear();
             var month = String(now.getMonth() + 1).padStart(2, '0');
