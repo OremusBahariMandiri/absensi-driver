@@ -29,7 +29,7 @@
                     <i class="fas fa-users me-1"></i>
                     Daftar Pengguna
                 </div>
-                @if(auth()->user()->hasAccess('users', 'tambah'))
+                @if(auth()->user()->hasAccess('pengguna', 'tambah'))
                 <a href="{{ route('users.create') }}" class="btn btn-primary btn-sm">
                     <i class="fas fa-plus me-1"></i> Tambah Pengguna
                 </a>
@@ -63,37 +63,39 @@
                             <td>{{ $user->jabatan_kry }}</td>
                             <td>{{ $user->wilker_kry }}</td>
                             <td>
-                                @if($user->role == 'superadmin')
-                                <span class="badge bg-danger">SUPERADMIN</span>
-                                @elseif($user->role == 'admin')
-                                <span class="badge bg-primary">ADMIN</span>
-                                @else
-                                <span class="badge bg-success">DRIVER</span>
-                                @endif
+                                @php
+                                    $roleBadgeColor = match($user->role) {
+                                        'superadmin' => 'bg-danger',
+                                        'admin' => 'bg-primary',
+                                        'driver' => 'bg-success',
+                                        default => 'bg-secondary',
+                                    };
+                                @endphp
+                                <span class="badge {{ $roleBadgeColor }}">{{ strtoupper($user->roleData->nama_role ?? $user->role) }}</span>
                             </td>
                             <td class="text-center">{{ $user->jam_kerja_format }}</td>
                             <td class="text-center">{{ $user->hari_kerja_label }}</td>
                             <td class="text-center">
                                 <div class="d-flex justify-content-center">
-                                    @if(auth()->user()->hasAccess('users', 'detail'))
+                                    @if(auth()->user()->hasAccess('pengguna', 'detail'))
                                     <a href="{{ route('users.show', $user->id) }}" class="btn btn-info btn-sm me-1" title="Detail">
                                         <i class="fas fa-eye"></i>
                                     </a>
                                     @endif
 
-                                    @if(auth()->user()->hasAccess('users', 'ubah'))
+                                    @if(auth()->user()->hasAccess('pengguna', 'ubah'))
                                     <a href="{{ route('users.edit', $user->id) }}" class="btn btn-warning btn-sm me-1" title="Edit">
                                         <i class="fas fa-edit"></i>
                                     </a>
                                     @endif
 
-                                    @if(auth()->user()->isSuperAdmin())
-                                    <a href="{{ route('users.access.edit', $user->id) }}" class="btn btn-secondary btn-sm me-1" title="Hak Akses">
+                                    @if(auth()->user()->isSuperAdmin() && $user->roleData)
+                                    <a href="{{ route('roles.matrix.edit', $user->roleData->id_kode) }}" class="btn btn-secondary btn-sm me-1" title="Hak Akses Role: {{ $user->roleData->nama_role }}">
                                         <i class="fas fa-key"></i>
                                     </a>
                                     @endif
 
-                                    @if(auth()->user()->hasAccess('users', 'hapus'))
+                                    @if(auth()->user()->hasAccess('pengguna', 'hapus'))
                                     <form action="{{ route('users.destroy', $user->id) }}" method="POST" class="d-inline delete-form">
                                         @csrf
                                         @method('DELETE')

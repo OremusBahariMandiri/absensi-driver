@@ -27,30 +27,14 @@ class LayananController extends Controller
         $userPermissions = [];
         if (auth()->check()) {
             $user = auth()->user();
-            if ($user->role) {
-                // Admin has all permissions
-                $userPermissions = [
-                    'tambah' => true,
-                    'ubah' => true,
-                    'hapus' => true,
-                    'download' => true,
-                    'detail' => true,
-                    'monitoring' => true,
-                ];
-            } else {
-                // Get specific permissions from user access
-                $access = $user->userAccess()->where('MenuAcs', 'layanan')->first();
-                if ($access) {
-                    $userPermissions = [
-                        'tambah' => (bool)$access->TambahAcs,
-                        'ubah' => (bool)$access->UbahAcs,
-                        'hapus' => (bool)$access->HapusAcs,
-                        'download' => (bool)$access->DownloadAcs,
-                        'detail' => (bool)$access->DetailAcs,
-                        'monitoring' => (bool)$access->MonitoringAcs,
-                    ];
-                }
-            }
+            $userPermissions = [
+                'tambah' => $user->hasAccess('layanan', 'tambah'),
+                'ubah' => $user->hasAccess('layanan', 'ubah'),
+                'hapus' => $user->hasAccess('layanan', 'hapus'),
+                'download' => $user->hasAccess('layanan', 'download'),
+                'detail' => $user->hasAccess('layanan', 'detail'),
+                'monitoring' => $user->hasAccess('layanan', 'monitoring'),
+            ];
         }
 
         return view('layanan.index', compact('layanans', 'userPermissions'));

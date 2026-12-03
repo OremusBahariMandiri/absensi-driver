@@ -67,8 +67,8 @@
                             <i class="fas fa-calendar-check fa-3x mb-3"></i>
                             <h5 class="card-title">Kehadiran Hari Ini</h5>
                             <p class="card-text display-5">{{ $attendanceStats['hadir'] }}</p>
-                            @if(auth()->user()->isSuperAdmin() || auth()->user()->hasAccess('absensi'))
-                            <a href="{{ route('absensi-driver.index') }}" class="btn btn-light btn-sm mt-2">Detail</a>
+                            @if(auth()->user()->isSuperAdmin() || auth()->user()->hasAccess('absensi-driver'))
+                            <a href="{{ route('absensi.index') }}" class="btn btn-light btn-sm mt-2">Detail</a>
                             @endif
                         </div>
                     </div>
@@ -88,26 +88,29 @@
                                         <tr>
                                             <th>Tanggal</th>
                                             <th>Driver</th>
-                                            <th>Kendaraan</th>
-                                            <th>Layanan</th>
-                                            <th>Status</th>
+                                            <th>Masuk</th>
+                                            <th>Pulang</th>
+                                            <th>Status Laporan</th>
                                         </tr>
                                     </thead>
                                     <tbody>
                                         @forelse($recentAttendances as $attendance)
+                                        @php
+                                            $statusColor = match($attendance->status_laporan) {
+                                                'lengkap' => 'success',
+                                                'menunggu' => 'warning',
+                                                'terlambat' => 'danger',
+                                                default => 'secondary',
+                                            };
+                                        @endphp
                                         <tr>
                                             <td>{{ $attendance->created_at->format('d/m/Y H:i') }}</td>
                                             <td>{{ $attendance->user->nama_kry ?? '-' }}</td>
-                                            <td>{{ $attendance->kendaraan->nopol_kend ?? '-' }}</td>
-                                            <td>{{ $attendance->layanan->nama_layanan ?? '-' }}</td>
+                                            <td>{{ $attendance->wktu_mul_abs ? $attendance->wktu_mul_abs->format('H:i') : '-' }}</td>
+                                            <td>{{ $attendance->wktu_sel_abs ? $attendance->wktu_sel_abs->format('H:i') : '-' }}</td>
                                             <td>
-                                                <span class="badge bg-{{
-                                                    $attendance->status_abs == 'hadir' ? 'success' :
-                                                    ($attendance->status_abs == 'sakit' ? 'warning' :
-                                                    ($attendance->status_abs == 'izin' ? 'info' :
-                                                    ($attendance->status_abs == 'cuti' ? 'primary' : 'danger')))
-                                                }}">
-                                                    {{ ucfirst($attendance->status_abs) }}
+                                                <span class="badge bg-{{ $statusColor }}">
+                                                    {{ ucfirst($attendance->status_laporan) }}
                                                 </span>
                                             </td>
                                         </tr>
@@ -119,9 +122,9 @@
                                     </tbody>
                                 </table>
                             </div>
-                            @if(auth()->user()->isSuperAdmin() || auth()->user()->hasAccess('absensi'))
+                            @if(auth()->user()->isSuperAdmin() || auth()->user()->hasAccess('absensi-driver'))
                             <div class="text-end mt-3">
-                                <a href="{{ route('absensi-driver.index') }}" class="btn btn-primary">Lihat Semua Absensi</a>
+                                <a href="{{ route('absensi.index') }}" class="btn btn-primary">Lihat Semua Absensi</a>
                             </div>
                             @endif
                         </div>
@@ -175,9 +178,9 @@
                                 </div>
                                 @endif
 
-                                @if(auth()->user()->isSuperAdmin() || auth()->user()->hasAccess('absensi', 'monitoring'))
+                                @if(auth()->user()->isSuperAdmin() || auth()->user()->hasAccess('absensi-driver', 'monitoring'))
                                 <div class="col-md-3 mb-3">
-                                    <a href="{{ route('absensi-driver.dashboard') }}" class="btn btn-outline-warning btn-lg w-100 h-100 d-flex flex-column justify-content-center align-items-center py-4">
+                                    <a href="{{ route('absensi.index') }}" class="btn btn-outline-warning btn-lg w-100 h-100 d-flex flex-column justify-content-center align-items-center py-4">
                                         <i class="fas fa-chart-pie fa-2x mb-2"></i>
                                         <span>Monitoring Absensi</span>
                                     </a>
@@ -200,25 +203,22 @@
         // Attendance pie chart
         const attendanceData = {
             labels: [
-                'Hadir',
-                'Sakit',
-                'Izin',
-                'Cuti',
-                'Alpa'
+                'Berjalan',
+                'Lengkap',
+                'Menunggu Laporan',
+                'Terlambat'
             ],
             datasets: [{
                 data: [
-                    {{ $attendanceStats['hadir'] }},
-                    {{ $attendanceStats['sakit'] }},
-                    {{ $attendanceStats['izin'] }},
-                    {{ $attendanceStats['cuti'] }},
-                    {{ $attendanceStats['alpa'] }}
+                    {{ $attendanceStats['berjalan'] }},
+                    {{ $attendanceStats['lengkap'] }},
+                    {{ $attendanceStats['menunggu'] }},
+                    {{ $attendanceStats['terlambat'] }}
                 ],
                 backgroundColor: [
+                    '#6c757d',  // secondary
                     '#28a745',  // success
                     '#ffc107',  // warning
-                    '#17a2b8',  // info
-                    '#007bff',  // primary
                     '#dc3545'   // danger
                 ],
                 hoverOffset: 4

@@ -21,11 +21,44 @@ class PekerjaanDriverController extends Controller
     public function __construct()
     {
         $this->middleware('auth')->except('publicShow');
-        $this->middleware('check.access:pekerjaan-driver')->only('index');
-        $this->middleware('check.access:pekerjaan-driver,detail')->only('show');
-        $this->middleware('check.access:pekerjaan-driver,tambah')->only('create', 'store');
-        $this->middleware('check.access:pekerjaan-driver,ubah')->only('edit', 'update');
-        $this->middleware('check.access:pekerjaan-driver,hapus')->only('destroy');
+
+        // Laporan kegiatan driver dikelola lewat 2 jalur: (1) driver mengisi
+        // laporan miliknya sendiri (dibatasi lewat pengecekan kepemilikan data
+        // di tiap method, bukan lewat hak akses menu - driver memang sengaja
+        // tidak diberi permission menu "pekerjaan-driver"), dan (2) admin/
+        // superadmin/role lain yang diberi hak akses menu ini untuk memantau
+        // semua laporan. Role di luar itu wajib punya hak akses sesuai operasi.
+        $this->middleware(function ($request, $next) {
+            $user = auth()->user();
+
+            if ($user->isDriver() || $user->isSuperAdmin() || $user->isAdmin()) {
+                return $next($request);
+            }
+
+            $operationByMethod = [
+                'index' => null,
+                'show' => 'detail',
+                'create' => 'tambah',
+                'store' => 'tambah',
+                'edit' => 'ubah',
+                'update' => 'ubah',
+                'destroy' => 'hapus',
+            ];
+
+            $method = $request->route()?->getActionMethod();
+            if (array_key_exists($method, $operationByMethod)) {
+                if (!$user->hasAccess('pekerjaan-driver', $operationByMethod[$method])) {
+                    abort(403, 'Anda tidak memiliki akses ke halaman tersebut.');
+                }
+            } else {
+                // Aksi lain (storeKegiatan, updateKegiatan, destroyKegiatan,
+                // complete, complete_view, dll) tidak relevan untuk role
+                // non-driver/non-admin, tolak saja.
+                abort(403, 'Anda tidak memiliki akses ke halaman tersebut.');
+            }
+
+            return $next($request);
+        })->except('publicShow');
     }
 
     // ─── INDEX ───────────────────────────────────────────────────────────────

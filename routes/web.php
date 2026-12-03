@@ -39,31 +39,24 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/home', [App\Http\Controllers\HomeController::class, 'index'])->name('home');
 
     //USER ROUTE
+    // Proteksi tambah/ubah/hapus/detail sudah ditangani di constructor UserController
+    // lewat middleware 'check.access:pengguna,...'. (Dulu di sini ada grup route duplikat
+    // yang memakai middleware alias 'check.user.access' yang TIDAK pernah terdaftar di
+    // Kernel - artinya route itu rusak/dead code dan sudah dihapus supaya tidak membingungkan
+    // atau sampai menimpa route resource di atas dengan middleware yang tidak valid.)
     Route::resource('users', App\Http\Controllers\UserController::class);
 
-    //PENGGUNA ACCESS ROUTE
-    Route::middleware(['check.user.access:users,tambah'])->group(function () {
-        Route::get('/users/create', [App\Http\Controllers\UserController::class, 'create'])->name('users.create');
-        Route::post('/users', [App\Http\Controllers\UserController::class, 'store'])->name('users.store');
-    });
-    // Routes requiring 'ubah' permission
-    Route::middleware(['check.user.access:users,ubah'])->group(function () {
-        Route::get('/users/{user}/edit', [App\Http\Controllers\UserController::class, 'edit'])->name('users.edit');
-        Route::put('/users/{user}', [App\Http\Controllers\UserController::class, 'update'])->name('users.update');
-    });
-    // Route requiring 'hapus' permission
-    Route::middleware(['check.user.access:users,hapus'])->group(function () {
-        Route::delete('/users/{user}', [App\Http\Controllers\UserController::class, 'destroy'])->name('users.destroy');
-    });
-    // Route requiring 'detail' permission
-    Route::middleware(['check.user.access:users,detail'])->group(function () {
-        Route::get('/users/{user}', [App\Http\Controllers\UserController::class, 'show'])->name('users.show');
-    });
-    // User Access Management - Only accessible by superadmin
+    // User Access Management (legacy, per-user) - Only accessible by superadmin
     Route::middleware(['superadmin'])->group(function () {
         Route::get('/users/{user}/access', [App\Http\Controllers\UserAccessController::class, 'edit'])->name('users.access.edit');
         Route::put('/users/{user}/access', [App\Http\Controllers\UserAccessController::class, 'update'])->name('users.access.update');
     });
+
+    //RBAC: MASTER ROLE & MASTER PERMISSION (menggantikan hak akses per-user di atas)
+    Route::resource('roles', App\Http\Controllers\RoleController::class)->parameters(['roles' => 'role']);
+    Route::get('/roles/{role}/matrix', [App\Http\Controllers\RolePermissionController::class, 'edit'])->name('roles.matrix.edit');
+    Route::put('/roles/{role}/matrix', [App\Http\Controllers\RolePermissionController::class, 'update'])->name('roles.matrix.update');
+    Route::resource('permissions', App\Http\Controllers\PermissionController::class)->parameters(['permissions' => 'permission']);
 
     //KENDARAAN ROUTE
     Route::resource('kendaraan', App\Http\Controllers\KendaraanController::class);

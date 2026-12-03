@@ -69,9 +69,9 @@
                     <div class="col-md-6">
                         <label for="role" class="form-label">Role <span class="text-danger">*</span></label>
                         <select class="form-select @error('role') is-invalid @enderror" id="role" name="role" required>
-                            <option value="driver" {{ (old('role', $user->role) == 'driver') ? 'selected' : '' }}>Driver</option>
-                            <option value="admin" {{ (old('role', $user->role) == 'admin') ? 'selected' : '' }}>Admin</option>
-                            <option value="superadmin" {{ (old('role', $user->role) == 'superadmin') ? 'selected' : '' }}>Superadmin</option>
+                            @foreach($roles as $r)
+                                <option value="{{ $r->slug }}" {{ (old('role', $user->role) == $r->slug) ? 'selected' : '' }}>{{ $r->nama_role }}</option>
+                            @endforeach
                         </select>
                         @error('role')
                         <div class="invalid-feedback">{{ $message }}</div>

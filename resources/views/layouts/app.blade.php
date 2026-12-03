@@ -526,16 +526,18 @@
                             auth()->user()->hasAccess('pengguna') ||
                             auth()->user()->hasAccess('kendaraan') ||
                             auth()->user()->hasAccess('layanan') ||
-                            auth()->user()->hasAccess('jam-lembur'))
+                            auth()->user()->hasAccess('jam-lembur') ||
+                            auth()->user()->hasAccess('role') ||
+                            auth()->user()->hasAccess('permission'))
                         <li class="sidebar-menu-item has-dropdown" data-tooltip="Data Master">
-                            <a class="sidebar-menu-link {{ request()->is('users*') || request()->is('kendaraan*') || request()->is('layanan*') || request()->is('jam-lembur*') ? 'open' : '' }}"
+                            <a class="sidebar-menu-link {{ request()->is('users*') || request()->is('kendaraan*') || request()->is('layanan*') || request()->is('jam-lembur*') || request()->is('roles*') || request()->is('permissions*') ? 'open' : '' }}"
                                 onclick="toggleSubmenu(this)">
                                 <i class="fas fa-database"></i>
                                 <span class="sidebar-menu-text">Data Master</span>
                                 <i class="fas fa-chevron-down menu-dropdown-icon"></i>
                             </a>
                             <ul
-                                class="sidebar-submenu {{ request()->is('users*') || request()->is('kendaraan*') || request()->is('layanan*') || request()->is('jam-lembur*') ? 'open' : '' }}">
+                                class="sidebar-submenu {{ request()->is('users*') || request()->is('kendaraan*') || request()->is('layanan*') || request()->is('jam-lembur*') || request()->is('roles*') || request()->is('permissions*') ? 'open' : '' }}">
                                 @if (auth()->user()->isSuperAdmin() || auth()->user()->hasAccess('pengguna'))
                                     <li class="sidebar-submenu-item">
                                         <a href="{{ route('users.index') }}"
@@ -572,6 +574,16 @@
                                             class="sidebar-submenu-link {{ request()->is('jam-lembur*') ? 'active' : '' }}">
                                             <i class="fas fa-clock"></i>
                                             <span>Data Lembur</span>
+                                        </a>
+                                    </li>
+                                @endif
+
+                                @if (auth()->user()->isSuperAdmin() || auth()->user()->hasAccess('role') || auth()->user()->hasAccess('permission'))
+                                    <li class="sidebar-submenu-item">
+                                        <a href="{{ route('roles.index') }}"
+                                            class="sidebar-submenu-link {{ request()->is('roles*') || request()->is('permissions*') ? 'active' : '' }}">
+                                            <i class="fas fa-user-shield"></i>
+                                            <span>Role & Hak Akses</span>
                                         </a>
                                     </li>
                                 @endif
