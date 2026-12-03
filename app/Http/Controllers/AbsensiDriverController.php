@@ -126,6 +126,15 @@ class AbsensiDriverController extends Controller
         // tapi laporan belum selesai) — dipakai untuk info status di halaman ini
         $targetAbsensi = AbsensiDriver::perluLaporan($user->id_kode);
 
+        // Satu driver cuma boleh absen berangkat SEKALI per hari. Kalau hari
+        // ini sudah pernah absen berangkat & absen pulang (sesinya sudah
+        // ditutup), tombol "Absen Berangkat" tidak ditampilkan lagi sampai
+        // hari berikutnya.
+        $sudahCheckoutHariIni = AbsensiDriver::where('id_kode_a01', $user->id_kode)
+            ->whereDate('wktu_mul_abs', now()->toDateString())
+            ->whereNotNull('wktu_sel_abs')
+            ->exists();
+
         // Generate new ID for attendance record (dipakai saat absen berangkat)
         $newId = $this->generateId('B01', 'b01_dm_absensi_driver');
 
@@ -134,7 +143,9 @@ class AbsensiDriverController extends Controller
         // tanpa harus mempercayai jam sistem perangkat itu sendiri.
         $serverNowMs = (int) round(microtime(true) * 1000);
 
-        return view('absensi-driver.create', compact('newId', 'activeAbsensi', 'targetAbsensi', 'serverNowMs'));
+        return view('absensi-driver.create', compact(
+            'newId', 'activeAbsensi', 'targetAbsensi', 'serverNowMs', 'sudahCheckoutHariIni'
+        ));
     }
 
     /**
@@ -187,6 +198,19 @@ class AbsensiDriverController extends Controller
         if ($activeAbsensi) {
             return redirect()->route('absensi.index')
                 ->with('error', 'Anda masih memiliki sesi absensi yang aktif.');
+        }
+
+        // Satu driver cuma boleh absen berangkat SEKALI per hari. Kalau hari
+        // ini sudah absen berangkat & absen pulang (sesi sudah ditutup),
+        // tolak permintaan absen berangkat lagi di hari yang sama.
+        $sudahCheckoutHariIni = AbsensiDriver::where('id_kode_a01', $user->id_kode)
+            ->whereDate('wktu_mul_abs', now()->toDateString())
+            ->whereNotNull('wktu_sel_abs')
+            ->exists();
+
+        if ($sudahCheckoutHariIni) {
+            return redirect()->route('absensi.index')
+                ->with('error', 'Anda sudah menyelesaikan absensi hari ini. Absen berangkat hanya bisa dilakukan sekali per hari.');
         }
 
         // Tolak absensi kalau jam perangkat driver menyimpang dari waktu server
@@ -297,12 +321,7 @@ class AbsensiDriverController extends Controller
                 ->with('error', 'Anda tidak memiliki akses untuk melihat data ini.');
         }
 
-        // Data referensi untuk form "buka laporan" / "tambah kegiatan" inline
-        // di halaman ini (laporan kegiatan dikelola langsung dari sini).
-        $kendaraans = Kendaraan::orderBy('nopol_kend')->get();
-        $layanans   = Layanan::orderBy('nama_layanan')->get();
-
-        return view('absensi-driver.show', compact('absensi', 'kendaraans', 'layanans'));
+        return view('absensi-driver.show', compact('absensi'));
     }
 
     public function report()
@@ -315,7 +334,7 @@ class AbsensiDriverController extends Controller
         $endDate = request('end_date', Carbon::now()->endOfMonth()->format('Y-m-d'));
 
         // Get all attendance records for the filtered period
-        $query = AbsensiDriver::with(['pekerjaanDriver', 'pekerjaanDriver.kondisiKendaraan', 'pekerjaanDriver.kendaraanUnik', 'user']);
+        $query = AbsensiDriver::with(['pekerjaanDriver', 'pekerjaanDriver.kegiatan.kendaraan', 'pekerjaanDriver.kegiatan.layanan', 'pekerjaanDriver.kondisiKendaraan.kendaraan', 'user']);
 
         // If user is a driver, show only their data
         if ($user->role === 'driver') {
@@ -326,38 +345,64 @@ class AbsensiDriverController extends Controller
             ->orderBy('wktu_mul_abs', 'desc')
             ->get();
 
-        // Group data by vehicle
+        // Group data by vehicle — diambil dari kegiatan (untuk jenis kendaraan
+        // & layanan yang dipakai) dan kondisiKendaraan (untuk jarak/e-toll/kas),
+        // karena data ini sekarang tersimpan per kegiatan/kondisi, bukan
+        // langsung di tabel pekerjaan_driver.
         $vehicleSummary = [];
+
+        $ensureVehicle = function ($vehicleId, $vehicle) use (&$vehicleSummary) {
+            if (!$vehicleId) return;
+            if (!isset($vehicleSummary[$vehicleId])) {
+                $vehicleSummary[$vehicleId] = [
+                    'vehicle' => $vehicle,
+                    'total_distance' => 0,
+                    'total_jobs' => 0,
+                    'etol_used' => 0,
+                    'cash_used' => 0,
+                    'layanan' => collect(),
+                ];
+            } elseif (!$vehicleSummary[$vehicleId]['vehicle'] && $vehicle) {
+                $vehicleSummary[$vehicleId]['vehicle'] = $vehicle;
+            }
+        };
 
         foreach ($absensiList as $absensi) {
             foreach ($absensi->pekerjaanDriver as $pekerjaan) {
-                $vehicleId = $pekerjaan->id_kode_a03;
+                // Jenis pekerjaan & layanan per kendaraan, dari tiap kegiatan
+                foreach ($pekerjaan->kegiatan as $keg) {
+                    $vehicleId = $keg->id_kode_a03;
+                    if (!$vehicleId) continue;
 
-                if (!isset($vehicleSummary[$vehicleId])) {
-                    $vehicleSummary[$vehicleId] = [
-                        'vehicle' => $pekerjaan->kendaraan,
-                        'total_distance' => 0,
-                        'total_jobs' => 0,
-                        'etol_used' => 0,
-                        'cash_used' => 0,
-                    ];
+                    $ensureVehicle($vehicleId, $keg->kendaraan);
+                    $vehicleSummary[$vehicleId]['total_jobs'] += 1;
+                    if ($keg->layanan?->nama_layanan) {
+                        $vehicleSummary[$vehicleId]['layanan']->push($keg->layanan->nama_layanan);
+                    }
                 }
 
-                // Calculate distance for this job
-                $distance = ($pekerjaan->km_akhir_kend ?? 0) - ($pekerjaan->km_awal_kend ?? 0);
+                // Jarak tempuh, e-toll & kas, dari kondisi kendaraan (diisi
+                // saat laporan diselesaikan)
+                foreach ($pekerjaan->kondisiKendaraan as $kk) {
+                    $vehicleId = $kk->id_kode_a03;
+                    if (!$vehicleId) continue;
 
-                // Calculate etol used
-                $etolUsed = ($pekerjaan->saldo_awal_etoll ?? 0) - ($pekerjaan->saldo_akhir_etoll ?? 0);
+                    $ensureVehicle($vehicleId, $kk->kendaraan);
 
-                // Calculate cash used
-                $cashUsed = ($pekerjaan->saldo_kas_awal ?? 0) - ($pekerjaan->saldo_kas_akhir ?? 0);
+                    $distance = ($kk->km_akhir ?? 0) - ($kk->km_awal ?? 0);
+                    $etolUsed = ($kk->saldo_awal_etoll ?? 0) - ($kk->saldo_akhir_etoll ?? 0);
+                    $cashUsed = ($kk->saldo_kas_awal ?? 0) - ($kk->saldo_kas_akhir ?? 0);
 
-                // Update summary
-                $vehicleSummary[$vehicleId]['total_distance'] += max(0, $distance);
-                $vehicleSummary[$vehicleId]['total_jobs'] += 1;
-                $vehicleSummary[$vehicleId]['etol_used'] += max(0, $etolUsed);
-                $vehicleSummary[$vehicleId]['cash_used'] += max(0, $cashUsed);
+                    $vehicleSummary[$vehicleId]['total_distance'] += max(0, $distance);
+                    $vehicleSummary[$vehicleId]['etol_used'] += max(0, $etolUsed);
+                    $vehicleSummary[$vehicleId]['cash_used'] += max(0, $cashUsed);
+                }
             }
+        }
+
+        // Ringkas daftar layanan jadi string unik, siap tampil di view
+        foreach ($vehicleSummary as $vehicleId => $summary) {
+            $vehicleSummary[$vehicleId]['layanan'] = $summary['layanan']->unique()->values()->implode(', ');
         }
 
         return view('absensi-driver.report', compact('absensiList', 'startDate', 'endDate', 'vehicleSummary'));
@@ -596,12 +641,20 @@ class AbsensiDriverController extends Controller
     public function edit($id)
     {
         $user = Auth::user();
-        $absensi = AbsensiDriver::findOrFail($id);
+        $absensi = AbsensiDriver::with('pekerjaanDriver')->findOrFail($id);
         $isAdmin = in_array($user->role, ['admin', 'superadmin']);
 
         if (!$isAdmin && $absensi->id_kode_a01 !== $user->id_kode) {
             return redirect()->route('absensi.index')
                 ->with('error', 'Anda tidak memiliki akses untuk mengubah data ini.');
+        }
+
+        // Driver boleh mengubah waktu absensi (selesai atau belum) selama
+        // masih dalam tempo 2 hari sejak absen pulang. Setelah tempo lewat,
+        // terkunci total — hanya admin/superadmin yang masih bisa koreksi.
+        if (!$isAdmin && !$absensi->boleh_edit_laporan) {
+            return redirect()->route('absensi.show', $absensi->id)
+                ->with('error', 'Batas waktu mengubah data absensi ini sudah lewat (lebih dari ' . AbsensiDriver::TEMPO_LAPORAN_HARI . ' hari sejak absen pulang). Hubungi admin.');
         }
 
         return view('absensi-driver.edit', compact('absensi'));
@@ -610,12 +663,17 @@ class AbsensiDriverController extends Controller
     public function update(Request $request, $id)
     {
         $user = Auth::user();
-        $absensi = AbsensiDriver::findOrFail($id);
+        $absensi = AbsensiDriver::with('pekerjaanDriver')->findOrFail($id);
         $isAdmin = in_array($user->role, ['admin', 'superadmin']);
 
         if (!$isAdmin && $absensi->id_kode_a01 !== $user->id_kode) {
             return redirect()->route('absensi.index')
                 ->with('error', 'Anda tidak memiliki akses untuk mengubah data ini.');
+        }
+
+        if (!$isAdmin && !$absensi->boleh_edit_laporan) {
+            return redirect()->route('absensi.show', $absensi->id)
+                ->with('error', 'Batas waktu mengubah data absensi ini sudah lewat (lebih dari ' . AbsensiDriver::TEMPO_LAPORAN_HARI . ' hari sejak absen pulang). Hubungi admin.');
         }
 
         $request->validate([

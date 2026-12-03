@@ -11,18 +11,34 @@
         display: flex;
         align-items: center;
         gap: .75rem;
-        margin-bottom: 1.25rem;
+        margin: 1rem 0 1.25rem;
+        background: #fff;
+        border-radius: 18px;
+        padding: 1.1rem 1.25rem;
+        box-shadow: 0 2px 10px rgba(17,24,39,.06);
+        border: 1px solid #e5e7eb;
     }
     .cl-header .btn-back {
         width: 38px; height: 38px;
         display: flex; align-items: center; justify-content: center;
         border-radius: 10px;
-        background: #fff;
-        border: 1px solid #e5e7eb;
-        color: #374151;
+        background: #eff6ff;
+        border: none;
+        color: #2563eb;
         flex-shrink: 0;
     }
-    .cl-header .btn-back:hover { background: #f3f4f6; color: #111827; }
+    .cl-header .btn-back:hover { background: #dbeafe; color: #1d4ed8; }
+
+    .chip {
+        display: inline-flex; align-items: center; padding: .28rem .7rem; border-radius: 999px;
+        font-size: .75rem; font-weight: 600; white-space: nowrap;
+    }
+    .chip-lg { padding: .4rem .9rem; font-size: .8rem; }
+    .chip-success { background: #dcfce7; color: #15803d; }
+    .chip-warning { background: #fef3c7; color: #b45309; }
+    .chip-danger  { background: #fee2e2; color: #b91c1c; }
+    .ad-alert { border-radius: 14px; border: none; }
+
     .cl-header h1 {
         font-size: 1.05rem;
         font-weight: 700;
@@ -37,9 +53,9 @@
     /* ---- Generic card ---- */
     .cl-card {
         background: #fff;
-        border-radius: 14px;
-        box-shadow: 0 1px 3px rgba(0,0,0,.06);
-        border: 1px solid #f1f2f4;
+        border-radius: 18px;
+        box-shadow: 0 2px 10px rgba(17,24,39,.05);
+        border: 1px solid #e5e7eb;
         margin-bottom: 1rem;
         overflow: hidden;
     }
@@ -117,6 +133,7 @@
         font-size: .78rem;
         color: #6b7280;
         margin-top: .15rem;
+        white-space: pre-line;
     }
 
     /* ---- Section divider (kondisi awal/akhir) ---- */
@@ -174,9 +191,9 @@
     /* ---- Vehicle accordion ---- */
     .veh-accordion-item {
         background: #fff;
-        border-radius: 14px;
-        box-shadow: 0 1px 3px rgba(0,0,0,.06);
-        border: 1px solid #f1f2f4;
+        border-radius: 18px;
+        box-shadow: 0 2px 10px rgba(17,24,39,.05);
+        border: 1px solid #e5e7eb;
         margin-bottom: 1rem;
         overflow: hidden;
     }
@@ -251,12 +268,12 @@
         }
         .cl-wrap { padding-bottom: 110px; }
     }
-    .cl-actionbar .btn { border-radius: 10px; font-weight: 600; }
+    .cl-actionbar .btn { border-radius: 999px; font-weight: 600; }
     .cl-actionbar .btn-cancel { flex: 0 0 auto; }
-    .cl-actionbar .btn-submit { flex: 1 1 auto; }
+    .cl-actionbar .btn-submit { flex: 1 1 auto; background: linear-gradient(135deg, #22c55e, #16a34a); border: none; }
 
     /* ---- BBM Gauge common ---- */
-    .bbm-gauge-container { user-select: none; }
+    .bbm-gauge-container { user-select: none; touch-action: none; }
 
     /* ---- Digital gauge ---- */
     .gauge-digital { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 0; }
@@ -268,6 +285,7 @@
         position: relative;
         overflow: hidden;
         cursor: pointer;
+        touch-action: none;
     }
     .gauge-digital .gauge-bar-fill {
         position: absolute; bottom: 0; left: 0; right: 0;
@@ -288,6 +306,7 @@
         position: absolute; left: -6px; right: -6px; height: 6px;
         background: #fff; border-radius: 3px; cursor: grab; z-index: 2;
         box-shadow: 0 0 6px rgba(255,255,255,0.8);
+        touch-action: none;
     }
     .gauge-digital .gauge-drag-handle:active { cursor: grabbing; }
     .gauge-digital .gauge-value-label {
@@ -298,7 +317,7 @@
 
     /* ---- Analog gauge ---- */
     .gauge-analog { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px 0; }
-    .gauge-analog svg { overflow: visible; cursor: pointer; }
+    .gauge-analog svg { overflow: visible; cursor: pointer; touch-action: none; }
     .gauge-analog .gauge-value-label {
         font-size: 13px; font-weight: 700; color: #1e293b;
         background: #f1f5f9; border-radius: 6px; padding: 2px 10px;
@@ -315,21 +334,22 @@
         <a href="{{ route('pekerjaan.show', $pekerjaan->id) }}" class="btn-back">
             <i class="fas fa-arrow-left"></i>
         </a>
-        <div>
+        <div class="flex-grow-1">
             <h1>Selesaikan Laporan Harian</h1>
             <div class="cl-sub">{{ $pekerjaan->wktu_mul_keg ? $pekerjaan->wktu_mul_keg->format('d M Y') : '-' }}</div>
         </div>
+        <span class="chip chip-warning chip-lg">Langkah Akhir</span>
     </div>
 
     {{-- Flash messages --}}
     @if(session('error'))
-        <div class="alert alert-danger alert-dismissible fade show py-2">
+        <div class="alert alert-danger alert-dismissible fade show ad-alert">
             <i class="fas fa-exclamation-circle me-1"></i>{{ session('error') }}
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
     @endif
     @if($errors->any())
-        <div class="alert alert-danger alert-dismissible fade show py-2">
+        <div class="alert alert-danger alert-dismissible fade show ad-alert">
             <strong>Periksa isian:</strong>
             <ul class="mb-0 mt-1">
                 @foreach($errors->all() as $e)<li>{{ $e }}</li>@endforeach
@@ -385,16 +405,16 @@
                     <div class="col-12 col-md-6">
                         <label class="form-label">Waktu Selesai <span class="text-danger">*</span></label>
                         <input type="datetime-local" class="form-control" name="wktu_sel_keg"
-                            value="{{ old('wktu_sel_keg', now()->format('Y-m-d\\TH:i')) }}" required>
+                            value="{{ old('wktu_sel_keg', optional($pekerjaan->wktu_sel_keg)->format('Y-m-d\\TH:i') ?? now()->format('Y-m-d\\TH:i')) }}" required>
                     </div>
                     <div class="col-12 col-md-6">
                         <label class="form-label">Lokasi Akhir <span class="opt">(opsional)</span></label>
                         <input type="text" class="form-control" name="lok_sel_keg"
-                            value="{{ old('lok_sel_keg') }}" placeholder="Contoh: Rumah Pak Albert">
+                            value="{{ old('lok_sel_keg', $pekerjaan->lok_sel_keg) }}" placeholder="Contoh: Rumah Pak Albert">
                     </div>
                     <div class="col-12">
                         <label class="form-label">Catatan Akhir <span class="opt">(opsional)</span></label>
-                        <textarea class="form-control" name="catatan_akhir_keg" rows="2">{{ old('catatan_akhir_keg') }}</textarea>
+                        <textarea class="form-control" name="catatan_akhir_keg" rows="2">{{ old('catatan_akhir_keg', $pekerjaan->catatan_akhir_keg) }}</textarea>
                     </div>
                 </div>
             </div>
@@ -409,8 +429,9 @@
         @foreach($kendaraanUnik as $i => $kend)
         @php
             $kid = $kend->id_kode;
-            $slug = str_replace(['/', ' '], '-', $kid);
+            $slug = 'v' . $i . '-' . preg_replace('/[^A-Za-z0-9_-]/', '', $kid);
             $isFirst = ($i === 0);
+            $existingKondisi = $pekerjaan->kondisiKendaraan->firstWhere('id_kode_a03', $kid);
         @endphp
         <div class="veh-accordion-item">
             {{-- Accordion header --}}
@@ -433,26 +454,34 @@
                     <div class="cond-divider awal"><i class="fas fa-play-circle"></i> Kondisi Awal (Berangkat)</div>
                     <div class="row g-3 mb-1">
                         <div class="col-6 col-md-4">
-                            <label class="form-label">KM Awal <span class="text-danger">*</span></label>
+                            <label class="form-label">
+                                KM Awal <span class="text-danger">*</span>
+                                @if($kend->digit_odometer)
+                                    <span class="text-muted fw-normal">({{ $kend->digit_odometer }} digit)</span>
+                                @endif
+                            </label>
                             <div class="input-group">
-                                <input type="number" class="form-control km-awal-input @error("kondisi.{$kid}.km_awal") is-invalid @enderror"
+                                <input type="number" class="form-control km-odo-input km-awal-input @error("kondisi.{$kid}.km_awal") is-invalid @enderror"
                                     name="kondisi[{{ $kid }}][km_awal]"
                                     data-kid="{{ $kid }}"
-                                    value="{{ old("kondisi.{$kid}.km_awal") }}"
+                                    data-digit="{{ $kend->digit_odometer ?? '' }}"
+                                    data-label="KM Awal"
+                                    value="{{ old("kondisi.{$kid}.km_awal", $existingKondisi ? (int)$existingKondisi->km_awal : '') }}"
                                     step="0.1" min="0" placeholder="0">
                                 <span class="input-group-text">km</span>
                             </div>
-                            @error("kondisi.{$kid}.km_awal")<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+                            @error("kondisi.{$kid}.km_awal")<div class="invalid-feedback d-block server-feedback">{{ $message }}</div>@enderror
+                            <div class="invalid-feedback digit-feedback"></div>
                         </div>
 
                         <div class="col-6 col-md-4">
                             <label class="form-label">Saldo E-Toll <span class="text-danger">*</span></label>
                             <div class="input-group">
                                 <span class="input-group-text">Rp</span>
-                                <input type="number" class="form-control @error("kondisi.{$kid}.saldo_awal_etoll") is-invalid @enderror"
+                                <input type="text" inputmode="numeric" class="form-control rupiah-input @error("kondisi.{$kid}.saldo_awal_etoll") is-invalid @enderror"
                                     name="kondisi[{{ $kid }}][saldo_awal_etoll]"
-                                    value="{{ old("kondisi.{$kid}.saldo_awal_etoll") }}"
-                                    min="0" placeholder="0">
+                                    value="{{ old("kondisi.{$kid}.saldo_awal_etoll", $existingKondisi->saldo_awal_etoll ?? '') }}"
+                                    placeholder="0">
                             </div>
                             @error("kondisi.{$kid}.saldo_awal_etoll")<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
                         </div>
@@ -463,7 +492,7 @@
                                 name="kondisi[{{ $kid }}][kebersihan_awal]">
                                 <option value="" disabled selected>-- Pilih --</option>
                                 @foreach(['SANGAT BERSIH','BERSIH','NORMAL','KOTOR','SANGAT KOTOR'] as $opt)
-                                <option value="{{ $opt }}" {{ old("kondisi.{$kid}.kebersihan_awal") == $opt ? 'selected' : '' }}>{{ $opt }}</option>
+                                <option value="{{ $opt }}" {{ old("kondisi.{$kid}.kebersihan_awal", $existingKondisi->kebersihan_awal ?? '') == $opt ? 'selected' : '' }}>{{ $opt }}</option>
                                 @endforeach
                             </select>
                             @error("kondisi.{$kid}.kebersihan_awal")<div class="invalid-feedback">{{ $message }}</div>@enderror
@@ -473,10 +502,10 @@
                             <label class="form-label">Saldo Kas <span class="opt">(opsional)</span></label>
                             <div class="input-group">
                                 <span class="input-group-text">Rp</span>
-                                <input type="number" class="form-control"
+                                <input type="text" inputmode="numeric" class="form-control rupiah-input"
                                     name="kondisi[{{ $kid }}][saldo_kas_awal]"
-                                    value="{{ old("kondisi.{$kid}.saldo_kas_awal") }}"
-                                    min="0" placeholder="0">
+                                    value="{{ old("kondisi.{$kid}.saldo_kas_awal", $existingKondisi->saldo_kas_awal ?? '') }}"
+                                    placeholder="0">
                             </div>
                         </div>
 
@@ -485,7 +514,7 @@
                                 <span class="opt">({{ $kend->jenis_spedo ?? 'digital' }} / {{ ($kend->kapasitas_bbm ?? 50) }}L)</span>
                             </label>
                             <input type="hidden" name="kondisi[{{ $kid }}][bbm_awal]"
-                                id="bbm_awal_{{ $slug }}" value="{{ old("kondisi.{$kid}.bbm_awal", 50) }}">
+                                id="bbm_awal_{{ $slug }}" value="{{ old("kondisi.{$kid}.bbm_awal", $existingKondisi->bbm_awal ?? 50) }}">
                             @error("kondisi.{$kid}.bbm_awal")<div class="text-danger small">{{ $message }}</div>@enderror
                             <div id="gauge-awal-{{ $slug }}" class="bbm-gauge-container">
                                 <div class="gauge-loading text-muted small"><i class="fas fa-spinner fa-spin me-1"></i>Memuat gauge...</div>
@@ -494,22 +523,37 @@
 
                         {{-- Foto Awal --}}
                         <div class="col-12">
-                            <small class="text-muted fw-semibold d-block mb-1">Foto Dokumentasi Awal <span class="opt">(opsional)</span></small>
+                            <small class="text-muted fw-semibold d-block mb-1">Foto Dokumentasi Awal <span class="text-danger">* wajib diisi</span></small>
                             <div class="row g-2">
                                 <div class="col-12 col-sm-4 photo-field">
-                                    <label>Foto Kendaraan</label>
-                                    <input type="file" class="form-control form-control-sm"
-                                        name="kondisi[{{ $kid }}][foto_msk_1]" accept="image/*" capture="camera">
+                                    <label>Foto Kendaraan <span class="text-danger">*</span></label>
+                                    <input type="file" class="form-control form-control-sm @error("kondisi.{$kid}.foto_msk_1") is-invalid @enderror"
+                                        name="kondisi[{{ $kid }}][foto_msk_1]" accept="image/*" capture="camera"
+                                        {{ ($existingKondisi && $existingKondisi->foto_msk_1) ? '' : 'required' }}>
+                                    @error("kondisi.{$kid}.foto_msk_1")<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+                                    @if($existingKondisi && $existingKondisi->foto_msk_1)
+                                        <div class="text-success" style="font-size:.7rem;margin-top:.2rem;"><i class="fas fa-check-circle"></i> Foto sudah ada (opsional ganti)</div>
+                                    @endif
                                 </div>
                                 <div class="col-12 col-sm-4 photo-field">
-                                    <label>Foto Saldo E-Toll</label>
-                                    <input type="file" class="form-control form-control-sm"
-                                        name="kondisi[{{ $kid }}][foto_msk_2]" accept="image/*" capture="camera">
+                                    <label>Foto Saldo E-Toll <span class="text-danger">*</span></label>
+                                    <input type="file" class="form-control form-control-sm @error("kondisi.{$kid}.foto_msk_2") is-invalid @enderror"
+                                        name="kondisi[{{ $kid }}][foto_msk_2]" accept="image/*" capture="camera"
+                                        {{ ($existingKondisi && $existingKondisi->foto_msk_2) ? '' : 'required' }}>
+                                    @error("kondisi.{$kid}.foto_msk_2")<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+                                    @if($existingKondisi && $existingKondisi->foto_msk_2)
+                                        <div class="text-success" style="font-size:.7rem;margin-top:.2rem;"><i class="fas fa-check-circle"></i> Foto sudah ada (opsional ganti)</div>
+                                    @endif
                                 </div>
                                 <div class="col-12 col-sm-4 photo-field">
-                                    <label>Foto Odometer</label>
-                                    <input type="file" class="form-control form-control-sm"
-                                        name="kondisi[{{ $kid }}][foto_msk_3]" accept="image/*" capture="camera">
+                                    <label>Foto Odometer <span class="text-danger">*</span></label>
+                                    <input type="file" class="form-control form-control-sm @error("kondisi.{$kid}.foto_msk_3") is-invalid @enderror"
+                                        name="kondisi[{{ $kid }}][foto_msk_3]" accept="image/*" capture="camera"
+                                        {{ ($existingKondisi && $existingKondisi->foto_msk_3) ? '' : 'required' }}>
+                                    @error("kondisi.{$kid}.foto_msk_3")<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+                                    @if($existingKondisi && $existingKondisi->foto_msk_3)
+                                        <div class="text-success" style="font-size:.7rem;margin-top:.2rem;"><i class="fas fa-check-circle"></i> Foto sudah ada (opsional ganti)</div>
+                                    @endif
                                 </div>
                             </div>
                         </div>
@@ -521,26 +565,34 @@
                     <div class="cond-divider akhir"><i class="fas fa-stop-circle"></i> Kondisi Akhir (Pulang)</div>
                     <div class="row g-3">
                         <div class="col-6 col-md-4">
-                            <label class="form-label">KM Akhir <span class="text-danger">*</span></label>
+                            <label class="form-label">
+                                KM Akhir <span class="text-danger">*</span>
+                                @if($kend->digit_odometer)
+                                    <span class="text-muted fw-normal">({{ $kend->digit_odometer }} digit)</span>
+                                @endif
+                            </label>
                             <div class="input-group">
-                                <input type="number" class="form-control km-akhir-input @error("kondisi.{$kid}.km_akhir") is-invalid @enderror"
+                                <input type="number" class="form-control km-odo-input km-akhir-input @error("kondisi.{$kid}.km_akhir") is-invalid @enderror"
                                     name="kondisi[{{ $kid }}][km_akhir]"
                                     data-kid="{{ $kid }}"
-                                    value="{{ old("kondisi.{$kid}.km_akhir") }}"
+                                    data-digit="{{ $kend->digit_odometer ?? '' }}"
+                                    data-label="KM Akhir"
+                                    value="{{ old("kondisi.{$kid}.km_akhir", $existingKondisi ? (int)$existingKondisi->km_akhir : '') }}"
                                     step="0.1" min="0" placeholder="0">
                                 <span class="input-group-text">km</span>
                             </div>
-                            @error("kondisi.{$kid}.km_akhir")<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+                            @error("kondisi.{$kid}.km_akhir")<div class="invalid-feedback d-block server-feedback">{{ $message }}</div>@enderror
+                            <div class="invalid-feedback digit-feedback"></div>
                         </div>
 
                         <div class="col-6 col-md-4">
                             <label class="form-label">Saldo E-Toll <span class="text-danger">*</span></label>
                             <div class="input-group">
                                 <span class="input-group-text">Rp</span>
-                                <input type="number" class="form-control @error("kondisi.{$kid}.saldo_akhir_etoll") is-invalid @enderror"
+                                <input type="text" inputmode="numeric" class="form-control rupiah-input @error("kondisi.{$kid}.saldo_akhir_etoll") is-invalid @enderror"
                                     name="kondisi[{{ $kid }}][saldo_akhir_etoll]"
-                                    value="{{ old("kondisi.{$kid}.saldo_akhir_etoll") }}"
-                                    min="0" placeholder="0">
+                                    value="{{ old("kondisi.{$kid}.saldo_akhir_etoll", $existingKondisi->saldo_akhir_etoll ?? '') }}"
+                                    placeholder="0">
                             </div>
                             @error("kondisi.{$kid}.saldo_akhir_etoll")<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
                         </div>
@@ -551,7 +603,7 @@
                                 name="kondisi[{{ $kid }}][kebersihan_akhir]">
                                 <option value="" disabled selected>-- Pilih --</option>
                                 @foreach(['SANGAT BERSIH','BERSIH','NORMAL','KOTOR','SANGAT KOTOR'] as $opt)
-                                <option value="{{ $opt }}" {{ old("kondisi.{$kid}.kebersihan_akhir") == $opt ? 'selected' : '' }}>{{ $opt }}</option>
+                                <option value="{{ $opt }}" {{ old("kondisi.{$kid}.kebersihan_akhir", $existingKondisi->kebersihan_akhir ?? '') == $opt ? 'selected' : '' }}>{{ $opt }}</option>
                                 @endforeach
                             </select>
                             @error("kondisi.{$kid}.kebersihan_akhir")<div class="invalid-feedback">{{ $message }}</div>@enderror
@@ -561,17 +613,17 @@
                             <label class="form-label">Saldo Kas <span class="opt">(opsional)</span></label>
                             <div class="input-group">
                                 <span class="input-group-text">Rp</span>
-                                <input type="number" class="form-control"
+                                <input type="text" inputmode="numeric" class="form-control rupiah-input"
                                     name="kondisi[{{ $kid }}][saldo_kas_akhir]"
-                                    value="{{ old("kondisi.{$kid}.saldo_kas_akhir") }}"
-                                    min="0" placeholder="0">
+                                    value="{{ old("kondisi.{$kid}.saldo_kas_akhir", $existingKondisi->saldo_kas_akhir ?? '') }}"
+                                    placeholder="0">
                             </div>
                         </div>
 
                         <div class="col-12 col-md-8">
                             <label class="form-label">BBM Akhir <span class="text-danger">*</span></label>
                             <input type="hidden" name="kondisi[{{ $kid }}][bbm_akhir]"
-                                id="bbm_akhir_{{ $slug }}" value="{{ old("kondisi.{$kid}.bbm_akhir", 50) }}">
+                                id="bbm_akhir_{{ $slug }}" value="{{ old("kondisi.{$kid}.bbm_akhir", $existingKondisi->bbm_akhir ?? 50) }}">
                             @error("kondisi.{$kid}.bbm_akhir")<div class="text-danger small">{{ $message }}</div>@enderror
                             <div id="gauge-akhir-{{ $slug }}" class="bbm-gauge-container">
                                 <div class="gauge-loading text-muted small"><i class="fas fa-spinner fa-spin me-1"></i>Memuat gauge...</div>
@@ -602,22 +654,37 @@
 
                         {{-- Foto Akhir --}}
                         <div class="col-12">
-                            <small class="text-muted fw-semibold d-block mb-1">Foto Dokumentasi Akhir <span class="opt">(opsional)</span></small>
+                            <small class="text-muted fw-semibold d-block mb-1">Foto Dokumentasi Akhir <span class="text-danger">* wajib diisi</span></small>
                             <div class="row g-2">
                                 <div class="col-12 col-sm-4 photo-field">
-                                    <label>Foto Kendaraan</label>
-                                    <input type="file" class="form-control form-control-sm"
-                                        name="kondisi[{{ $kid }}][foto_plg_1]" accept="image/*" capture="camera">
+                                    <label>Foto Kendaraan <span class="text-danger">*</span></label>
+                                    <input type="file" class="form-control form-control-sm @error("kondisi.{$kid}.foto_plg_1") is-invalid @enderror"
+                                        name="kondisi[{{ $kid }}][foto_plg_1]" accept="image/*" capture="camera"
+                                        {{ ($existingKondisi && $existingKondisi->foto_plg_1) ? '' : 'required' }}>
+                                    @error("kondisi.{$kid}.foto_plg_1")<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+                                    @if($existingKondisi && $existingKondisi->foto_plg_1)
+                                        <div class="text-success" style="font-size:.7rem;margin-top:.2rem;"><i class="fas fa-check-circle"></i> Foto sudah ada (opsional ganti)</div>
+                                    @endif
                                 </div>
                                 <div class="col-12 col-sm-4 photo-field">
-                                    <label>Foto Saldo E-Toll</label>
-                                    <input type="file" class="form-control form-control-sm"
-                                        name="kondisi[{{ $kid }}][foto_plg_2]" accept="image/*" capture="camera">
+                                    <label>Foto Saldo E-Toll <span class="text-danger">*</span></label>
+                                    <input type="file" class="form-control form-control-sm @error("kondisi.{$kid}.foto_plg_2") is-invalid @enderror"
+                                        name="kondisi[{{ $kid }}][foto_plg_2]" accept="image/*" capture="camera"
+                                        {{ ($existingKondisi && $existingKondisi->foto_plg_2) ? '' : 'required' }}>
+                                    @error("kondisi.{$kid}.foto_plg_2")<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+                                    @if($existingKondisi && $existingKondisi->foto_plg_2)
+                                        <div class="text-success" style="font-size:.7rem;margin-top:.2rem;"><i class="fas fa-check-circle"></i> Foto sudah ada (opsional ganti)</div>
+                                    @endif
                                 </div>
                                 <div class="col-12 col-sm-4 photo-field">
-                                    <label>Foto Odometer</label>
-                                    <input type="file" class="form-control form-control-sm"
-                                        name="kondisi[{{ $kid }}][foto_plg_3]" accept="image/*" capture="camera">
+                                    <label>Foto Odometer <span class="text-danger">*</span></label>
+                                    <input type="file" class="form-control form-control-sm @error("kondisi.{$kid}.foto_plg_3") is-invalid @enderror"
+                                        name="kondisi[{{ $kid }}][foto_plg_3]" accept="image/*" capture="camera"
+                                        {{ ($existingKondisi && $existingKondisi->foto_plg_3) ? '' : 'required' }}>
+                                    @error("kondisi.{$kid}.foto_plg_3")<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+                                    @if($existingKondisi && $existingKondisi->foto_plg_3)
+                                        <div class="text-success" style="font-size:.7rem;margin-top:.2rem;"><i class="fas fa-check-circle"></i> Foto sudah ada (opsional ganti)</div>
+                                    @endif
                                 </div>
                             </div>
                         </div>
@@ -626,7 +693,7 @@
                             <label class="form-label">Catatan Kendaraan <span class="opt">(opsional)</span></label>
                             <textarea class="form-control form-control-sm" rows="2"
                                 name="kondisi[{{ $kid }}][catatan_akhir]"
-                                placeholder="Contoh: ada kerusakan ban, bensin diisi...">{{ old("kondisi.{$kid}.catatan_akhir") }}</textarea>
+                                placeholder="Contoh: ada kerusakan ban, bensin diisi...">{{ old("kondisi.{$kid}.catatan_akhir", $existingKondisi->catatan_akhir ?? '') }}</textarea>
                         </div>
                     </div>
 
@@ -704,10 +771,11 @@ class BBMGauge {
         const slug = this.slug;
         const kmAwal    = parseFloat(document.querySelector(`[name="kondisi[${this._getKid()}][km_awal]"]`)?.value) || 0;
         const kmAkhir   = parseFloat(document.querySelector(`[name="kondisi[${this._getKid()}][km_akhir]"]`)?.value) || 0;
-        const etollAwal  = parseFloat(document.querySelector(`[name="kondisi[${this._getKid()}][saldo_awal_etoll]"]`)?.value) || 0;
-        const etollAkhir = parseFloat(document.querySelector(`[name="kondisi[${this._getKid()}][saldo_akhir_etoll]"]`)?.value) || 0;
-        const kasAwal   = parseFloat(document.querySelector(`[name="kondisi[${this._getKid()}][saldo_kas_awal]"]`)?.value) || 0;
-        const kasAkhir  = parseFloat(document.querySelector(`[name="kondisi[${this._getKid()}][saldo_kas_akhir]"]`)?.value) || 0;
+        const rupiahToNumber = (v) => parseFloat((v || '').toString().replace(/[^0-9]/g, '')) || 0;
+        const etollAwal  = rupiahToNumber(document.querySelector(`[name="kondisi[${this._getKid()}][saldo_awal_etoll]"]`)?.value);
+        const etollAkhir = rupiahToNumber(document.querySelector(`[name="kondisi[${this._getKid()}][saldo_akhir_etoll]"]`)?.value);
+        const kasAwal   = rupiahToNumber(document.querySelector(`[name="kondisi[${this._getKid()}][saldo_kas_awal]"]`)?.value);
+        const kasAkhir  = rupiahToNumber(document.querySelector(`[name="kondisi[${this._getKid()}][saldo_kas_akhir]"]`)?.value);
         const bbmAwal   = parseFloat(document.getElementById('bbm_awal_'  + slug)?.value) || 0;
         const bbmAkhir  = parseFloat(document.getElementById('bbm_akhir_' + slug)?.value) || 0;
 
@@ -773,9 +841,9 @@ class BBMGauge {
         };
 
         handle.addEventListener('mousedown',  (e) => { dragging = true; e.preventDefault(); });
-        handle.addEventListener('touchstart', ()  => { dragging = true; }, { passive: true });
+        handle.addEventListener('touchstart', (e) => { dragging = true; e.preventDefault(); }, { passive: false });
         document.addEventListener('mousemove', (e) => { if (dragging) updateFromY(e.clientY); });
-        document.addEventListener('touchmove', (e) => { if (dragging) updateFromY(e.touches[0].clientY); }, { passive: true });
+        document.addEventListener('touchmove', (e) => { if (dragging) { e.preventDefault(); updateFromY(e.touches[0].clientY); } }, { passive: false });
         document.addEventListener('mouseup',  () => { dragging = false; });
         document.addEventListener('touchend', () => { dragging = false; });
         track.addEventListener('click', (e) => { if (!dragging) updateFromY(e.clientY); });
@@ -846,9 +914,9 @@ class BBMGauge {
         };
 
         svg.addEventListener('mousedown',  (e) => { dragging = true; updateFromXY(e.clientX, e.clientY); });
-        svg.addEventListener('touchstart', (e) => { dragging = true; updateFromXY(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+        svg.addEventListener('touchstart', (e) => { dragging = true; e.preventDefault(); updateFromXY(e.touches[0].clientX, e.touches[0].clientY); }, { passive: false });
         document.addEventListener('mousemove', (e) => { if (dragging) updateFromXY(e.clientX, e.clientY); });
-        document.addEventListener('touchmove', (e) => { if (dragging) updateFromXY(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+        document.addEventListener('touchmove', (e) => { if (dragging) { e.preventDefault(); updateFromXY(e.touches[0].clientX, e.touches[0].clientY); } }, { passive: false });
         document.addEventListener('mouseup',  () => { dragging = false; });
         document.addEventListener('touchend', () => { dragging = false; });
     }
@@ -861,7 +929,7 @@ $(document).ready(function() {
         @foreach($kendaraanUnik as $__kend)
         {
             id_kode:     "{{ $__kend->id_kode }}",
-            slug:        "{{ str_replace(['/', ' '], '-', $__kend->id_kode) }}",
+            slug:        "{{ 'v' . $loop->index . '-' . preg_replace('/[^A-Za-z0-9_-]/', '', $__kend->id_kode) }}",
             jenis_spedo: "{{ $__kend->jenis_spedo ?? 'digital' }}",
             kapasitas:   {{ (float)($__kend->kapasitas_bbm ?? 50) }}
         }{{ !$loop->last ? ',' : '' }}
@@ -888,12 +956,156 @@ $(document).ready(function() {
         }
     });
 
-    // Accordion chevron toggle
-    document.querySelectorAll('[data-bs-toggle="collapse"]').forEach(function(el) {
+    // Validasi digit odometer secara realtime (sesuai digit_odometer yang
+    // diset di master kendaraan) — langsung memberi tahu driver saat mengetik,
+    // tidak perlu menunggu submit untuk tahu jumlah digitnya salah.
+    document.querySelectorAll('.km-odo-input').forEach(function (input) {
+        const digit = parseInt(input.dataset.digit || '', 10);
+        const col = input.closest('.col-6, .col-md-4');
+        const feedbackEl = col?.querySelector('.digit-feedback');
+        // Pesan error dari validasi SERVER (redisplay setelah submit gagal) —
+        // ini dirender statis oleh Blade dengan class "d-block" yang memaksa
+        // selalu tampil, jadi kalau tidak ikut disembunyikan di sini pesannya
+        // akan nyangkut terus walau input sudah diperbaiki di sisi client.
+        const serverFeedbackEl = col?.querySelector('.server-feedback');
+        const label = input.dataset.label || 'Odometer';
+
+        // isFinal = true kalau dicek saat user SUDAH selesai mengisi (blur) —
+        // baru di titik itu kekurangan digit ditandai sebagai error. Selama
+        // masih fokus & ketik, kekurangan digit dianggap wajar (user belum
+        // selesai mengetik), supaya tidak langsung merah di ketikan pertama.
+        // Kelebihan digit tetap langsung ditandai kapan saja karena sudah
+        // pasti salah, tidak mungkin "masih dalam proses mengetik".
+        function cekDigit(isFinal) {
+            if (!digit || !feedbackEl) return;
+
+            const raw = (input.value || '').replace(/\D/g, '');
+
+            const hideFeedback = function() {
+                feedbackEl.classList.remove('d-block');
+                feedbackEl.textContent = '';
+                if (serverFeedbackEl) serverFeedbackEl.classList.remove('d-block');
+            };
+            const showFeedback = function(msg) {
+                feedbackEl.textContent = msg;
+                feedbackEl.classList.add('d-block');
+                if (serverFeedbackEl) serverFeedbackEl.classList.remove('d-block');
+            };
+
+            if (raw.length === 0 || raw.length === digit) {
+                input.classList.remove('is-invalid');
+                hideFeedback();
+                return;
+            }
+
+            if (raw.length > digit) {
+                input.classList.add('is-invalid');
+                showFeedback(label + ' kelebihan digit: harus ' + digit +
+                    ' digit (saat ini ' + raw.length + ' digit).');
+                return;
+            }
+
+            // raw.length < digit
+            if (isFinal) {
+                input.classList.add('is-invalid');
+                showFeedback(label + ' harus ' + digit +
+                    ' digit (baru ' + raw.length + ' digit).');
+            } else {
+                input.classList.remove('is-invalid');
+                hideFeedback();
+            }
+        }
+
+        input.addEventListener('input', function () { cekDigit(false); });
+        input.addEventListener('blur', function () { cekDigit(true); });
+        cekDigit(true);
+    });
+
+    // Validasi realtime: KM Akhir harus > KM Awal (per kendaraan)
+    document.querySelectorAll('.km-akhir-input').forEach(function(akhirInput) {
+        const kid = akhirInput.dataset.kid;
+        const awalInput = document.querySelector('.km-awal-input[data-kid="' + kid + '"]');
+        if (!awalInput) return;
+
+        const col = akhirInput.closest('.col-6, .col-md-4');
+        const feedbackEl = col?.querySelector('.digit-feedback');
+
+        function cekKmUrutan(isFinal) {
+            if (!feedbackEl) return;
+            const awal  = parseFloat(awalInput.value);
+            const akhir = parseFloat(akhirInput.value);
+
+            // Kalau akhir belum diisi, skip (biarkan validasi digit yang kerja)
+            if (!akhirInput.value || isNaN(akhir)) return;
+            // Kalau awal belum diisi, skip juga
+            if (!awalInput.value || isNaN(awal)) return;
+
+            const digitOk = !feedbackEl.classList.contains('d-block');
+
+            if (akhir <= awal) {
+                akhirInput.classList.add('is-invalid');
+                feedbackEl.textContent = 'KM Akhir harus lebih besar dari KM Awal (' + awal.toLocaleString('id-ID') + ' km).';
+                feedbackEl.classList.add('d-block');
+            } else {
+                // Hanya hapus pesan urutan jika pesan yang aktif memang soal urutan
+                if (feedbackEl.textContent.includes('lebih besar')) {
+                    akhirInput.classList.remove('is-invalid');
+                    feedbackEl.classList.remove('d-block');
+                    feedbackEl.textContent = '';
+                }
+            }
+        }
+
+        akhirInput.addEventListener('input', function() { cekKmUrutan(false); });
+        akhirInput.addEventListener('blur',  function() { cekKmUrutan(true); });
+
+        // Saat KM Awal berubah, re-cek validasi KM Akhir
+        awalInput.addEventListener('input', function() { cekKmUrutan(false); });
+        awalInput.addEventListener('blur',  function() { cekKmUrutan(true); });
+    });
+
+    // Accordion chevron toggle — toggle manual via API Bootstrap supaya
+    // tidak bergantung ke data-api (yang kadang tidak ke-bind untuk item
+    // pertama karena sudah dalam kondisi "show" saat halaman dimuat).
+    document.querySelectorAll('.veh-accordion-head[data-bs-toggle="collapse"]').forEach(function (el) {
         const target = document.querySelector(el.dataset.bsTarget);
         if (!target) return;
+
         target.addEventListener('shown.bs.collapse',  () => el.setAttribute('aria-expanded', 'true'));
         target.addEventListener('hidden.bs.collapse', () => el.setAttribute('aria-expanded', 'false'));
+
+        el.addEventListener('click', function (e) {
+            e.preventDefault();
+            const instance = bootstrap.Collapse.getOrCreateInstance(target, { toggle: false });
+            instance.toggle();
+        });
+    });
+
+    // Format Rupiah (ribuan) untuk input Saldo E-Toll & Saldo Kas
+    function formatRupiah(el) {
+        const digits = (el.value || '').replace(/\D/g, '');
+        el.value = digits ? new Intl.NumberFormat('id-ID').format(parseInt(digits, 10)) : '';
+    }
+    document.querySelectorAll('.rupiah-input').forEach(function (el) {
+        formatRupiah(el); // format nilai old() kalau ada (misal setelah validasi gagal)
+        el.addEventListener('input', function () { formatRupiah(el); });
+    });
+    // Sebelum form dikirim, balikkan ke angka polos (tanpa titik ribuan)
+    document.querySelector('form')?.addEventListener('submit', function () {
+        document.querySelectorAll('.rupiah-input').forEach(function (el) {
+            el.value = (el.value || '').replace(/\D/g, '');
+        });
+    });
+
+    // Cegah submit kalau masih ada odometer yang jumlah digitnya salah —
+    // supaya driver tahu langsung tanpa harus menunggu respons server.
+    document.querySelector('form')?.addEventListener('submit', function (e) {
+        const invalidOdo = document.querySelector('.km-odo-input.is-invalid');
+        if (invalidOdo) {
+            e.preventDefault();
+            invalidOdo.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            invalidOdo.focus();
+        }
     });
 });
 </script>

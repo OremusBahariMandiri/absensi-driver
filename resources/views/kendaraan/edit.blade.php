@@ -92,6 +92,20 @@
                         <small class="form-text text-muted">Kapasitas penuh tangki bahan bakar kendaraan.</small>
                     </div>
                 </div>
+
+                <div class="mb-3 row">
+                    <label for="digit_odometer" class="col-sm-2 col-form-label">Digit Odometer</label>
+                    <div class="col-sm-10">
+                        <input type="number" step="1" min="1" max="10"
+                            class="form-control @error('digit_odometer') is-invalid @enderror"
+                            id="digit_odometer" name="digit_odometer"
+                            value="{{ old('digit_odometer', $kendaraan->digit_odometer ?? '') }}" placeholder="Contoh: 6">
+                        @error('digit_odometer')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        <small class="form-text text-muted">
+                            Jumlah digit odometer kendaraan ini (contoh: 6 berarti 000123 - 999999). Kosongkan jika tidak ingin validasi jumlah digit.
+                        </small>
+                    </div>
+                </div>
                 <div class="row mt-4">
                     <div class="col-sm-2"></div>
                     <div class="col-sm-10">

@@ -135,6 +135,26 @@ class AbsensiDriver extends Model
         return "https://www.google.com/maps?q={$this->lat_sel_abs},{$this->lng_sel_abs}";
     }
 
+    /**
+     * Apakah laporan kegiatan (dan waktu absensi) untuk sesi ini masih boleh
+     * diubah oleh driver pemilik. Berbeda dari status_laporan: laporan yang
+     * SUDAH selesai (lengkap) tetap boleh diedit (misal ada kesalahan input)
+     * selama masih dalam tempo TEMPO_LAPORAN_HARI sejak absen pulang. Begitu
+     * tempo itu lewat, laporan terkunci total — baik yang sudah selesai
+     * maupun yang belum. Sesi yang masih aktif (belum absen pulang) selalu
+     * boleh diedit karena belum ada batas waktu yang berlaku.
+     */
+    public function getBolehEditLaporanAttribute(): bool
+    {
+        if (!$this->wktu_sel_abs) {
+            return true;
+        }
+
+        $batas = $this->batas_laporan;
+
+        return !$batas || now()->lessThanOrEqualTo($batas);
+    }
+
     public static function perluLaporan(string $idKodeUser): ?self
     {
         return static::where('id_kode_a01', $idKodeUser)

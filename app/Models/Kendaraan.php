@@ -28,6 +28,7 @@ class Kendaraan extends Model
         'merk_kend',
         'jenis_spedo',
         'kapasitas_bbm',
+        'digit_odometer',
         'created_by',
         'updated_by'
     ];
