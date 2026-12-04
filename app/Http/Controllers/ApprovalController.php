@@ -21,7 +21,13 @@ class ApprovalController extends Controller
 
     public function __construct()
     {
-        $this->middleware('auth');
+        $this->middleware('auth')->except([
+            'verifikasi',
+            'shareForm',
+            'shareVerify',
+            'shareReport',
+            'shareReportPdf',
+        ]);
         $this->middleware('check.access:approval,tambah')->only('create', 'store');
         $this->middleware('check.access:approval,ubah')->only('edit', 'update');
         $this->middleware('check.access:approval,hapus')->only('destroy');
