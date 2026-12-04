@@ -21,6 +21,7 @@ class AbsensiDriver extends Model
         'lng_mul_abs',
         'lat_sel_abs',
         'lng_sel_abs',
+        'is_tambahan',
         'created_by',
         'updated_by',
     ];
@@ -28,6 +29,7 @@ class AbsensiDriver extends Model
     protected $casts = [
         'wktu_mul_abs' => 'datetime',
         'wktu_sel_abs' => 'datetime',
+        'is_tambahan'  => 'boolean',
     ];
 
     /**
@@ -157,14 +159,35 @@ class AbsensiDriver extends Model
 
     public static function perluLaporan(string $idKodeUser): ?self
     {
-        return static::where('id_kode_a01', $idKodeUser)
+        return static::query()
+            ->perluLaporanScope($idKodeUser)
+            ->orderBy('wktu_mul_abs', 'desc')
+            ->first();
+    }
+
+    /**
+     * Semua absensi milik user yang laporan kegiatannya masih perlu
+     * dilengkapi (aktif, atau sudah absen pulang tapi laporan belum lengkap).
+     * Beda dari perluLaporan() yang cuma ambil satu (paling baru), ini
+     * mengambil SEMUANYA — dipakai untuk menampilkan daftar lengkap di
+     * halaman absensi, bukan cuma 1 item.
+     */
+    public static function semuaPerluLaporan(string $idKodeUser)
+    {
+        return static::query()
+            ->perluLaporanScope($idKodeUser)
+            ->orderBy('wktu_mul_abs', 'desc')
+            ->get();
+    }
+
+    public function scopePerluLaporanScope($query, string $idKodeUser)
+    {
+        return $query->where('id_kode_a01', $idKodeUser)
             ->where(function ($q) {
                 $q->whereNull('wktu_sel_abs')
                   ->orWhereDoesntHave('laporanHarian', function ($q2) {
                       $q2->whereNotNull('wktu_sel_keg');
                   });
-            })
-            ->orderBy('wktu_mul_abs', 'desc')
-            ->first();
+            });
     }
 }

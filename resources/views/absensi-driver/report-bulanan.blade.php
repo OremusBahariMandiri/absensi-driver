@@ -18,6 +18,17 @@
         margin-bottom: 1.5rem;
     }
 
+    /* ---- Export PDF panel ---- */
+    .export-pdf-panel {
+        border: 1px solid #e5e7eb; border-radius: 10px; padding: .9rem 1.1rem; background: #f8fafc;
+    }
+    .export-pdf-title { font-weight: 700; font-size: .88rem; color: #1f2937; }
+    .export-pdf-hint { font-size: .78rem; color: #6b7280; margin-bottom: .6rem; }
+    .export-pdf-grid {
+        display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: .4rem .8rem;
+    }
+    .export-pdf-grid .form-check { display: flex; align-items: center; gap: .4rem; font-size: .85rem; }
+
     /* ---- Report card ---- */
     .report-card {
         background: #fff;
@@ -141,6 +152,75 @@
     .summary-card.sc-dinas   { border-left-color: #8b5cf6; }
     .summary-card.sc-total   { border-left-color: #10b981; background: #f0fdf4; }
 
+    /* ---- Perhitungan Lembur (seperti form manual HRD, 1 kartu kiri-kanan) ---- */
+    .lembur-box {
+        border: 2px solid #111827;
+        border-radius: 6px;
+        padding: 1rem 1.1rem;
+    }
+    .lembur-box-title {
+        font-weight: 700;
+        font-size: .9rem;
+        text-transform: uppercase;
+        margin-bottom: .8rem;
+        text-align: center;
+    }
+    .lembur-cols {
+        display: flex;
+        gap: 1.5rem;
+        flex-wrap: wrap;
+    }
+    .lembur-col {
+        flex: 1;
+        min-width: 260px;
+    }
+    .lembur-col-divider {
+        border-left: 1px dashed #d1d5db;
+        padding-left: 1.5rem;
+    }
+    @media (max-width: 576px) {
+        .lembur-col-divider {
+            border-left: none;
+            padding-left: 0;
+            border-top: 1px dashed #d1d5db;
+            padding-top: 1rem;
+        }
+    }
+    .lembur-col-title {
+        font-weight: 600;
+        font-size: .8rem;
+        color: #374151;
+        margin-bottom: .4rem;
+    }
+    .lembur-row {
+        display: grid;
+        grid-template-columns: 1fr auto auto;
+        gap: .5rem 1rem;
+        align-items: center;
+        font-size: .8rem;
+        padding: .3rem 0;
+        border-bottom: 1px dashed #e5e7eb;
+    }
+    .lembur-label { color: #374151; }
+    .lembur-calc  { color: #6b7280; white-space: nowrap; }
+    .lembur-amount { font-weight: 600; text-align: right; white-space: nowrap; }
+    .lembur-total {
+        border-top: 2px solid #111827;
+        border-bottom: none;
+        margin-top: .3rem;
+        padding-top: .5rem;
+        font-weight: 700;
+    }
+    .lembur-grand-total {
+        text-align: right;
+        font-weight: 700;
+        font-size: .95rem;
+        margin-top: 1rem;
+        padding-top: .8rem;
+        border-top: 2px solid #111827;
+        color: #065f46;
+    }
+
     /* Signature section */
     .sign-section {
         display: flex;
@@ -154,6 +234,7 @@
     }
     .sign-box .sign-label { color: #374151; margin-bottom: 50px; }
     .sign-box .sign-name { border-top: 1px solid #374151; padding-top: 4px; font-weight: 600; }
+    .sign-box .sign-role { color: #6b7280; font-size: .75rem; margin-top: .25rem; }
 
     /* Print */
     @media print {
@@ -191,35 +272,122 @@
             @endif
             <div class="col-sm-3 col-md-2">
                 <label class="form-label small fw-semibold text-secondary mb-1">Bulan</label>
-                <select name="bulan" class="form-select form-select-sm">
+                <select name="bulan" class="form-select form-select-sm" {{ ($pakaiRentang ?? false) ? 'disabled' : '' }}>
                     @foreach(range(1, 12) as $m)
                     <option value="{{ $m }}" @selected($m === $bulan)>
                         {{ \Carbon\Carbon::create()->month($m)->translatedFormat('F') ?: \Carbon\Carbon::create()->month($m)->format('F') }}
                     </option>
                     @endforeach
                 </select>
+                @if($pakaiRentang ?? false)
+                    <input type="hidden" name="bulan" value="{{ $bulan }}">
+                @endif
             </div>
             <div class="col-sm-3 col-md-2">
                 <label class="form-label small fw-semibold text-secondary mb-1">Tahun</label>
-                <select name="tahun" class="form-select form-select-sm">
+                <select name="tahun" class="form-select form-select-sm" {{ ($pakaiRentang ?? false) ? 'disabled' : '' }}>
                     @foreach(range(now()->year - 2, now()->year) as $y)
                     <option value="{{ $y }}" @selected($y === $tahun)>{{ $y }}</option>
                     @endforeach
                 </select>
+                @if($pakaiRentang ?? false)
+                    <input type="hidden" name="tahun" value="{{ $tahun }}">
+                @endif
             </div>
+
+            <div class="col-12">
+                <div class="form-check form-check-inline">
+                    <input class="form-check-input" type="checkbox" id="pakaiRentangChk" name="pakai_rentang" value="1"
+                        {{ ($pakaiRentang ?? false) ? 'checked' : '' }}
+                        onchange="var aktif = this.checked;
+                                  document.getElementById('rentangTanggalWrap').classList.toggle('d-none', !aktif);
+                                  document.querySelector('select[name=bulan]').disabled = aktif;
+                                  document.querySelector('select[name=tahun]').disabled = aktif;
+                                  document.querySelector('input[name=start_date]').disabled = !aktif;
+                                  document.querySelector('input[name=end_date]').disabled = !aktif;">
+                    <label class="form-check-label small fw-semibold text-secondary" for="pakaiRentangChk">
+                        Filter rentang tanggal (mengganti Bulan/Tahun)
+                    </label>
+                </div>
+            </div>
+
+            <div id="rentangTanggalWrap" class="col-12 row g-3 {{ ($pakaiRentang ?? false) ? '' : 'd-none' }}">
+                <div class="col-sm-4 col-md-3">
+                    <label class="form-label small fw-semibold text-secondary mb-1">Dari Tanggal</label>
+                    <input type="date" name="start_date" class="form-control form-control-sm"
+                        value="{{ isset($periodeAwal) ? $periodeAwal->format('Y-m-d') : '' }}"
+                        {{ ($pakaiRentang ?? false) ? '' : 'disabled' }}>
+                </div>
+                <div class="col-sm-4 col-md-3">
+                    <label class="form-label small fw-semibold text-secondary mb-1">Sampai Tanggal</label>
+                    <input type="date" name="end_date" class="form-control form-control-sm"
+                        value="{{ isset($periodeAkhir) ? $periodeAkhir->format('Y-m-d') : '' }}"
+                        {{ ($pakaiRentang ?? false) ? '' : 'disabled' }}>
+                </div>
+            </div>
+
             <div class="col-auto">
                 <button type="submit" class="btn btn-primary btn-sm px-4">
                     <i class="bi bi-search me-1"></i> Tampilkan
                 </button>
             </div>
-            @if(isset($rekapSemua) || ($driver && count($rows)))
-            <div class="col-auto ms-auto">
-                <button type="button" class="btn btn-outline-secondary btn-sm" onclick="window.print()">
+            @if($driver && count($rows))
+            <div class="col-auto ms-auto d-flex gap-2">
+                <a href="{{ route('absensi.report.bulanan.cetak', request()->query()) }}" target="_blank"
+                    class="btn btn-outline-secondary btn-sm">
                     <i class="bi bi-printer me-1"></i> Cetak
+                </a>
+                <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="collapse" data-bs-target="#exportPdfPanel">
+                    <i class="bi bi-file-earmark-pdf me-1"></i> Export PDF
                 </button>
             </div>
             @endif
         </form>
+
+        @if($driver && count($rows))
+        <div class="collapse mt-3" id="exportPdfPanel">
+            <form method="GET" action="{{ route('absensi.report.bulanan.pdf') }}" target="_blank" class="export-pdf-panel">
+                @foreach(request()->except('_token') as $k => $v)
+                    @if(!is_null($v))
+                    <input type="hidden" name="{{ $k }}" value="{{ $v }}">
+                    @endif
+                @endforeach
+                <div class="export-pdf-title">
+                    <i class="bi bi-file-earmark-pdf"></i> Pilih Data yang DIKECUALIKAN dari Export PDF
+                </div>
+                <div class="export-pdf-hint">Dicentang = bagian tersebut TIDAK ikut diexport.</div>
+                <div class="export-pdf-grid">
+                    <label class="form-check">
+                        <input class="form-check-input" type="checkbox" name="exclude_absensi" value="1">
+                        <span class="form-check-label">Jenis Absensi</span>
+                    </label>
+                    <label class="form-check">
+                        <input class="form-check-input" type="checkbox" name="exclude_kegiatan" value="1">
+                        <span class="form-check-label">Jenis Kegiatan</span>
+                    </label>
+                    <label class="form-check">
+                        <input class="form-check-input" type="checkbox" name="exclude_upah_lembur" value="1">
+                        <span class="form-check-label">Upah Lembur</span>
+                    </label>
+                    <label class="form-check">
+                        <input class="form-check-input" type="checkbox" name="exclude_upah_dinas" value="1">
+                        <span class="form-check-label">Upah Dinas</span>
+                    </label>
+                    <label class="form-check">
+                        <input class="form-check-input" type="checkbox" name="exclude_lembur_section" value="1">
+                        <span class="form-check-label">Section Perhitungan Lembur</span>
+                    </label>
+                    <label class="form-check">
+                        <input class="form-check-input" type="checkbox" name="exclude_jaldis_section" value="1">
+                        <span class="form-check-label">Section Perhitungan Jalan Dinas</span>
+                    </label>
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm mt-2">
+                    <i class="bi bi-download me-1"></i> Unduh PDF
+                </button>
+            </form>
+        </div>
+        @endif
     </div>
 
     {{-- ================================================================
@@ -242,7 +410,7 @@
         <div class="report-header">
             <div class="company-name">OREMUS Group</div>
             <h4>REKAP UPAH PRESENSI BULANAN DRIVER</h4>
-            <div class="sub">Periode: {{ $bulanNames[$bulan] }} {{ $tahun }}</div>
+            <div class="sub">Periode: @if($pakaiRentang){{ $periodeAwal->format('d/m/Y') }} &ndash; {{ $periodeAkhir->format('d/m/Y') }}@else{{ $bulanNames[$bulan] }} {{ $tahun }}@endif</div>
         </div>
 
         <div class="table-responsive mt-3">
@@ -279,13 +447,15 @@
                         <td>
                             @if($item['upah_lembur'] > 0)
                                 Rp {{ number_format($item['upah_lembur'], 0, ',', '.') }}
-                            @else —
+                            @else
+                                Rp 0
                             @endif
                         </td>
                         <td style="color:#7c3aed;font-weight:600">
                             @if($item['upah_dinas'] > 0)
                                 Rp {{ number_format($item['upah_dinas'], 0, ',', '.') }}
-                            @else —
+                            @else
+                                Rp 0
                             @endif
                         </td>
                         <td style="color:#065f46;font-weight:700">
@@ -386,7 +556,7 @@
                 $bulanNames = [1=>'Januari',2=>'Februari',3=>'Maret',4=>'April',5=>'Mei',6=>'Juni',
                                7=>'Juli',8=>'Agustus',9=>'September',10=>'Oktober',11=>'November',12=>'Desember'];
             @endphp
-            <div class="sub">Periode: {{ $bulanNames[$bulan] }} {{ $tahun }}</div>
+            <div class="sub">Periode: @if($pakaiRentang){{ $periodeAwal->format('d/m/Y') }} &ndash; {{ $periodeAkhir->format('d/m/Y') }}@else{{ $bulanNames[$bulan] }} {{ $tahun }}@endif</div>
         </div>
 
         {{-- ========= DRIVER INFO ========= --}}
@@ -409,151 +579,16 @@
             </div>
         </dl>
 
-        {{-- ========= PRESENSI TABLE ========= --}}
-        <div class="table-responsive">
-            <table class="tbl-presensi">
-                <thead>
-                    <tr>
-                        <th rowspan="2" style="width:32px">No</th>
-                        <th rowspan="2" style="width:80px">Tanggal</th>
-                        <th rowspan="2" style="width:68px">Hari</th>
-                        <th colspan="3" style="background:#1648c0">Jam Efektif</th>
-                        <th colspan="3" style="background:#b45309">Jam Lembur</th>
-                        <th rowspan="2" style="width:70px">Total Jam</th>
-                        <th rowspan="2" style="width:90px">Upah Lembur</th>
-                        <th rowspan="2" style="width:90px">Upah Dinas</th>
-                        <th rowspan="2" style="min-width:120px">Keterangan</th>
-                    </tr>
-                    <tr class="sub-head">
-                        <th style="width:58px;background:#1e40af">Masuk</th>
-                        <th style="width:58px;background:#1e40af">Pulang</th>
-                        <th style="width:55px;background:#1e40af">Jumlah</th>
-                        <th style="width:58px;background:#92400e">Mulai</th>
-                        <th style="width:58px;background:#92400e">Selesai</th>
-                        <th style="width:55px;background:#92400e">Jumlah</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach($rows as $i => $row)
-                    @php
-                        $efektifJam = $row['efektif_menit'] > 0
-                            ? sprintf('%dj %02dm', intdiv($row['efektif_menit'], 60), $row['efektif_menit'] % 60)
-                            : '00.00';
-                        $lemburJam = $row['lembur_menit'] > 0
-                            ? sprintf('%dj %02dm', intdiv($row['lembur_menit'], 60), $row['lembur_menit'] % 60)
-                            : '00.00';
-                        $totalMenit = $row['efektif_menit'] + $row['lembur_menit'];
-                        $totalJam   = $totalMenit > 0
-                            ? sprintf('%dj %02dm', intdiv($totalMenit, 60), $totalMenit % 60)
-                            : '00.00';
-
-                        // Row styling
-                        $rowClass = '';
-                        if (!$row['is_hari_kerja'] && !$row['has_absensi']) {
-                            $rowClass = 'row-libur';
-                        } elseif (!$row['is_hari_kerja'] && $row['has_absensi']) {
-                            $rowClass = 'row-lembur-libur';
-                        } elseif ($row['is_hari_kerja'] && !$row['has_absensi']) {
-                            $rowClass = 'row-kosong';
-                        }
-                    @endphp
-                    <tr class="{{ $rowClass }}">
-                        <td>{{ $i + 1 }}</td>
-                        <td>{{ $row['tanggal'] }}</td>
-                        <td>{{ $row['hari'] }}</td>
-
-                        {{-- Jam Efektif --}}
-                        <td class="col-efektif">
-                            {{ $row['efektif_masuk'] ?? '—' }}
-                        </td>
-                        <td class="col-efektif">
-                            {{ $row['efektif_pulang'] ?? '—' }}
-                        </td>
-                        <td class="col-efektif fw-semibold">
-                            {{ $row['efektif_menit'] > 0 ? $efektifJam : '—' }}
-                        </td>
-
-                        {{-- Jam Lembur --}}
-                        <td class="col-lembur">
-                            {{ $row['lembur_mulai'] ?? '—' }}
-                        </td>
-                        <td class="col-lembur">
-                            {{ $row['lembur_selesai'] ?? '—' }}
-                        </td>
-                        <td class="col-lembur fw-semibold">
-                            {{ $row['lembur_menit'] > 0 ? $lemburJam : '—' }}
-                        </td>
-
-                        {{-- Total Jam --}}
-                        <td class="fw-semibold">
-                            {{ $totalMenit > 0 ? $totalJam : '—' }}
-                        </td>
-
-                        {{-- Upah Lembur --}}
-                        <td>
-                            @if($row['upah_lembur'] > 0)
-                                Rp {{ number_format($row['upah_lembur'], 0, ',', '.') }}
-                            @else
-                                —
-                            @endif
-                        </td>
-
-                        {{-- Upah Dinas --}}
-                        <td>
-                            @if($row['upah_dinas'] > 0)
-                                <span style="color:#7c3aed;font-weight:600">
-                                    Rp {{ number_format($row['upah_dinas'], 0, ',', '.') }}
-                                </span>
-                            @else
-                                —
-                            @endif
-                        </td>
-
-                        {{-- Keterangan --}}
-                        <td class="text-left-cell" style="color:#374151">
-                            @if(!$row['is_hari_kerja'] && !$row['has_absensi'])
-                                <span style="color:#d97706;font-weight:600">
-                                    <i class="bi bi-moon-stars-fill me-1" style="font-size:.7rem"></i>
-                                    {{ $row['keterangan'] }}
-                                </span>
-                            @elseif(!$row['is_hari_kerja'] && $row['has_absensi'])
-                                <span style="color:#b45309">Lembur Hari Libur</span>
-                                @if($row['keterangan'])
-                                    &nbsp;· {{ $row['keterangan'] }}
-                                @endif
-                            @else
-                                {{ $row['keterangan'] ?: ($row['has_absensi'] ? '' : '—') }}
-                            @endif
-                        </td>
-                    </tr>
-                    @endforeach
-                </tbody>
-                <tfoot>
-                    @php
-                        $sumEfJam = $summary['efektif_menit'] > 0
-                            ? sprintf('%dj %02dm', intdiv($summary['efektif_menit'], 60), $summary['efektif_menit'] % 60) : '—';
-                        $sumLemJam = $summary['lembur_menit'] > 0
-                            ? sprintf('%dj %02dm', intdiv($summary['lembur_menit'], 60), $summary['lembur_menit'] % 60) : '—';
-                        $sumTotJam = $summary['total_menit'] > 0
-                            ? sprintf('%dj %02dm', intdiv($summary['total_menit'], 60), $summary['total_menit'] % 60) : '—';
-                    @endphp
-                    <tr>
-                        <td colspan="3" class="text-left-cell">TOTAL</td>
-                        <td class="col-efektif" colspan="2">—</td>
-                        <td class="col-efektif">{{ $sumEfJam }}</td>
-                        <td class="col-lembur" colspan="2">—</td>
-                        <td class="col-lembur">{{ $sumLemJam }}</td>
-                        <td>{{ $sumTotJam }}</td>
-                        <td>Rp {{ number_format($summary['upah_lembur'], 0, ',', '.') }}</td>
-                        <td>Rp {{ number_format($summary['upah_dinas'], 0, ',', '.') }}</td>
-                        <td></td>
-                    </tr>
-                </tfoot>
-            </table>
-        </div>
-
-        {{-- ========= SUMMARY CARDS ========= --}}
-        <div class="summary-cards mt-4">
+        {{-- ========= SUMMARY CARDS (di atas tabel) ========= --}}
+        @php
+            $sumEfJam = $summary['efektif_menit'] > 0
+                ? sprintf('%dj %02dm', intdiv($summary['efektif_menit'], 60), $summary['efektif_menit'] % 60) : '00.00';
+            $sumLemJam = $summary['lembur_menit'] > 0
+                ? sprintf('%dj %02dm', intdiv($summary['lembur_menit'], 60), $summary['lembur_menit'] % 60) : '00.00';
+            $sumTotJam = $summary['total_menit'] > 0
+                ? sprintf('%dj %02dm', intdiv($summary['total_menit'], 60), $summary['total_menit'] % 60) : '00.00';
+        @endphp
+        <div class="summary-cards mb-4">
             <div class="summary-card">
                 <div class="label">Total Jam Efektif</div>
                 <div class="value">{{ $sumEfJam }}</div>
@@ -580,6 +615,253 @@
             </div>
         </div>
 
+        {{-- ========= PRESENSI TABLE ========= --}}
+        <div class="table-responsive">
+            <table class="tbl-presensi">
+                <thead>
+                    <tr>
+                        <th rowspan="2" style="width:32px">No</th>
+                        <th rowspan="2" style="width:80px">Tanggal</th>
+                        <th rowspan="2" style="width:68px">Hari</th>
+                        <th rowspan="2" style="width:80px">Jenis</th>
+                        <th colspan="3" style="background:#1648c0">Jam Efektif</th>
+                        <th colspan="3" style="background:#b45309">Jam Lembur</th>
+                        <th rowspan="2" style="width:70px">Total Jam</th>
+                        <th rowspan="2" style="width:90px">Upah Lembur</th>
+                        <th rowspan="2" style="width:90px">Upah Dinas</th>
+                        <th rowspan="2" style="min-width:120px">Keterangan</th>
+                    </tr>
+                    <tr class="sub-head">
+                        <th style="width:58px;background:#1e40af">Masuk</th>
+                        <th style="width:58px;background:#1e40af">Pulang</th>
+                        <th style="width:55px;background:#1e40af">Jumlah</th>
+                        <th style="width:58px;background:#92400e">Mulai</th>
+                        <th style="width:58px;background:#92400e">Selesai</th>
+                        <th style="width:55px;background:#92400e">Jumlah</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach($rows as $i => $row)
+                    @php
+                        $fmtJam = fn ($menit) => $menit > 0
+                            ? sprintf('%dj %02dm', intdiv($menit, 60), $menit % 60)
+                            : '00.00';
+
+                        // Baris "Kegiatan" (basis resmi: wktu_mul_keg/wktu_sel_keg)
+                        $efektifJam = $fmtJam($row['efektif_menit']);
+                        $lemburJam  = $fmtJam($row['lembur_menit']);
+                        $totalMenit = $row['efektif_menit'] + $row['lembur_menit'];
+                        $totalJam   = $fmtJam($totalMenit);
+
+                        // Baris "Absensi" (basis: wktu_mul_abs/wktu_sel_abs apa adanya)
+                        $absEfektifJam = $fmtJam($row['absensi_efektif_menit']);
+                        $absLemburJam  = $fmtJam($row['absensi_lembur_menit']);
+                        $absTotalMenit = $row['absensi_efektif_menit'] + $row['absensi_lembur_menit'];
+                        $absTotalJam   = $fmtJam($absTotalMenit);
+
+                        // Row styling
+                        $rowClass = '';
+                        if (!$row['is_hari_kerja'] && !$row['has_absensi']) {
+                            $rowClass = 'row-libur';
+                        } elseif (!$row['is_hari_kerja'] && $row['has_absensi']) {
+                            $rowClass = 'row-lembur-libur';
+                        } elseif ($row['is_hari_kerja'] && !$row['has_absensi']) {
+                            $rowClass = 'row-kosong';
+                        }
+
+                        // Kalau ada absensi, hari itu di-split jadi 2 baris: "Absensi"
+                        // (check-in/out) & "Kegiatan" (mulai/selesai kerja). Upah
+                        // Lembur/Dinas & Keterangan tetap 1 nilai per hari (rowspan).
+                        $splitBaris = $row['has_absensi'];
+                    @endphp
+                    <tr class="{{ $rowClass }}">
+                        <td rowspan="{{ $splitBaris ? 2 : 1 }}">{{ $i + 1 }}</td>
+                        <td rowspan="{{ $splitBaris ? 2 : 1 }}">{{ $row['tanggal'] }}</td>
+                        <td rowspan="{{ $splitBaris ? 2 : 1 }}">{{ $row['hari'] }}</td>
+
+                        {{-- Baris pertama: Absensi (check-in / check-out) --}}
+                        <td style="color:#1648c0;font-weight:600">{{ $splitBaris ? 'Absensi' : '—' }}</td>
+                        <td class="col-efektif">{{ $row['absensi_masuk'] ?? '00.00' }}</td>
+                        <td class="col-efektif">{{ $row['absensi_pulang'] ?? ($splitBaris ? '...' : '00.00') }}</td>
+                        <td class="col-efektif fw-semibold">{{ $absEfektifJam }}</td>
+
+                        {{-- Jam Lembur (basis Absensi) --}}
+                        <td class="col-lembur">{{ $row['absensi_lembur_mulai'] ?? '00.00' }}</td>
+                        <td class="col-lembur">{{ $row['absensi_lembur_selesai'] ?? '00.00' }}</td>
+                        <td class="col-lembur fw-semibold">{{ $absLemburJam }}</td>
+
+                        {{-- Total Jam (basis Absensi) --}}
+                        <td class="fw-semibold">{{ $absTotalJam }}</td>
+
+                        {{-- Upah Lembur (basis Absensi) --}}
+                        <td>
+                            @if($row['absensi_upah_lembur'] > 0)
+                                Rp {{ number_format($row['absensi_upah_lembur'], 0, ',', '.') }}
+                            @else
+                                Rp 0
+                            @endif
+                        </td>
+
+                        {{-- Upah Dinas (1 nilai per hari) --}}
+                        <td rowspan="{{ $splitBaris ? 2 : 1 }}">
+                            @if($row['upah_dinas'] > 0)
+                                <span style="color:#7c3aed;font-weight:600">
+                                    Rp {{ number_format($row['upah_dinas'], 0, ',', '.') }}
+                                </span>
+                            @else
+                                <span style="color:#7c3aed;font-weight:600">Rp 0</span>
+                            @endif
+                        </td>
+
+                        {{-- Keterangan (1 nilai per hari) --}}
+                        <td class="text-left-cell" style="color:#374151" rowspan="{{ $splitBaris ? 2 : 1 }}">
+                            @if(!$row['is_hari_kerja'] && $row['has_absensi'])
+                                <span style="color:#b45309">Lembur Hari Libur</span>
+                                @if($row['keterangan'])
+                                    &nbsp;· {{ $row['keterangan'] }}
+                                @endif
+                            @else
+                                {{ $row['keterangan'] ?: ($row['has_absensi'] ? '' : '—') }}
+                            @endif
+                        </td>
+                    </tr>
+                    @if($splitBaris)
+                    {{-- Baris kedua: Kegiatan (mulai / selesai kerja) --}}
+                    <tr class="{{ $rowClass }}">
+                        <td style="color:#92400e;font-weight:600">Kegiatan</td>
+                        <td class="col-efektif">{{ $row['kegiatan_mulai'] ?? '00.00' }}</td>
+                        <td class="col-efektif">{{ $row['kegiatan_selesai'] ?? '...' }}</td>
+                        <td class="col-efektif fw-semibold">{{ $efektifJam }}</td>
+
+                        {{-- Jam Lembur (basis Kegiatan) --}}
+                        <td class="col-lembur">{{ $row['lembur_mulai'] ?? '00.00' }}</td>
+                        <td class="col-lembur">{{ $row['lembur_selesai'] ?? '00.00' }}</td>
+                        <td class="col-lembur fw-semibold">{{ $lemburJam }}</td>
+
+                        {{-- Total Jam (basis Kegiatan) --}}
+                        <td class="fw-semibold">{{ $totalJam }}</td>
+
+                        {{-- Upah Lembur (basis Kegiatan) --}}
+                        <td>
+                            @if($row['upah_lembur'] > 0)
+                                Rp {{ number_format($row['upah_lembur'], 0, ',', '.') }}
+                            @else
+                                Rp 0
+                            @endif
+                        </td>
+                    </tr>
+                    @endif
+                    @endforeach
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <td colspan="4" class="text-left-cell">TOTAL</td>
+                        <td class="col-efektif" colspan="2">—</td>
+                        <td class="col-efektif">{{ $sumEfJam }}</td>
+                        <td class="col-lembur" colspan="2">—</td>
+                        <td class="col-lembur">{{ $sumLemJam }}</td>
+                        <td>{{ $sumTotJam }}</td>
+                        <td>Rp {{ number_format($summary['upah_lembur'], 0, ',', '.') }}</td>
+                        <td>Rp {{ number_format($summary['upah_dinas'], 0, ',', '.') }}</td>
+                        <td></td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+
+        {{-- ========= PERHITUNGAN LEMBUR & JALAN DINAS ========= --}}
+        @php
+            $totalRincianPerJam     = collect($rincianLemburPerJam)->sum('subtotal');
+            $totalRincianHariLibur  = collect($rincianLemburHariLibur)->sum('subtotal');
+            $grandTotalLembur       = $totalRincianPerJam + $totalRincianHariLibur;
+            $totalRincianJalanDinas = collect($rincianJalanDinas ?? [])->sum('subtotal');
+        @endphp
+        <div class="row g-3 mt-4">
+            <div class="col-md-6">
+                <div class="lembur-box h-100">
+                    <div class="lembur-box-title">Perhitungan Lembur</div>
+
+                    <div class="lembur-cols">
+                        <div class="lembur-col">
+                            <div class="lembur-col-title">Lembur Per Jam</div>
+                            @forelse($rincianLemburPerJam as $r)
+                            <div class="lembur-row">
+                                <span class="lembur-label">{{ $r['nama'] }}</span>
+                                <span class="lembur-calc">
+                                    Rp {{ number_format($r['nominal'], 0, ',', '.') }} &times; {{ $r['jumlah'] }}
+                                </span>
+                                <span class="lembur-amount">Rp {{ number_format($r['subtotal'], 0, ',', '.') }}</span>
+                            </div>
+                            @empty
+                            <div class="lembur-row text-muted"><span>Belum ada master data Lembur Per Jam.</span></div>
+                            @endforelse
+                            <div class="lembur-row lembur-total">
+                                <span class="lembur-label">TOTAL</span>
+                                <span></span>
+                                <span class="lembur-amount">Rp {{ number_format($totalRincianPerJam, 0, ',', '.') }}</span>
+                            </div>
+                        </div>
+
+                        <div class="lembur-col lembur-col-divider">
+                            <div class="lembur-col-title">Lembur Hari Libur</div>
+                            @forelse($rincianLemburHariLibur as $r)
+                            <div class="lembur-row">
+                                <span class="lembur-label">{{ $r['nama'] }}</span>
+                                <span class="lembur-calc">
+                                    Rp {{ number_format($r['nominal'], 0, ',', '.') }} &times; {{ $r['jumlah'] }}
+                                </span>
+                                <span class="lembur-amount">Rp {{ number_format($r['subtotal'], 0, ',', '.') }}</span>
+                            </div>
+                            @empty
+                            <div class="lembur-row text-muted"><span>Belum ada master data Lembur Hari Libur.</span></div>
+                            @endforelse
+                            <div class="lembur-row lembur-total">
+                                <span class="lembur-label">TOTAL</span>
+                                <span></span>
+                                <span class="lembur-amount">Rp {{ number_format($totalRincianHariLibur, 0, ',', '.') }}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="lembur-grand-total">
+                        TOTAL KESELURUHAN LEMBUR &nbsp; : &nbsp; Rp {{ number_format($grandTotalLembur, 0, ',', '.') }}
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <div class="lembur-box h-100">
+                    <div class="lembur-box-title">Perhitungan Jalan Dinas</div>
+
+                    <div class="lembur-cols">
+                        <div class="lembur-col">
+                            <div class="lembur-col-title">Jalan Dinas</div>
+                            @forelse($rincianJalanDinas ?? [] as $r)
+                            <div class="lembur-row">
+                                <span class="lembur-label">{{ $r['nama'] }}</span>
+                                <span class="lembur-calc">
+                                    Rp {{ number_format($r['nominal'], 0, ',', '.') }} &times; {{ $r['jumlah'] }}
+                                </span>
+                                <span class="lembur-amount">Rp {{ number_format($r['subtotal'], 0, ',', '.') }}</span>
+                            </div>
+                            @empty
+                            <div class="lembur-row text-muted"><span>Belum ada master data Jalan Dinas.</span></div>
+                            @endforelse
+                            <div class="lembur-row lembur-total">
+                                <span class="lembur-label">TOTAL</span>
+                                <span></span>
+                                <span class="lembur-amount">Rp {{ number_format($totalRincianJalanDinas, 0, ',', '.') }}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="lembur-grand-total">
+                        TOTAL KESELURUHAN JALAN DINAS &nbsp; : &nbsp; Rp {{ number_format($totalRincianJalanDinas, 0, ',', '.') }}
+                    </div>
+                </div>
+            </div>
+        </div>
+
         {{-- ========= LEGEND ========= --}}
         <div class="d-flex flex-wrap gap-3 mt-3" style="font-size:.75rem;color:#6b7280">
             <span><span style="display:inline-block;width:14px;height:14px;background:#fff7ed;border:1px solid #d97706;border-radius:2px;vertical-align:middle"></span> Hari Libur</span>
@@ -592,15 +874,21 @@
             <div class="sign-box">
                 <div class="sign-label">Driver,</div>
                 <div class="sign-name">{{ $driver->nama_kry }}</div>
+                <div class="sign-role">Driver</div>
             </div>
             <div class="sign-box">
-                <div class="sign-label">Mengetahui,</div>
+                <div class="sign-label">&nbsp;</div>
                 <div class="sign-name">( _____________________ )</div>
+                <div class="sign-role">General Affair</div>
             </div>
-            <div class="sign-box" style="text-align:right">
-                <div class="sign-label">{{ $bulanNames[$bulan] }} {{ $tahun }}</div>
-                <div class="sign-name">HRD / Administrasi</div>
+            <div class="sign-box">
+                <div class="sign-label">&nbsp;</div>
+                <div class="sign-name">( _____________________ )</div>
+                <div class="sign-role">Manajer Kesekretariatan</div>
             </div>
+        </div>
+        <div class="text-muted small mt-2">
+            <i class="bi bi-info-circle me-1"></i> Gunakan tombol "Cetak / Export PDF" di atas untuk versi cetak yang bisa diisi nama penandatangan.
         </div>
 
     </div><!-- /.report-card detail -->

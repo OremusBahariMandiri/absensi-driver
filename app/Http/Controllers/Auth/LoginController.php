@@ -60,12 +60,14 @@ class LoginController extends Controller
      */
     protected function attemptLogin(Request $request)
     {
+        // Perangkat yang sudah pernah login akan tetap "diingat" (remember_token)
+        // sehingga tidak perlu login ulang sampai user benar-benar logout.
         return $this->guard()->attempt(
             [
                 'nrk_kry' => $request->nrk_kry,
                 'password' => $request->password
             ],
-            $request->filled('remember')
+            true
         );
     }
 
