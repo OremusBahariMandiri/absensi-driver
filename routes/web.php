@@ -46,7 +46,15 @@ Route::get('/approval/bagikan/{token}/laporan/pdf', [ApprovalController::class, 
     ->name('approval.share.report.pdf');
 
 
+// Halaman wajib ganti password (akun baru/direset superadmin) — route ini
+// sengaja TIDAK diberi middleware 'force.password.change' (hanya 'auth'),
+// supaya tidak terjadi redirect loop ke dirinya sendiri.
 Route::middleware(['auth'])->group(function () {
+    Route::get('/ganti-password-wajib', [App\Http\Controllers\Auth\ForcePasswordController::class, 'show'])->name('password.force');
+    Route::post('/ganti-password-wajib', [App\Http\Controllers\Auth\ForcePasswordController::class, 'update'])->name('password.force.update');
+});
+
+Route::middleware(['auth', 'force.password.change'])->group(function () {
 
     //DASHBOARD ROUTE
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');

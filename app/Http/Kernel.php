@@ -66,5 +66,6 @@ class Kernel extends HttpKernel
         'verified' => \Illuminate\Auth\Middleware\EnsureEmailIsVerified::class,
         'check.access' => \App\Http\Middleware\CheckUserAccess::class,
         'superadmin' => \App\Http\Middleware\SuperadminMiddleware::class,
+        'force.password.change' => \App\Http\Middleware\ForcePasswordChange::class,
     ];
 }

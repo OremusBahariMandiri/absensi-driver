@@ -34,8 +34,18 @@ class User extends Authenticatable
         'jam_kerja',
         'hari_kerja_dari',
         'hari_kerja_sampai',
+        'harus_ganti_password',
         'created_by',
         'updated_by'
+    ];
+
+    /**
+     * The attributes that should be cast.
+     *
+     * @var array<string, string>
+     */
+    protected $casts = [
+        'harus_ganti_password' => 'boolean',
     ];
 
     /**
