@@ -96,6 +96,7 @@ class UserController extends Controller
         $user->jabatan_kry = $request->jabatan_kry;
         $user->wilker_kry = $request->wilker_kry;
         $user->password_kry = $request->password_kry; // Already hashed by the mutator
+        $user->harus_ganti_password = true; // Wajib ganti password saat login pertama kali
         $user->role = $request->role;
         if ($request->filled('jam_kerja_jam') || $request->filled('jam_kerja_menit')) {
             $user->jam_kerja = (($request->jam_kerja_jam ?? 0) * 60) + ($request->jam_kerja_menit ?? 0);
@@ -166,6 +167,7 @@ class UserController extends Controller
         // Only update password if provided
         if ($request->filled('password_kry')) {
             $user->password_kry = $request->password_kry;
+            $user->harus_ganti_password = true; // Password direset admin, wajib diganti saat login berikutnya
         }
 
         $user->role = $request->role;
