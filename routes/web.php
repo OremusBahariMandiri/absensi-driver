@@ -6,6 +6,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DashboardDriverController;
 use App\Http\Controllers\DriverDashboardController;
 use App\Http\Controllers\PekerjaanDriverController;
+use App\Http\Controllers\ApprovalController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
@@ -29,6 +30,20 @@ Auth::routes();
 // Halaman publik: laporan kegiatan harian driver (tanpa login), dibagikan via link unik.
 Route::get('/laporan-publik/{token}', [PekerjaanDriverController::class, 'publicShow'])
     ->name('pekerjaan.public');
+
+// Halaman publik verifikasi TTE/barcode hasil approval (tanpa login), diakses via scan QR.
+Route::get('/approval/verifikasi/{kode}', [ApprovalController::class, 'verifikasi'])
+    ->name('approval.verifikasi');
+
+// Halaman publik "Bagikan Laporan" (tanpa login, dilindungi kode akses).
+Route::get('/approval/bagikan/{token}', [ApprovalController::class, 'shareForm'])
+    ->name('approval.share.form');
+Route::post('/approval/bagikan/{token}', [ApprovalController::class, 'shareVerify'])
+    ->name('approval.share.verify');
+Route::get('/approval/bagikan/{token}/laporan', [ApprovalController::class, 'shareReport'])
+    ->name('approval.share.report');
+Route::get('/approval/bagikan/{token}/laporan/pdf', [ApprovalController::class, 'shareReportPdf'])
+    ->name('approval.share.report.pdf');
 
 
 Route::middleware(['auth'])->group(function () {
@@ -72,6 +87,20 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/absensi', [AbsensiDriverController::class, 'index'])->name('absensi.index');
     Route::get('/absensi/create', [AbsensiDriverController::class, 'create'])->name('absensi.create');
     Route::get('/absensi/report-bulanan', [AbsensiDriverController::class, 'reportBulanan'])->name('absensi.report.bulanan');
+    Route::get('/absensi/report-bulanan/cetak', [AbsensiDriverController::class, 'cetakReportBulanan'])->name('absensi.report.bulanan.cetak');
+    Route::get('/absensi/report-bulanan/export-pdf', [AbsensiDriverController::class, 'exportPdfReportBulanan'])->name('absensi.report.bulanan.pdf');
+
+    //PENGAJUAN APPROVAL ROUTE
+    Route::get('/approval', [ApprovalController::class, 'index'])->name('approval.index');
+    Route::get('/approval/create', [ApprovalController::class, 'create'])->name('approval.create');
+    Route::post('/approval', [ApprovalController::class, 'store'])->name('approval.store');
+    Route::get('/approval/{id}/edit', [ApprovalController::class, 'edit'])->name('approval.edit');
+    Route::put('/approval/{id}', [ApprovalController::class, 'update'])->name('approval.update');
+    Route::delete('/approval/{id}', [ApprovalController::class, 'destroy'])->name('approval.destroy');
+    Route::get('/approval/{id}', [ApprovalController::class, 'show'])->name('approval.show');
+    Route::post('/approval/{id}/tahap/{tahapId}/setuju', [ApprovalController::class, 'setuju'])->name('approval.setuju');
+    Route::post('/approval/{id}/tahap/{tahapId}/tolak', [ApprovalController::class, 'tolak'])->name('approval.tolak');
+    Route::post('/approval/{id}/bagikan', [ApprovalController::class, 'bagikan'])->name('approval.bagikan');
     Route::get('/absensi/presensi-bulanan', [AbsensiDriverController::class, 'presensiBulanan'])->name('absensi.presensi.bulanan');
     Route::post('/absensi', [AbsensiDriverController::class, 'store'])->name('absensi.store');
     Route::get('/absensi/{id}', [AbsensiDriverController::class, 'show'])->name('absensi.show');

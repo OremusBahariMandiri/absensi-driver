@@ -170,22 +170,58 @@
             @endif
             <div class="col-sm-3 col-md-2">
                 <label class="form-label small fw-semibold text-secondary mb-1">Bulan</label>
-                <select name="bulan" class="form-select form-select-sm">
+                <select name="bulan" class="form-select form-select-sm" {{ $pakaiRentang ? 'disabled' : '' }}>
                     @foreach(range(1, 12) as $m)
                     <option value="{{ $m }}" @selected($m === $bulan)>
                         {{ \Carbon\Carbon::create()->month($m)->translatedFormat('F') ?: \Carbon\Carbon::create()->month($m)->format('F') }}
                     </option>
                     @endforeach
                 </select>
+                @if($pakaiRentang)
+                    <input type="hidden" name="bulan" value="{{ $bulan }}">
+                @endif
             </div>
             <div class="col-sm-3 col-md-2">
                 <label class="form-label small fw-semibold text-secondary mb-1">Tahun</label>
-                <select name="tahun" class="form-select form-select-sm">
+                <select name="tahun" class="form-select form-select-sm" {{ $pakaiRentang ? 'disabled' : '' }}>
                     @foreach(range(now()->year - 2, now()->year) as $y)
                     <option value="{{ $y }}" @selected($y === $tahun)>{{ $y }}</option>
                     @endforeach
                 </select>
+                @if($pakaiRentang)
+                    <input type="hidden" name="tahun" value="{{ $tahun }}">
+                @endif
             </div>
+
+            <div class="col-12">
+                <div class="form-check form-check-inline">
+                    <input class="form-check-input" type="checkbox" id="pakaiRentangChk" name="pakai_rentang" value="1"
+                        {{ $pakaiRentang ? 'checked' : '' }}
+                        onchange="var aktif = this.checked;
+                                  document.getElementById('rentangTanggalWrap').classList.toggle('d-none', !aktif);
+                                  document.querySelector('select[name=bulan]').disabled = aktif;
+                                  document.querySelector('select[name=tahun]').disabled = aktif;
+                                  document.querySelector('input[name=start_date]').disabled = !aktif;
+                                  document.querySelector('input[name=end_date]').disabled = !aktif;">
+                    <label class="form-check-label small fw-semibold text-secondary" for="pakaiRentangChk">
+                        Filter rentang tanggal (mengganti Bulan/Tahun)
+                    </label>
+                </div>
+            </div>
+
+            <div id="rentangTanggalWrap" class="col-12 row g-3 {{ $pakaiRentang ? '' : 'd-none' }}">
+                <div class="col-sm-4 col-md-3">
+                    <label class="form-label small fw-semibold text-secondary mb-1">Dari Tanggal</label>
+                    <input type="date" name="start_date" class="form-control form-control-sm"
+                        value="{{ $periodeAwal->format('Y-m-d') }}" {{ $pakaiRentang ? '' : 'disabled' }}>
+                </div>
+                <div class="col-sm-4 col-md-3">
+                    <label class="form-label small fw-semibold text-secondary mb-1">Sampai Tanggal</label>
+                    <input type="date" name="end_date" class="form-control form-control-sm"
+                        value="{{ $periodeAkhir->format('Y-m-d') }}" {{ $pakaiRentang ? '' : 'disabled' }}>
+                </div>
+            </div>
+
             <div class="col-auto">
                 <button type="submit" class="btn btn-primary btn-sm px-4">
                     <i class="bi bi-search me-1"></i> Tampilkan
@@ -215,7 +251,7 @@
         <div class="report-header">
             <div class="company-name">OREMUS Group</div>
             <h4>LAPORAN PRESENSI BULANAN DRIVER</h4>
-            <div class="sub">Periode: {{ $bulanNames[$bulan] }} {{ $tahun }}</div>
+            <div class="sub">Periode: @if($pakaiRentang){{ $periodeAwal->format('d/m/Y') }} &ndash; {{ $periodeAkhir->format('d/m/Y') }}@else{{ $bulanNames[$bulan] }} {{ $tahun }}@endif</div>
         </div>
 
         {{-- ========= DRIVER INFO ========= --}}
@@ -246,6 +282,7 @@
                         <th rowspan="2" style="width:32px">No</th>
                         <th rowspan="2" style="width:80px">Tanggal</th>
                         <th rowspan="2" style="width:68px">Hari</th>
+                        <th rowspan="2" style="width:80px">Jenis</th>
                         <th colspan="3" style="background:#1648c0">Jam Efektif</th>
                         <th colspan="3" style="background:#b45309">Jam Lembur</th>
                         <th rowspan="2" style="width:70px">Total Jam</th>
@@ -263,16 +300,21 @@
                 <tbody>
                     @foreach($rows as $i => $row)
                     @php
-                        $efektifJam = $row['efektif_menit'] > 0
-                            ? sprintf('%dj %02dm', intdiv($row['efektif_menit'], 60), $row['efektif_menit'] % 60)
+                        $fmtJam = fn ($menit) => $menit > 0
+                            ? sprintf('%dj %02dm', intdiv($menit, 60), $menit % 60)
                             : '00.00';
-                        $lemburJam = $row['lembur_menit'] > 0
-                            ? sprintf('%dj %02dm', intdiv($row['lembur_menit'], 60), $row['lembur_menit'] % 60)
-                            : '00.00';
+
+                        // Baris "Kegiatan" (basis resmi: wktu_mul_keg/wktu_sel_keg)
+                        $efektifJam = $fmtJam($row['efektif_menit']);
+                        $lemburJam  = $fmtJam($row['lembur_menit']);
                         $totalMenit = $row['efektif_menit'] + $row['lembur_menit'];
-                        $totalJam   = $totalMenit > 0
-                            ? sprintf('%dj %02dm', intdiv($totalMenit, 60), $totalMenit % 60)
-                            : '00.00';
+                        $totalJam   = $fmtJam($totalMenit);
+
+                        // Baris "Absensi" (basis: wktu_mul_abs/wktu_sel_abs apa adanya)
+                        $absEfektifJam   = $fmtJam($row['absensi_efektif_menit']);
+                        $absLemburJam    = $fmtJam($row['absensi_lembur_menit']);
+                        $absTotalMenit   = $row['absensi_efektif_menit'] + $row['absensi_lembur_menit'];
+                        $absTotalJam     = $fmtJam($absTotalMenit);
 
                         // Row styling
                         $rowClass = '';
@@ -283,47 +325,47 @@
                         } elseif ($row['is_hari_kerja'] && !$row['has_absensi']) {
                             $rowClass = 'row-kosong';
                         }
+
+                        // Kalau ada absensi, hari itu di-split jadi 2 baris:
+                        // baris "Absensi" (check-in/out) & baris "Kegiatan"
+                        // (mulai/selesai kerja) — kolom lain (Jumlah, Lembur,
+                        // Total Jam, Keterangan) tetap 1 nilai per hari,
+                        // di-rowspan supaya menyatu untuk kedua baris.
+                        $splitBaris = $row['has_absensi'];
                     @endphp
                     <tr class="{{ $rowClass }}">
-                        <td>{{ $i + 1 }}</td>
-                        <td>{{ $row['tanggal'] }}</td>
-                        <td>{{ $row['hari'] }}</td>
+                        <td rowspan="{{ $splitBaris ? 2 : 1 }}">{{ $i + 1 }}</td>
+                        <td rowspan="{{ $splitBaris ? 2 : 1 }}">{{ $row['tanggal'] }}</td>
+                        <td rowspan="{{ $splitBaris ? 2 : 1 }}">{{ $row['hari'] }}</td>
 
-                        {{-- Jam Efektif --}}
-                        <td class="col-efektif">
-                            {{ $row['efektif_masuk'] ?? '—' }}
-                        </td>
-                        <td class="col-efektif">
-                            {{ $row['efektif_pulang'] ?? '—' }}
-                        </td>
+                        {{-- Baris pertama: Absensi (check-in / check-out) --}}
+                        <td style="color:#1648c0;font-weight:600">{{ $splitBaris ? 'Absensi' : '—' }}</td>
+                        <td class="col-efektif">{{ $row['absensi_masuk'] ?? '00.00' }}</td>
+                        <td class="col-efektif">{{ $row['absensi_pulang'] ?? ($splitBaris ? '...' : '00.00') }}</td>
+
                         <td class="col-efektif fw-semibold">
-                            {{ $row['efektif_menit'] > 0 ? $efektifJam : '—' }}
+                            {{ $absEfektifJam }}
                         </td>
 
-                        {{-- Jam Lembur --}}
+                        {{-- Jam Lembur (basis Absensi) --}}
                         <td class="col-lembur">
-                            {{ $row['lembur_mulai'] ?? '—' }}
+                            {{ $row['absensi_lembur_mulai'] ?? '00.00' }}
                         </td>
                         <td class="col-lembur">
-                            {{ $row['lembur_selesai'] ?? '—' }}
+                            {{ $row['absensi_lembur_selesai'] ?? '00.00' }}
                         </td>
                         <td class="col-lembur fw-semibold">
-                            {{ $row['lembur_menit'] > 0 ? $lemburJam : '—' }}
+                            {{ $absLemburJam }}
                         </td>
 
-                        {{-- Total Jam --}}
+                        {{-- Total Jam (basis Absensi) --}}
                         <td class="fw-semibold">
-                            {{ $totalMenit > 0 ? $totalJam : '—' }}
+                            {{ $absTotalJam }}
                         </td>
 
-                        {{-- Keterangan --}}
-                        <td class="text-left-cell" style="color:#374151">
-                            @if(!$row['is_hari_kerja'] && !$row['has_absensi'])
-                                <span style="color:#d97706;font-weight:600">
-                                    <i class="bi bi-moon-stars-fill me-1" style="font-size:.7rem"></i>
-                                    {{ $row['keterangan'] }}
-                                </span>
-                            @elseif(!$row['is_hari_kerja'] && $row['has_absensi'])
+                        {{-- Keterangan (1 nilai per hari) --}}
+                        <td class="text-left-cell" style="color:#374151" rowspan="{{ $splitBaris ? 2 : 1 }}">
+                            @if(!$row['is_hari_kerja'] && $row['has_absensi'])
                                 <span style="color:#b45309">Lembur Hari Libur</span>
                                 @if($row['keterangan'])
                                     &nbsp;· {{ $row['keterangan'] }}
@@ -333,19 +375,36 @@
                             @endif
                         </td>
                     </tr>
+                    @if($splitBaris)
+                    {{-- Baris kedua: Kegiatan (mulai / selesai kerja) --}}
+                    <tr class="{{ $rowClass }}">
+                        <td style="color:#92400e;font-weight:600">Kegiatan</td>
+                        <td class="col-efektif">{{ $row['kegiatan_mulai'] ?? '00.00' }}</td>
+                        <td class="col-efektif">{{ $row['kegiatan_selesai'] ?? '...' }}</td>
+                        <td class="col-efektif fw-semibold">{{ $efektifJam }}</td>
+
+                        {{-- Jam Lembur (basis Kegiatan) --}}
+                        <td class="col-lembur">{{ $row['lembur_mulai'] ?? '00.00' }}</td>
+                        <td class="col-lembur">{{ $row['lembur_selesai'] ?? '00.00' }}</td>
+                        <td class="col-lembur fw-semibold">{{ $lemburJam }}</td>
+
+                        {{-- Total Jam (basis Kegiatan) --}}
+                        <td class="fw-semibold">{{ $totalJam }}</td>
+                    </tr>
+                    @endif
                     @endforeach
                 </tbody>
                 <tfoot>
                     @php
                         $sumEfJam = $summary['efektif_menit'] > 0
-                            ? sprintf('%dj %02dm', intdiv($summary['efektif_menit'], 60), $summary['efektif_menit'] % 60) : '—';
+                            ? sprintf('%dj %02dm', intdiv($summary['efektif_menit'], 60), $summary['efektif_menit'] % 60) : '00.00';
                         $sumLemJam = $summary['lembur_menit'] > 0
-                            ? sprintf('%dj %02dm', intdiv($summary['lembur_menit'], 60), $summary['lembur_menit'] % 60) : '—';
+                            ? sprintf('%dj %02dm', intdiv($summary['lembur_menit'], 60), $summary['lembur_menit'] % 60) : '00.00';
                         $sumTotJam = $summary['total_menit'] > 0
-                            ? sprintf('%dj %02dm', intdiv($summary['total_menit'], 60), $summary['total_menit'] % 60) : '—';
+                            ? sprintf('%dj %02dm', intdiv($summary['total_menit'], 60), $summary['total_menit'] % 60) : '00.00';
                     @endphp
                     <tr>
-                        <td colspan="3" class="text-left-cell">TOTAL</td>
+                        <td colspan="4" class="text-left-cell">TOTAL</td>
                         <td class="col-efektif" colspan="2">—</td>
                         <td class="col-efektif">{{ $sumEfJam }}</td>
                         <td class="col-lembur" colspan="2">—</td>

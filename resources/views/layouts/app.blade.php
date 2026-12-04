@@ -137,6 +137,26 @@
             background-color: rgba(255, 255, 255, 0.2);
         }
 
+        .user-menu-text {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            line-height: 1.2;
+            text-align: left;
+        }
+
+        .user-menu-name {
+            font-size: 0.875rem;
+            font-weight: 600;
+        }
+
+        .user-menu-role {
+            font-size: 0.7rem;
+            font-weight: 400;
+            opacity: 0.8;
+            text-transform: capitalize;
+        }
+
         .dropdown-menu {
             position: absolute;
             right: 0;
@@ -486,13 +506,16 @@
             <div class="user-dropdown">
                 <button class="user-menu-btn" onclick="toggleUserMenu()">
                     <i class="fas fa-user-circle"></i>
-                    <span>Admin User</span>
+                    <span class="user-menu-text">
+                        <span class="user-menu-name">{{ auth()->user()->nama_kry }}</span>
+                        <span class="user-menu-role">{{ auth()->user()->roleData->nama_role ?? auth()->user()->role }}</span>
+                    </span>
                     <i class="fas fa-chevron-down" style="font-size: 0.75rem;"></i>
                 </button>
 
                 <div class="dropdown-menu" id="userDropdown">
                     <a class="dropdown-item" href="#"
-                        onclick="event.preventDefault(); document.getElementById('logout-form').submit();">
+                        onclick="event.preventDefault(); handleLogout();">
                         <i class="fas fa-sign-out-alt" style="margin-right: 0.5rem;"></i>
                         Logout
                     </a>
@@ -500,6 +523,28 @@
                 <form id="logout-form" action="{{ route('logout') }}" method="POST" class="d-none">
                     @csrf
                 </form>
+                <script>
+                    // Pastikan saat logout, semua cache PWA (service worker) milik
+                    // user sebelumnya ikut dibersihkan sebelum sesi baru dimulai.
+                    function handleLogout() {
+                        var finish = function () {
+                            document.getElementById('logout-form').submit();
+                        };
+
+                        if ('caches' in window) {
+                            caches.keys()
+                                .then(function (keys) {
+                                    return Promise.all(keys.map(function (key) {
+                                        return caches.delete(key);
+                                    }));
+                                })
+                                .catch(function () {})
+                                .finally(finish);
+                        } else {
+                            finish();
+                        }
+                    }
+                </script>
             </div>
         </div>
     </nav>
@@ -648,6 +693,19 @@
                                 @endif
                             </ul>
                         </li>
+                    @endif
+                    @endauth
+
+                    <!-- Pengajuan Approval -->
+                    @auth
+                    @if (auth()->user()->isSuperAdmin() || auth()->user()->hasAccess('approval'))
+                    <li class="sidebar-menu-item" data-tooltip="Pengajuan Approval">
+                        <a href="{{ route('approval.index') }}"
+                            class="sidebar-menu-link {{ request()->is('approval*') ? 'active' : '' }}">
+                            <i class="fas fa-file-signature"></i>
+                            <span class="sidebar-menu-text">Pengajuan Approval</span>
+                        </a>
+                    </li>
                     @endif
                     @endauth
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'absensi-driver-v1';
+const CACHE_NAME = 'absensi-driver-v2';
 
 // Assets to cache on install (app shell)
 const STATIC_ASSETS = [
@@ -10,15 +10,16 @@ const STATIC_ASSETS = [
 ];
 
 // Routes that should NEVER be cached (always go to network)
+// Catatan: endpoint data (AJAX/JSON) juga dimasukkan di sini, bukan cuma
+// endpoint tulis, karena data tsb spesifik per user/sesi dan tidak boleh
+// disajikan dari cache milik user lain.
 const NETWORK_ONLY_PATTERNS = [
-    /\/absensi\/store/,
-    /\/absensi\/clock-out/,
-    /\/pekerjaan\/store/,
-    /\/pekerjaan\/.*\/complete/,
-    /\/pekerjaan\/.*\/update/,
-    /\/pekerjaan\/.*\/destroy/,
+    /\/absensi/,
+    /\/pekerjaan/,
     /\/logout/,
     /\/login/,
+    /\/dashboard/,
+    /\/api\//,
 ];
 
 // --- Install ---
@@ -100,7 +101,16 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // Everything else: stale-while-revalidate
+    // Everything else: cache only static assets (css/js/img/font).
+    // Do NOT stale-while-revalidate arbitrary GET requests, since many of
+    // them return user-specific JSON data and must never be served stale
+    // from a different user's cache entry.
+    const isStaticAsset = /\.(css|js|png|jpg|jpeg|gif|svg|webp|ico|woff2?|ttf)$/i.test(url.pathname);
+    if (!isStaticAsset) {
+        event.respondWith(fetch(request));
+        return;
+    }
+
     event.respondWith(
         caches.match(request).then((cached) => {
             const fetchPromise = fetch(request).then((response) => {

@@ -88,7 +88,8 @@
             </form>
         </div>
     @elseif ($sudahCheckoutHariIni)
-        {{-- ===== SUDAH CHECKOUT HARI INI: tidak boleh absen berangkat lagi ===== --}}
+        {{-- ===== SUDAH CHECKOUT HARI INI: tidak boleh absen berangkat biasa lagi,
+             tapi bisa buat "Absensi Tambahan" kalau ada orderan tambahan ===== --}}
         <div class="ad-status-card is-muted mb-3">
             <div class="ad-status-icon"><i class="fas fa-circle-check"></i></div>
             <div class="ad-status-body">
@@ -104,13 +105,51 @@
             <div class="ad-alert-soft">
                 <i class="fas fa-info-circle me-1"></i>
                 Absen berangkat hanya bisa dilakukan <strong>sekali per hari</strong>.
-                Silakan kembali besok untuk melakukan absensi berikutnya.
+                Kalau ada <strong>orderan pekerjaan tambahan</strong> setelah Anda checkout
+                tadi, gunakan tombol <strong>"Absensi Tambahan"</strong> di bawah ini.
             </div>
-            <div class="d-flex justify-content-center mt-3">
-                <a href="{{ route('absensi.index') }}" class="ad-link-btn ad-link-btn-soft">
-                    <i class="fas fa-arrow-left me-1"></i> Kembali ke Absensi Driver
+
+            <div id="tambahanTrigger" class="d-flex flex-column-reverse flex-sm-row justify-content-between gap-2 mt-3">
+                <a href="{{ route('absensi.index') }}" class="ad-link-btn ad-link-btn-soft w-100 w-sm-auto justify-content-center">
+                    <i class="fas fa-arrow-left me-1"></i> Kembali
                 </a>
+                <button type="button" class="ad-link-btn w-100 w-sm-auto justify-content-center"
+                    style="background:linear-gradient(135deg,#fbbf24,#d97706);"
+                    onclick="document.getElementById('tambahanTrigger').classList.add('d-none'); document.getElementById('tambahanForm').classList.remove('d-none');">
+                    <i class="fas fa-plus me-1"></i> Absensi Tambahan
+                </button>
             </div>
+
+            <form action="{{ route('absensi.store') }}" method="POST" id="tambahanForm" class="d-none mt-3">
+                @csrf
+                <input type="hidden" name="id_kode" value="{{ $newId }}">
+                <input type="hidden" name="is_tambahan" value="1">
+                <input type="hidden" name="device_timestamp" id="device_timestamp">
+                <input type="hidden" name="lat" id="geo_lat">
+                <input type="hidden" name="lng" id="geo_lng">
+
+                <div class="ad-alert-soft">
+                    <i class="fas fa-info-circle me-1"></i>
+                    Ini akan membuat <strong>sesi absensi tambahan</strong> untuk orderan
+                    pekerjaan baru hari ini. Waktu perangkat Anda saat ini akan dicatat
+                    sebagai waktu mulai sesi tambahan.
+                </div>
+
+                <div class="ad-device-time mt-3">
+                    <strong>Waktu Perangkat:</strong> <span id="current-date-time"></span>
+                </div>
+
+                <div class="d-flex flex-column-reverse flex-sm-row justify-content-between gap-2 mt-3">
+                    <button type="button" class="ad-link-btn ad-link-btn-soft w-100 w-sm-auto justify-content-center"
+                        onclick="document.getElementById('tambahanForm').classList.add('d-none'); document.getElementById('tambahanTrigger').classList.remove('d-none');">
+                        <i class="fas fa-times me-1"></i> Batal
+                    </button>
+                    <button type="submit" class="ad-link-btn w-100 w-sm-auto justify-content-center" id="submitButtonTambahan"
+                        style="background:linear-gradient(135deg,#fbbf24,#d97706);">
+                        <i class="fas fa-check me-1"></i> Konfirmasi Absensi Tambahan
+                    </button>
+                </div>
+            </form>
         </div>
     @else
         {{-- ===== TIDAK ADA SESI AKTIF: Absen Berangkat ===== --}}
@@ -404,6 +443,17 @@
 
         // Form Absen Berangkat (submit langsung lewat tombol submit biasa)
         $(absensiForm).on('submit', function(e) {
+            if (!jamPerangkatValid()) {
+                e.preventDefault();
+                return false;
+            }
+            isiDeviceTimestamp();
+        });
+
+        // Form Absensi Tambahan (muncul setelah checkout hari ini, kalau ada
+        // orderan pekerjaan tambahan) — perilakunya sama seperti Absen Berangkat.
+        var tambahanForm = document.getElementById('tambahanForm');
+        $(tambahanForm).on('submit', function(e) {
             if (!jamPerangkatValid()) {
                 e.preventDefault();
                 return false;

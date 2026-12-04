@@ -47,15 +47,24 @@
         $laporan = $targetAbsensi?->laporanHarian;
         $laporanSelesai = $laporan && $laporan->wktu_sel_keg;
         $terlambat = $targetAbsensi && $targetAbsensi->status_laporan === 'terlambat';
+
+        // Dipakai untuk chip countdown di header dropdown "Laporan Belum
+        // Lengkap": kalau ada yang sudah lewat tempo, itu yang diprioritaskan
+        // ditampilkan; kalau tidak, ambil batas waktu paling dekat.
+        $adaYangTerlambat = $semuaPerluLaporan->contains(fn ($a) => $a->status_laporan === 'terlambat');
+        $batasTerdekat = $semuaPerluLaporan
+            ->filter(fn ($a) => $a->batas_laporan)
+            ->sortBy('batas_laporan')
+            ->first()?->batas_laporan;
     @endphp
 
     {{-- ===== Status Hari Ini ===== --}}
     @if (auth()->user()->isDriver())
-        <div class="ad-status-card {{ $activeAbsensi ? 'is-active' : ($terlambat ? 'is-danger' : ($targetAbsensi ? 'is-warning' : 'is-idle')) }}">
+        <div class="ad-status-card {{ $activeAbsensi ? 'is-active' : ($semuaPerluLaporan->isEmpty() ? 'is-idle' : ($adaYangTerlambat ? 'is-danger' : 'is-warning')) }}">
             <div class="ad-status-icon">
                 @if($activeAbsensi)
                     <i class="fas fa-bolt"></i>
-                @elseif($targetAbsensi)
+                @elseif($semuaPerluLaporan->isNotEmpty())
                     <i class="fas fa-hourglass-half"></i>
                 @else
                     <i class="fas fa-moon"></i>
@@ -71,26 +80,25 @@
                         Boleh absen pulang kapan saja — laporan kegiatan bisa dilengkapi maksimal
                         <strong>2 hari</strong> setelahnya.
                     </div>
-                @elseif ($targetAbsensi)
+                @elseif ($semuaPerluLaporan->isNotEmpty())
                     <div class="ad-status-title">
-                        {{ $terlambat ? 'Batas waktu laporan sudah lewat' : 'Laporan kegiatan belum lengkap' }}
+                        {{ $adaYangTerlambat ? 'Ada laporan yang sudah lewat tempo' : 'Laporan kegiatan belum lengkap' }}
                     </div>
                     <div class="ad-status-sub">
-                        Absen pulang {{ $targetAbsensi->wktu_sel_abs->format('d M Y, H:i') }}
-                        &middot; Batas {{ $targetAbsensi->batas_laporan->format('d M Y, H:i') }}
+                        {{ $semuaPerluLaporan->count() }} sesi perlu dilengkapi laporannya
                     </div>
                 @else
                     <div class="ad-status-title">Belum absen hari ini</div>
                     <div class="ad-status-sub">Tap "Absensi Hari Ini" untuk absen berangkat.</div>
                 @endif
             </div>
-            @if ($targetAbsensi && !$activeAbsensi)
+            @if ($semuaPerluLaporan->isNotEmpty() && !$activeAbsensi)
                 <div class="ad-status-chip">
-                    @if($terlambat)
+                    @if($adaYangTerlambat)
                         <span class="chip chip-danger chip-lg">Lewat Tempo</span>
-                    @else
+                    @elseif($batasTerdekat)
                         <span class="chip chip-warning chip-lg countdown-badge"
-                            data-deadline="{{ $targetAbsensi->batas_laporan->toIso8601String() }}">
+                            data-deadline="{{ $batasTerdekat->toIso8601String() }}">
                             menghitung...
                         </span>
                     @endif
@@ -99,25 +107,50 @@
         </div>
     @endif
 
-    {{-- ===== Ringkasan Laporan Kegiatan ===== --}}
-    @if ($targetAbsensi)
-        <div class="ad-mini-card">
+    {{-- ===== Laporan Belum Lengkap: 1 section, model dropdown ===== --}}
+    @if ($semuaPerluLaporan->isNotEmpty())
+        <div class="ad-mini-card ad-dropdown-toggle mb-2" role="button" tabindex="0"
+            aria-expanded="false" aria-controls="laporanBelumLengkapList"
+            onclick="toggleLaporanBelumLengkap(this)">
             <div class="ad-mini-text">
                 <i class="fas fa-clipboard-list me-1"></i>
-                <span class="fw-semibold">Laporan Kegiatan:</span>
-                @if(!$laporan)
-                    <span class="text-muted">belum dibuka</span>
-                @elseif($laporanSelesai)
-                    <span class="chip chip-success">Lengkap</span>
-                @elseif($terlambat)
-                    <span class="chip chip-danger">Terlambat</span>
-                @else
-                    <span>{{ $laporan->kegiatan->count() }} kegiatan tercatat</span>
-                @endif
+                <span class="fw-semibold">Laporan Belum Lengkap ({{ $semuaPerluLaporan->count() }})</span>
             </div>
-            <a href="{{ route('absensi.show', $targetAbsensi->id) }}" class="ad-link-btn">
-                <i class="fas fa-tasks me-1"></i> Kelola Laporan
-            </a>
+            <i class="fas fa-chevron-down ad-dropdown-chevron"></i>
+        </div>
+
+        <div class="ad-dropdown-body mb-2" id="laporanBelumLengkapList" style="display:none;">
+            @foreach ($semuaPerluLaporan as $perlu)
+                @php
+                    $laporanPerlu = $perlu->laporanHarian;
+                    $laporanPerluSelesai = $laporanPerlu && $laporanPerlu->wktu_sel_keg;
+                    $terlambatPerlu = $perlu->status_laporan === 'terlambat';
+                @endphp
+                <div class="ad-mini-card mb-2">
+                    <div class="ad-mini-text">
+                        <i class="fas fa-clipboard-list me-1"></i>
+                        <span class="fw-semibold">{{ $perlu->wktu_mul_abs->format('d M Y') }}</span>
+                        @if ($perlu->is_tambahan)
+                            <span class="chip chip-orange chip-sm"><i class="fas fa-sign-in-alt me-1"></i>Absensi Tambahan</span>
+                        @endif
+                        &middot;
+                        @if(!$perlu->wktu_sel_abs)
+                            <span class="chip chip-warning">Aktif</span>
+                        @elseif(!$laporanPerlu)
+                            <span class="text-muted">belum dibuka</span>
+                        @elseif($laporanPerluSelesai)
+                            <span class="chip chip-success">Lengkap</span>
+                        @elseif($terlambatPerlu)
+                            <span class="chip chip-danger">Terlambat</span>
+                        @else
+                            <span>{{ $laporanPerlu->kegiatan->count() }} kegiatan tercatat</span>
+                        @endif
+                    </div>
+                    <a href="{{ route('absensi.show', $perlu->id) }}" class="ad-link-btn">
+                        <i class="fas fa-tasks me-1"></i> Kelola Laporan
+                    </a>
+                </div>
+            @endforeach
         </div>
     @endif
 
@@ -159,6 +192,9 @@
                             @else
                                 <span class="chip chip-warning chip-sm">Aktif</span>
                             @endif
+                            @if ($absensi->is_tambahan)
+                                <span class="chip chip-orange chip-sm"><i class="fas fa-sign-in-alt me-1"></i>Absensi Tambahan</span>
+                            @endif
                         </div>
                         <div class="ad-item-driver">{{ $absensi->user->nama_kry }}</div>
                         <div class="ad-item-times">
@@ -166,6 +202,14 @@
                             <span class="mx-1 text-muted">&rarr;</span>
                             <span>
                                 <i class="fas fa-sign-out-alt text-danger me-1"></i>{{ $absensi->wktu_sel_abs ? $absensi->wktu_sel_abs->format('H:i') : '—' }}
+                            </span>
+                            @php
+                                $durasiMenit = $absensi->wktu_mul_abs->diffInMinutes($absensi->wktu_sel_abs ?? now());
+                                $durasiJam = intdiv($durasiMenit, 60);
+                                $durasiSisaMenit = $durasiMenit % 60;
+                            @endphp
+                            <span class="ad-item-durasi ms-2">
+                                <i class="fas fa-hourglass-half me-1"></i>{{ $durasiJam }}j {{ $durasiSisaMenit }}m
                             </span>
                             <span class="ad-item-jobs ms-2">
                                 <i class="fas fa-briefcase me-1"></i>{{ $absensi->pekerjaanDriver->count() }} pekerjaan
@@ -289,6 +333,12 @@
         padding: .85rem 1.1rem; margin-bottom: 1.25rem; font-size: .9rem;
     }
 
+    /* Dropdown toggle utk daftar "Laporan Belum Lengkap" */
+    .ad-dropdown-toggle { cursor: pointer; user-select: none; margin-bottom: .6rem !important; }
+    .ad-dropdown-chevron { transition: transform .2s ease; color: #64748b; }
+    .ad-dropdown-toggle[aria-expanded="true"] .ad-dropdown-chevron { transform: rotate(180deg); }
+    .ad-dropdown-body { padding-top: .5rem; border-top: 1px dashed #cbd5e1; }
+
     /* Chips */
     .chip {
         display: inline-flex; align-items: center; padding: .28rem .7rem; border-radius: 999px;
@@ -300,6 +350,7 @@
     .chip-warning { background: #fef3c7; color: #b45309; }
     .chip-danger  { background: #fee2e2; color: #b91c1c; }
     .chip-muted   { background: #f1f5f9; color: #64748b; }
+    .chip-orange  { background: #ffedd5; color: #c2410c; }
 
     /* Section */
     .ad-section { background: #fff; border-radius: 18px; border: 1px solid var(--border-color, #e5e7eb);
@@ -460,5 +511,16 @@
         renderCountdowns();
         setInterval(renderCountdowns, 1000);
     })();
+
+    // Toggle dropdown "Laporan Belum Lengkap" (manual, tidak bergantung ke
+    // data-bs-toggle supaya perilaku buka/tutup-nya pasti konsisten).
+    function toggleLaporanBelumLengkap(trigger) {
+        var body = document.getElementById('laporanBelumLengkapList');
+        if (!body) return;
+
+        var isOpen = body.style.display !== 'none';
+        body.style.display = isOpen ? 'none' : 'block';
+        trigger.setAttribute('aria-expanded', isOpen ? 'false' : 'true');
+    }
 </script>
 @endpush

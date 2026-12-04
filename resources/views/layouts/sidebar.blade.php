@@ -311,6 +311,15 @@
                     </ul>
                 </li>
 
+                {{-- ===== PENGAJUAN APPROVAL ===== --}}
+                <li class="nav-item">
+                    <a class="nav-link {{ request()->is('approval*') ? 'active' : '' }}"
+                        href="{{ route('approval.index') }}">
+                        <i class="fas fa-file-signature"></i>
+                        <span class="nav-text">Pengajuan Approval</span>
+                    </a>
+                </li>
+
                 <li class="nav-item">
                     <a class="nav-link {{ request()->is('settings.index') ? 'active' : '' }}"
                         href="{{ route('settings.index') }}">
