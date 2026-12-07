@@ -18,7 +18,7 @@
                             <p>Halo <strong>{{ $user->nama_kry }}</strong>,</p>
 
                             <p>
-                                Email anda telah terdaftar pada aplikasi OREVA (Oremus Vehicle Attendance)
+                                Super Admin IT Dev - Ansar Nur Jamas- Telah menambahkan Email anda pada aplikasi OREVA (Oremus Vehicle Attendance)
                                 Anda dapat mengabaikan pesan ini karena hanya bersifat informasi,
                                 silahkan menunggu informasi selanjutnya untuk penggunaan aplikasi.
                             </p>
