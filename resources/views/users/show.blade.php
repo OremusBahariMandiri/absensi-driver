@@ -7,7 +7,7 @@
             <h5 class="mb-0">Detail Pengguna</h5>
             <div>
                 @if(auth()->user()->hasAccess('pengguna', 'ubah'))
-                <a href="{{ route('users.edit', $user->id_kode) }}" class="btn btn-warning">Edit</a>
+                <a href="{{ route('users.edit', $user->id) }}" class="btn btn-warning">Edit</a>
                 @endif
 
                 <a href="{{ route('users.index') }}" class="btn btn-secondary">Kembali</a>
@@ -54,7 +54,7 @@
                             <td>
                                 {{ $user->email ?: '-' }}
                                 @if($user->email)
-                                    <form action="{{ route('users.test-email', $user->id_kode) }}" method="POST" class="d-inline ms-2">
+                                    <form action="{{ route('users.test-email', $user->id) }}" method="POST" class="d-inline ms-2">
                                         @csrf
                                         <button type="submit" class="btn btn-sm btn-outline-primary">
                                             <i class="fas fa-paper-plane me-1"></i> Kirim Email Test
