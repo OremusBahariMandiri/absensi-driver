@@ -390,12 +390,12 @@
         var el = document.getElementById('statusLokasiBadge');
         if (!el) return;
         if (STATUS_LOKASI === 'proses') {
-            el.innerHTML = '<span class="chip chip-warning"><i class="fas fa-location-crosshairs fa-spin me-1"></i>Mengambil lokasi...</span>';
+            el.innerHTML = '';
         } else if (STATUS_LOKASI === 'berhasil') {
-            el.innerHTML = '<span class="chip chip-success"><i class="fas fa-location-dot me-1"></i>Lokasi berhasil diambil</span>';
+            el.innerHTML = '';
         } else {
-            el.innerHTML = '<span class="chip chip-danger"><i class="fas fa-triangle-exclamation me-1"></i>' + PESAN_GAGAL_LOKASI + '</span>' +
-                '<button type="button" class="btn btn-sm btn-outline-secondary ms-2" onclick="ambilLokasiUlang()"><i class="fas fa-rotate-right"></i> Coba Lagi</button>';
+            el.innerHTML = '' +
+                '';
         }
     }
 
