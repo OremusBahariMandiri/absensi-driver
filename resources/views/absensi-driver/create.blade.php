@@ -485,7 +485,7 @@
     (function tampilkanStatusAwal() {
         var el = document.getElementById('statusLokasiBadge');
         if (el) {
-            el.innerHTML = '<span class="chip chip-warning"><i class="fas fa-location-crosshairs me-1"></i>Ketuk layar untuk mulai ambil lokasi</span>';
+            el.innerHTML = '';
         }
     })();
 
