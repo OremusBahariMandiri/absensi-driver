@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Mail\ApprovalProgressMail;
 use App\Models\AbsensiDriver;
 use App\Models\ApprovalTahap;
 use App\Models\KegiatanPekerjaan;
@@ -13,6 +14,8 @@ use App\Traits\GenerateIdTrait;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 
 class ApprovalController extends Controller
@@ -463,6 +466,8 @@ class ApprovalController extends Controller
             $pengajuan->update(['status' => 'selesai']);
         }
 
+        $this->kirimEmailProgresApproval($pengajuan->fresh(), $tahap->fresh(), $tahapBerikutnya ? 'disetujui' : 'selesai');
+
         return back()->with('success', 'Approval berhasil disetujui. Kode TTE: ' . $kode);
     }
 
@@ -488,7 +493,34 @@ class ApprovalController extends Controller
         ]);
         $pengajuan->update(['status' => 'ditolak']);
 
+        $this->kirimEmailProgresApproval($pengajuan->fresh(), $tahap->fresh(), 'ditolak');
+
         return back()->with('success', 'Pengajuan ditolak pada tahap ' . $tahap->label_jabatan . '.');
+    }
+
+    /**
+     * Kirim email progres approval ke pembuat pengajuan (created_by) setiap
+     * ada tahap yang diproses (disetujui/ditolak), serta saat seluruh tahap
+     * sudah selesai (ACC semua). Gagal kirim tidak boleh mengganggu alur
+     * approval, jadi dibungkus try/catch dan cukup dicatat ke log.
+     */
+    private function kirimEmailProgresApproval(PengajuanApproval $pengajuan, ApprovalTahap $tahap, string $peristiwa): void
+    {
+        if (!$pengajuan->created_by) {
+            return;
+        }
+
+        $pembuat = User::where('id_kode', $pengajuan->created_by)->first();
+
+        if (!$pembuat || !$pembuat->email) {
+            return;
+        }
+
+        try {
+            Mail::to($pembuat->email)->send(new ApprovalProgressMail($pengajuan, $tahap, $peristiwa));
+        } catch (\Throwable $e) {
+            Log::warning("Gagal kirim email progres approval ke {$pembuat->email}: " . $e->getMessage());
+        }
     }
 
     /**

@@ -16,6 +16,11 @@ class Kernel extends ConsoleKernel
         // Developer > Notifikasi Absensi (command ini sendiri yang mengecek
         // apakah jam sekarang cocok dengan jam peringatan sebelum kirim apa pun).
         $schedule->command('absensi:kirim-notifikasi')->everyMinute()->withoutOverlapping();
+
+        // Cek tiap 5 menit apakah ada absensi yang sudah masuk jendela 6 jam
+        // terakhir sebelum batas waktu laporan pekerjaan (tempo 2 hari sejak
+        // check-out), lalu kirim email pengingat satu kali ke driver tsb.
+        $schedule->command('absensi:ingatkan-laporan')->everyFiveMinutes()->withoutOverlapping();
     }
 
     /**
