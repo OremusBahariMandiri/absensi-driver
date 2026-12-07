@@ -1,6 +1,6 @@
 {
-    "name": "Absensi Driver - OREMUS",
-    "short_name": "AbsensiDriver",
+    "name": "OREVA - Oremus Vehicle Attendance",
+    "short_name": "OREVA",
     "description": "Sistem Absensi dan Laporan Kegiatan Driver OREMUS Group",
     "start_url": "/",
     "scope": "/",

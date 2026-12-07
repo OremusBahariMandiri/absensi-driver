@@ -27,7 +27,7 @@
                                 <p>Mohon segera lakukan check-in melalui aplikasi OREVA.</p>
                             @else
                                 <p>Anda sudah check-in hari ini, tapi kami belum menerima data <strong>check-out</strong> Anda untuk tanggal <strong>{{ $tanggalLabel }}</strong>.</p>
-                                <p>Mohon segera lakukan check-out melalui aplikasi OREVA setelah pekerjaan Anda selesai.</p>
+                                <p>Mohon segera lakukan check-out melalui aplikasi OREVA setelah pekerjaan Anda selesai & Abaikan notifikasi ini jika anda masih melaksanakan pekerjaan.</p>
                             @endif
                             <p style="margin-top:24px; color:#6b7280; font-size:12px;">
                                 Email ini dikirim otomatis oleh sistem OREVA. Mohon tidak membalas email ini.

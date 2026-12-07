@@ -8,6 +8,9 @@ use App\Models\User;
 use App\Models\AbsensiDriver;
 use App\Models\Kendaraan;
 use App\Models\Layanan;
+use App\Models\KegiatanPekerjaan;
+use App\Models\PengajuanApproval;
+use Carbon\Carbon;
 
 class DashboardController extends Controller
 {
@@ -23,6 +26,13 @@ class DashboardController extends Controller
 
     /**
      * Show the application dashboard.
+     *
+     * CATATAN: dashboard ini (non-driver) SENGAJA tidak menampilkan angka
+     * gaji/upah apa pun (termasuk data Jam Lembur / Upah Lembur Bulanan),
+     * walau datanya ada di sistem — itu tetap hanya bisa diakses lewat
+     * menu Laporan yang sudah diberi permission RBAC tersendiri. Dashboard
+     * ini murni untuk ringkasan OPERASIONAL (kehadiran, kendaraan, layanan,
+     * approval), supaya aman dilihat oleh siapa pun yang punya akses menu.
      *
      * @return \Illuminate\View\View
      */
@@ -59,13 +69,51 @@ class DashboardController extends Controller
             ->take(10)
             ->get();
 
+        // ===== Tren kehadiran 7 hari terakhir (line chart) =====
+        $trenKehadiran = [];
+        for ($i = 6; $i >= 0; $i--) {
+            $tanggal = Carbon::today()->subDays($i);
+            $trenKehadiran[] = [
+                'label' => $tanggal->translatedFormat('d M'),
+                'total' => AbsensiDriver::whereDate('wktu_mul_abs', $tanggal)->count(),
+            ];
+        }
+
+        // ===== Distribusi kendaraan per jenis (bar/pie chart) =====
+        $distribusiKendaraan = Kendaraan::selectRaw('jenis_kend, count(*) as total')
+            ->groupBy('jenis_kend')
+            ->orderByDesc('total')
+            ->get();
+
+        // ===== Layanan paling sering dipakai, 30 hari terakhir (bar chart) =====
+        $layananTerpopuler = KegiatanPekerjaan::with('layanan')
+            ->where('created_at', '>=', now()->subDays(30))
+            ->whereNotNull('id_kode_a04')
+            ->get()
+            ->groupBy(fn ($k) => $k->layanan->nama_layanan ?? 'Lainnya')
+            ->map->count()
+            ->sortDesc()
+            ->take(6);
+
+        // ===== Status Pengajuan Approval (doughnut chart), kalau user punya akses =====
+        $approvalStats = null;
+        if ($user->isSuperAdmin() || $user->hasAccess('approval')) {
+            $approvalStats = PengajuanApproval::selectRaw('status, count(*) as total')
+                ->groupBy('status')
+                ->pluck('total', 'status');
+        }
+
         return view('dashboard.user', compact(
             'user',
             'totalDrivers',
             'totalVehicles',
             'totalServices',
             'attendanceStats',
-            'recentAttendances'
+            'recentAttendances',
+            'trenKehadiran',
+            'distribusiKendaraan',
+            'layananTerpopuler',
+            'approvalStats'
         ));
     }
 }
