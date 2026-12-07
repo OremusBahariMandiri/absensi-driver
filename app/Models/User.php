@@ -26,6 +26,7 @@ class User extends Authenticatable
         'id_kode',
         'nrk_kry',
         'nama_kry',
+        'email',
         'departemen_kry',
         'jabatan_kry',
         'wilker_kry',

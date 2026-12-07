@@ -118,6 +118,16 @@
     }
     .kegiatan-title .sep { color: #d1d5db; }
     .kegiatan-title .layanan { color: #6b7280; font-weight: 500; }
+    .kegiatan-kendaraan {
+        font-size: .85rem;
+        font-weight: 700;
+        color: #111827;
+        margin-bottom: .35rem;
+    }
+    .kegiatan-sub { margin-bottom: .5rem; }
+    .kegiatan-sub:last-child { margin-bottom: 0; }
+    .kegiatan-sub .kegiatan-title { font-weight: 500; }
+    .kegiatan-sub .layanan { color: #111827; font-weight: 600; }
     .tag-dinas {
         display: inline-flex;
         align-items: center;
@@ -187,6 +197,30 @@
         font-size: .76rem;
         border-radius: 9px;
     }
+    .photo-preview-box:empty { display: none; }
+    .photo-preview-box {
+        margin-top: .35rem;
+    }
+    .photo-preview-box img {
+        width: 100%;
+        max-width: 140px;
+        height: 90px;
+        object-fit: cover;
+        border-radius: 8px;
+        border: 1px solid #e5e7eb;
+        display: block;
+        cursor: pointer;
+    }
+    .foto-preview-close {
+        position: absolute;
+        top: -2.5rem;
+        right: 0;
+        opacity: 1;
+        background-color: rgba(255,255,255,.9);
+        border-radius: 50%;
+        padding: .5rem;
+    }
+    #fotoPreviewModalImg { max-height: 80vh; }
 
     /* ---- Vehicle accordion ---- */
     .veh-accordion-item {
@@ -268,9 +302,14 @@
         }
         .cl-wrap { padding-bottom: 110px; }
     }
+    .cl-actionbar { flex-wrap: wrap; }
     .cl-actionbar .btn { border-radius: 999px; font-weight: 600; }
-    .cl-actionbar .btn-cancel { flex: 0 0 auto; }
-    .cl-actionbar .btn-submit { flex: 1 1 auto; background: linear-gradient(135deg, #22c55e, #16a34a); border: none; }
+    .cl-actionbar .btn-cancel { flex: 1 1 90px; }
+    .cl-actionbar .btn-draft {
+        flex: 1 1 150px; background: #fff; border: 1px solid #f59e0b; color: #b45309;
+    }
+    .cl-actionbar .btn-draft:hover { background: #fffbeb; color: #b45309; }
+    .cl-actionbar .btn-submit { flex: 2 1 200px; background: linear-gradient(135deg, #22c55e, #16a34a); border: none; }
 
     /* ---- BBM Gauge common ---- */
     .bbm-gauge-container { user-select: none; touch-action: none; }
@@ -329,8 +368,12 @@
 @section('content')
 <div class="cl-wrap px-2 px-md-0">
 
+    @php
+        $isAdmin = in_array(auth()->user()->role, ['admin', 'superadmin']);
+    @endphp
+
     {{-- Header --}}
-    <div class="cl-header">
+    <div class="cl-header flex-wrap">
         <a href="{{ route('pekerjaan.show', $pekerjaan->id) }}" class="btn-back">
             <i class="fas fa-arrow-left"></i>
         </a>
@@ -339,6 +382,19 @@
             <div class="cl-sub">{{ $pekerjaan->wktu_mul_keg ? $pekerjaan->wktu_mul_keg->format('d M Y') : '-' }}</div>
         </div>
         <span class="chip chip-warning chip-lg">Langkah Akhir</span>
+        @if(!$isAdmin && $pekerjaan->absensiDriver->wktu_sel_abs)
+            @if($pekerjaan->absensiDriver->boleh_edit_laporan)
+                <span class="chip chip-warning chip-lg countdown-badge"
+                      data-deadline="{{ $pekerjaan->absensiDriver->batas_laporan->toIso8601String() }}"
+                      title="Batas waktu mengubah laporan & data kendaraan">
+                    <i class="fas fa-hourglass-half me-1"></i>menghitung...
+                </span>
+            @else
+                <span class="chip chip-danger chip-lg">
+                    <i class="fas fa-lock me-1"></i>Lewat Tempo — Terkunci
+                </span>
+            @endif
+        @endif
     </div>
 
     {{-- Flash messages --}}
@@ -366,24 +422,34 @@
             <span class="cl-meta">{{ $pekerjaan->kegiatan->count() }} kegiatan</span>
         </div>
         <div class="cl-card-body py-2">
-            @foreach($pekerjaan->kegiatan as $k)
+            @php
+                $kegiatanPerKendaraanRingkasan = $pekerjaan->kegiatan->groupBy('id_kode_a03');
+            @endphp
+            @foreach($kegiatanPerKendaraanRingkasan as $idKendaraan => $kegList)
+            @php
+                $kegPertamaRingkasan = $kegList->first();
+                $keteranganGabunganRingkasan = $kegList->pluck('ket_kegiatan')->filter()->unique()->implode("\n");
+            @endphp
             <div class="kegiatan-item">
-                <div class="kegiatan-num">{{ $k->urutan }}</div>
+                <div class="kegiatan-num">{{ $loop->iteration }}</div>
                 <div class="flex-grow-1 min-w-0">
-                    <div class="kegiatan-title">
-                        @if($k->kendaraan)
-                            <span>{{ $k->kendaraan->nopol_kend }}</span>
-                        @endif
-                        @if($k->kendaraan && $k->layanan)<span class="sep">&middot;</span>@endif
-                        @if($k->layanan)
-                            <span class="layanan">{{ $k->layanan->nama_layanan }}</span>
-                        @endif
-                        @if($k->is_jalan_dinas)
-                            <span class="tag-dinas"><i class="fas fa-road"></i> Jalan Dinas</span>
-                        @endif
+                    @if($kegPertamaRingkasan->kendaraan)
+                        <div class="kegiatan-kendaraan">{{ $kegPertamaRingkasan->kendaraan->nopol_kend }}</div>
+                    @endif
+                    @foreach($kegList as $k)
+                    <div class="kegiatan-sub">
+                        <div class="kegiatan-title">
+                            @if($k->layanan)
+                                <span class="layanan">{{ $k->layanan->nama_layanan }}</span>
+                            @endif
+                            @if($k->is_jalan_dinas)
+                                <span class="tag-dinas"><i class="fas fa-road"></i> Jalan Dinas</span>
+                            @endif
+                        </div>
                     </div>
-                    @if($k->ket_kegiatan)
-                        <div class="kegiatan-desc">{{ $k->ket_kegiatan }}</div>
+                    @endforeach
+                    @if($keteranganGabunganRingkasan)
+                        <div class="kegiatan-desc">{{ $keteranganGabunganRingkasan }}</div>
                     @endif
                 </div>
             </div>
@@ -529,31 +595,43 @@
                                     <label>Foto Kendaraan <span class="text-danger">*</span></label>
                                     <input type="file" class="form-control form-control-sm @error("kondisi.{$kid}.foto_msk_1") is-invalid @enderror"
                                         name="kondisi[{{ $kid }}][foto_msk_1]" accept="image/*" capture="camera"
+                                        data-preview="preview_foto_msk_1_{{ $slug }}"
                                         {{ ($existingKondisi && $existingKondisi->foto_msk_1) ? '' : 'required' }}>
                                     @error("kondisi.{$kid}.foto_msk_1")<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
-                                    @if($existingKondisi && $existingKondisi->foto_msk_1)
-                                        <div class="text-success" style="font-size:.7rem;margin-top:.2rem;"><i class="fas fa-check-circle"></i> Foto sudah ada (opsional ganti)</div>
-                                    @endif
+                                    <div id="preview_foto_msk_1_{{ $slug }}" class="photo-preview-box">
+                                        @if($existingKondisi && $existingKondisi->foto_msk_1)
+                                            <img src="{{ asset('storage/'.$existingKondisi->foto_msk_1) }}" alt="Foto tersimpan" class="photo-preview-img">
+                                            <div class="text-success" style="font-size:.7rem;margin-top:.2rem;"><i class="fas fa-check-circle"></i> Foto sudah ada (opsional ganti)</div>
+                                        @endif
+                                    </div>
                                 </div>
                                 <div class="col-12 col-sm-4 photo-field">
                                     <label>Foto Saldo E-Toll <span class="text-danger">*</span></label>
                                     <input type="file" class="form-control form-control-sm @error("kondisi.{$kid}.foto_msk_2") is-invalid @enderror"
                                         name="kondisi[{{ $kid }}][foto_msk_2]" accept="image/*" capture="camera"
+                                        data-preview="preview_foto_msk_2_{{ $slug }}"
                                         {{ ($existingKondisi && $existingKondisi->foto_msk_2) ? '' : 'required' }}>
                                     @error("kondisi.{$kid}.foto_msk_2")<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
-                                    @if($existingKondisi && $existingKondisi->foto_msk_2)
-                                        <div class="text-success" style="font-size:.7rem;margin-top:.2rem;"><i class="fas fa-check-circle"></i> Foto sudah ada (opsional ganti)</div>
-                                    @endif
+                                    <div id="preview_foto_msk_2_{{ $slug }}" class="photo-preview-box">
+                                        @if($existingKondisi && $existingKondisi->foto_msk_2)
+                                            <img src="{{ asset('storage/'.$existingKondisi->foto_msk_2) }}" alt="Foto tersimpan" class="photo-preview-img">
+                                            <div class="text-success" style="font-size:.7rem;margin-top:.2rem;"><i class="fas fa-check-circle"></i> Foto sudah ada (opsional ganti)</div>
+                                        @endif
+                                    </div>
                                 </div>
                                 <div class="col-12 col-sm-4 photo-field">
                                     <label>Foto Odometer <span class="text-danger">*</span></label>
                                     <input type="file" class="form-control form-control-sm @error("kondisi.{$kid}.foto_msk_3") is-invalid @enderror"
                                         name="kondisi[{{ $kid }}][foto_msk_3]" accept="image/*" capture="camera"
+                                        data-preview="preview_foto_msk_3_{{ $slug }}"
                                         {{ ($existingKondisi && $existingKondisi->foto_msk_3) ? '' : 'required' }}>
                                     @error("kondisi.{$kid}.foto_msk_3")<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
-                                    @if($existingKondisi && $existingKondisi->foto_msk_3)
-                                        <div class="text-success" style="font-size:.7rem;margin-top:.2rem;"><i class="fas fa-check-circle"></i> Foto sudah ada (opsional ganti)</div>
-                                    @endif
+                                    <div id="preview_foto_msk_3_{{ $slug }}" class="photo-preview-box">
+                                        @if($existingKondisi && $existingKondisi->foto_msk_3)
+                                            <img src="{{ asset('storage/'.$existingKondisi->foto_msk_3) }}" alt="Foto tersimpan" class="photo-preview-img">
+                                            <div class="text-success" style="font-size:.7rem;margin-top:.2rem;"><i class="fas fa-check-circle"></i> Foto sudah ada (opsional ganti)</div>
+                                        @endif
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -660,31 +738,43 @@
                                     <label>Foto Kendaraan <span class="text-danger">*</span></label>
                                     <input type="file" class="form-control form-control-sm @error("kondisi.{$kid}.foto_plg_1") is-invalid @enderror"
                                         name="kondisi[{{ $kid }}][foto_plg_1]" accept="image/*" capture="camera"
+                                        data-preview="preview_foto_plg_1_{{ $slug }}"
                                         {{ ($existingKondisi && $existingKondisi->foto_plg_1) ? '' : 'required' }}>
                                     @error("kondisi.{$kid}.foto_plg_1")<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
-                                    @if($existingKondisi && $existingKondisi->foto_plg_1)
-                                        <div class="text-success" style="font-size:.7rem;margin-top:.2rem;"><i class="fas fa-check-circle"></i> Foto sudah ada (opsional ganti)</div>
-                                    @endif
+                                    <div id="preview_foto_plg_1_{{ $slug }}" class="photo-preview-box">
+                                        @if($existingKondisi && $existingKondisi->foto_plg_1)
+                                            <img src="{{ asset('storage/'.$existingKondisi->foto_plg_1) }}" alt="Foto tersimpan" class="photo-preview-img">
+                                            <div class="text-success" style="font-size:.7rem;margin-top:.2rem;"><i class="fas fa-check-circle"></i> Foto sudah ada (opsional ganti)</div>
+                                        @endif
+                                    </div>
                                 </div>
                                 <div class="col-12 col-sm-4 photo-field">
                                     <label>Foto Saldo E-Toll <span class="text-danger">*</span></label>
                                     <input type="file" class="form-control form-control-sm @error("kondisi.{$kid}.foto_plg_2") is-invalid @enderror"
                                         name="kondisi[{{ $kid }}][foto_plg_2]" accept="image/*" capture="camera"
+                                        data-preview="preview_foto_plg_2_{{ $slug }}"
                                         {{ ($existingKondisi && $existingKondisi->foto_plg_2) ? '' : 'required' }}>
                                     @error("kondisi.{$kid}.foto_plg_2")<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
-                                    @if($existingKondisi && $existingKondisi->foto_plg_2)
-                                        <div class="text-success" style="font-size:.7rem;margin-top:.2rem;"><i class="fas fa-check-circle"></i> Foto sudah ada (opsional ganti)</div>
-                                    @endif
+                                    <div id="preview_foto_plg_2_{{ $slug }}" class="photo-preview-box">
+                                        @if($existingKondisi && $existingKondisi->foto_plg_2)
+                                            <img src="{{ asset('storage/'.$existingKondisi->foto_plg_2) }}" alt="Foto tersimpan" class="photo-preview-img">
+                                            <div class="text-success" style="font-size:.7rem;margin-top:.2rem;"><i class="fas fa-check-circle"></i> Foto sudah ada (opsional ganti)</div>
+                                        @endif
+                                    </div>
                                 </div>
                                 <div class="col-12 col-sm-4 photo-field">
                                     <label>Foto Odometer <span class="text-danger">*</span></label>
                                     <input type="file" class="form-control form-control-sm @error("kondisi.{$kid}.foto_plg_3") is-invalid @enderror"
                                         name="kondisi[{{ $kid }}][foto_plg_3]" accept="image/*" capture="camera"
+                                        data-preview="preview_foto_plg_3_{{ $slug }}"
                                         {{ ($existingKondisi && $existingKondisi->foto_plg_3) ? '' : 'required' }}>
                                     @error("kondisi.{$kid}.foto_plg_3")<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
-                                    @if($existingKondisi && $existingKondisi->foto_plg_3)
-                                        <div class="text-success" style="font-size:.7rem;margin-top:.2rem;"><i class="fas fa-check-circle"></i> Foto sudah ada (opsional ganti)</div>
-                                    @endif
+                                    <div id="preview_foto_plg_3_{{ $slug }}" class="photo-preview-box">
+                                        @if($existingKondisi && $existingKondisi->foto_plg_3)
+                                            <img src="{{ asset('storage/'.$existingKondisi->foto_plg_3) }}" alt="Foto tersimpan" class="photo-preview-img">
+                                            <div class="text-success" style="font-size:.7rem;margin-top:.2rem;"><i class="fas fa-check-circle"></i> Foto sudah ada (opsional ganti)</div>
+                                        @endif
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -706,16 +796,75 @@
             <a href="{{ route('pekerjaan.show', $pekerjaan->id) }}" class="btn btn-light border btn-cancel">
                 <i class="fas fa-arrow-left me-1"></i> Kembali
             </a>
-            <button type="submit" class="btn btn-success btn-submit">
+            <button type="submit" name="action" value="draft" formnovalidate class="btn btn-draft">
+                <i class="fas fa-save me-1"></i> Simpan Sementara
+            </button>
+            <button type="submit" name="action" value="selesai" class="btn btn-success btn-submit">
                 <i class="fas fa-check-circle me-1"></i> Selesaikan Pekerjaan
             </button>
         </div>
     </form>
+
+    {{-- Modal preview foto (dipakai bersama oleh semua thumbnail foto) --}}
+    <div class="modal fade" id="fotoPreviewModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content bg-transparent border-0">
+                <div class="modal-body p-0 text-center position-relative">
+                    <button type="button" class="btn-close btn-close-white foto-preview-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    <img id="fotoPreviewModalImg" src="" alt="Preview foto" class="img-fluid rounded">
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
 @endsection
 
 @push('scripts')
 <script>
+/* ================================================================
+   Preview foto dokumentasi — begitu driver memilih file baru, langsung
+   ditampilkan sebagai thumbnail (menggantikan foto tersimpan sebelumnya
+   kalau ada), tanpa perlu submit dulu.
+   ================================================================ */
+document.addEventListener('change', function (e) {
+    const input = e.target;
+    if (!(input.matches('input[type="file"][data-preview]'))) return;
+
+    const box = document.getElementById(input.dataset.preview);
+    if (!box) return;
+
+    const file = input.files && input.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = function (ev) {
+        box.innerHTML =
+            '<img src="' + ev.target.result + '" alt="Preview foto baru" class="photo-preview-img">' +
+            '<div class="text-primary" style="font-size:.7rem;margin-top:.2rem;">' +
+            '<i class="fas fa-image"></i> Foto baru dipilih (belum disimpan)</div>';
+    };
+    reader.readAsDataURL(file);
+});
+
+/* ================================================================
+   Lightbox sederhana untuk foto preview — supaya saat diakses dari HP
+   (kamera langsung penuh layar), foto bisa dilihat besar lewat modal
+   yang gampang ditutup, bukan buka tab baru.
+   ================================================================ */
+document.addEventListener('click', function (e) {
+    const img = e.target.closest('.photo-preview-box img');
+    if (!img) return;
+
+    const modalImg = document.getElementById('fotoPreviewModalImg');
+    if (!modalImg) return;
+
+    modalImg.src = img.src;
+
+    const modalEl = document.getElementById('fotoPreviewModal');
+    const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+    modal.show();
+});
+
 /* ================================================================
    BBM Gauge Widget — mendukung banyak instance per halaman
    Setiap instance dibuat via: new BBMGauge(slug, jenis, kapasitas)
@@ -1081,14 +1230,33 @@ $(document).ready(function() {
         });
     });
 
-    // Format Rupiah (ribuan) untuk input Saldo E-Toll & Saldo Kas
-    function formatRupiah(el) {
+    // Format Rupiah (titik ribuan) untuk input Saldo E-Toll & Saldo Kas —
+    // dipakai lagi supaya nilainya gampang dibaca (mis. "200.000"), dengan
+    // label "Rp" di depan input supaya titik itu jelas maksudnya pemisah
+    // ribuan, bukan koma desimal.
+    //
+    // Dipisah jadi 2 fungsi karena sumber nilainya beda bentuk:
+    // - formatRupiahDisplay: dipakai SEKALI saat halaman dimuat, untuk nilai
+    //   mentah dari database (kolom decimal, misal "200000.00") atau dari
+    //   old(). parseFloat() membaca titik di situ sebagai desimal yang
+    //   sesungguhnya (lalu dibulatkan), BUKAN ikut digabung sebagai digit —
+    //   kalau strip-semua-non-digit kayak versi lama, "200000.00" malah
+    //   kebaca "20000000" (nilainya melonjak sendiri padahal user tidak
+    //   mengubah field ini sama sekali).
+    // - formatRupiahInput: dipakai tiap kali user mengetik — di sini aman
+    //   strip semua karakter non-digit karena inputnya murni angka berjalan,
+    //   tidak ada titik desimal dari database.
+    function formatRupiahDisplay(el) {
+        const num = parseFloat(el.value);
+        el.value = (!isNaN(num)) ? new Intl.NumberFormat('id-ID').format(Math.round(num)) : '';
+    }
+    function formatRupiahInput(el) {
         const digits = (el.value || '').replace(/\D/g, '');
         el.value = digits ? new Intl.NumberFormat('id-ID').format(parseInt(digits, 10)) : '';
     }
     document.querySelectorAll('.rupiah-input').forEach(function (el) {
-        formatRupiah(el); // format nilai old() kalau ada (misal setelah validasi gagal)
-        el.addEventListener('input', function () { formatRupiah(el); });
+        formatRupiahDisplay(el); // format nilai awal (dari DB atau old())
+        el.addEventListener('input', function () { formatRupiahInput(el); });
     });
     // Sebelum form dikirim, balikkan ke angka polos (tanpa titik ribuan)
     document.querySelector('form')?.addEventListener('submit', function () {
@@ -1107,6 +1275,42 @@ $(document).ready(function() {
             invalidOdo.focus();
         }
     });
+
+    // Countdown 2 hari batas edit laporan & data kendaraan (chip di header)
+    (function () {
+        function renderCountdowns() {
+            document.querySelectorAll('.countdown-badge').forEach(function (el) {
+                var deadline = new Date(el.getAttribute('data-deadline')).getTime();
+                var diff = deadline - Date.now();
+
+                if (diff <= 0) {
+                    el.innerHTML = '<i class="fas fa-lock me-1"></i>Lewat Tempo';
+                    el.classList.remove('chip-warning');
+                    el.classList.add('chip-danger');
+                    return;
+                }
+
+                var d = Math.floor(diff / 86400000);
+                var h = Math.floor((diff % 86400000) / 3600000);
+                var m = Math.floor((diff % 3600000) / 60000);
+                var s = Math.floor((diff % 60000) / 1000);
+
+                var label = '<i class="fas fa-hourglass-half me-1"></i>Sisa waktu edit: ';
+                if (d > 0) label += d + 'h ' + h + 'j';
+                else if (h > 0) label += h + 'j ' + m + 'm';
+                else label += m + 'm ' + s + 'd';
+
+                el.innerHTML = label;
+
+                if (diff < 6 * 3600000) {
+                    el.classList.remove('chip-warning');
+                    el.classList.add('chip-danger');
+                }
+            });
+        }
+        renderCountdowns();
+        setInterval(renderCountdowns, 1000);
+    })();
 });
 </script>
 @endpush

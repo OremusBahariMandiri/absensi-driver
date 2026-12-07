@@ -127,7 +127,7 @@
                                 <input class="form-check-input" type="checkbox" name="hari_berlaku[]"
                                     id="hari_libur" value="libur"
                                     {{ in_array('libur', $hariBerlaku) ? 'checked' : '' }}>
-                                <label class="form-check-label fw-semibold text-warning" for="hari_libur">Hari Libur</label>
+                                <label class="form-check-label fw-semibold text-danger" for="hari_libur">Hari Libur Nasional</label>
                             </div>
                         </div>
                         <div class="form-text">Centang hari-hari yang berlaku untuk jenis lembur ini. Khusus Jalan Dinas, centang "Hari Libur" supaya berlaku di hari libur apa pun (tidak terikat hari tertentu).</div>

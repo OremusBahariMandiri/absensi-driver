@@ -23,6 +23,14 @@ class HomeController extends Controller
      */
     public function index()
     {
+        // Driver tidak punya halaman "home" sendiri — selalu arahkan ke
+        // Dashboard Driver supaya tidak ambigu (sebelumnya driver kadang bisa
+        // "nyasar" ke sini lewat redirect generic seperti RedirectIfAuthenticated,
+        // ForcePasswordController, atau CheckUserAccess).
+        if (auth()->user()->isDriver()) {
+            return redirect()->route('dashboarddriver');
+        }
+
         return view('home');
     }
 }

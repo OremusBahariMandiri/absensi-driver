@@ -14,14 +14,52 @@
                 </ol>
             </nav>
         </div>
-        @if (auth()->user()->isDriver())
-            <a href="{{ route('absensi.create') }}"
-                class="ad-cta {{ $activeAbsensi ? 'ad-cta-danger' : 'ad-cta-success' }}">
-                <i class="fas {{ $activeAbsensi ? 'fa-sign-out-alt' : 'fa-sign-in-alt' }}"></i>
-                <span>{{ $activeAbsensi ? 'Absen Pulang' : 'Absensi Hari Ini' }}</span>
-            </a>
-        @endif
     </div>
+
+    {{-- ===== Aksi Hari Ini: Checkin & Izin Tidak Masuk (terpisah dari header) ===== --}}
+    @if (auth()->user()->isDriver())
+        <div class="ad-action-row mb-3">
+            <div class="ad-action-col">
+                <a href="{{ route('absensi.create') }}"
+                    class="ad-cta ad-cta-block {{ $activeAbsensi ? 'ad-cta-danger' : 'ad-cta-success' }}">
+                    <i class="fas {{ $activeAbsensi ? 'fa-sign-out-alt' : 'fa-sign-in-alt' }}"></i>
+                    <span>{{ $activeAbsensi ? 'Absen Pulang' : 'Absensi Hari Ini' }}</span>
+                </a>
+            </div>
+            <div class="ad-action-col">
+                <button type="button" class="ad-cta ad-cta-block ad-cta-outline" data-bs-toggle="modal" data-bs-target="#izinTidakMasukModal">
+                    <i class="fas fa-file-signature"></i>
+                    <span>Izin Tidak Masuk</span>
+                </button>
+            </div>
+        </div>
+
+        {{-- ===== Modal Izin Tidak Masuk (hanya butuh alasan) ===== --}}
+        <div class="modal fade" id="izinTidakMasukModal" tabindex="-1" aria-labelledby="izinTidakMasukModalLabel" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <form action="{{ route('izin.store') }}" method="POST">
+                        @csrf
+                        <div class="modal-header">
+                            <h5 class="modal-title" id="izinTidakMasukModalLabel">Izin Tidak Masuk</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body">
+                            <label for="alasanIzin" class="form-label">Alasan</label>
+                            <textarea name="alasan" id="alasanIzin" class="form-control" rows="4" placeholder="Tuliskan alasan tidak masuk hari ini..." required>{{ old('alasan') }}</textarea>
+                            @error('alasan')
+                                <div class="text-danger small mt-1">{{ $message }}</div>
+                            @enderror
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button>
+                            <button type="submit" class="btn btn-danger">Kirim Izin</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    @endif
 
     {{-- ===== Alerts ===== --}}
     @if (session('success'))
@@ -60,10 +98,12 @@
 
     {{-- ===== Status Hari Ini ===== --}}
     @if (auth()->user()->isDriver())
-        <div class="ad-status-card {{ $activeAbsensi ? 'is-active' : ($semuaPerluLaporan->isEmpty() ? 'is-idle' : ($adaYangTerlambat ? 'is-danger' : 'is-warning')) }}">
+        <div class="ad-status-card {{ $activeAbsensi ? 'is-active' : ($izinHariIni ? 'is-izin' : ($semuaPerluLaporan->isEmpty() ? 'is-idle' : ($adaYangTerlambat ? 'is-danger' : 'is-warning'))) }}">
             <div class="ad-status-icon">
                 @if($activeAbsensi)
                     <i class="fas fa-bolt"></i>
+                @elseif($izinHariIni)
+                    <i class="fas fa-file-signature"></i>
                 @elseif($semuaPerluLaporan->isNotEmpty())
                     <i class="fas fa-hourglass-half"></i>
                 @else
@@ -80,6 +120,11 @@
                         Boleh absen pulang kapan saja — laporan kegiatan bisa dilengkapi maksimal
                         <strong>2 hari</strong> setelahnya.
                     </div>
+                @elseif ($izinHariIni)
+                    <div class="ad-status-title">Izin tidak masuk hari ini</div>
+                    <div class="ad-status-sub">
+                        Alasan: {{ $izinHariIni->alasan }}
+                    </div>
                 @elseif ($semuaPerluLaporan->isNotEmpty())
                     <div class="ad-status-title">
                         {{ $adaYangTerlambat ? 'Ada laporan yang sudah lewat tempo' : 'Laporan kegiatan belum lengkap' }}
@@ -92,7 +137,11 @@
                     <div class="ad-status-sub">Tap "Absensi Hari Ini" untuk absen berangkat.</div>
                 @endif
             </div>
-            @if ($semuaPerluLaporan->isNotEmpty() && !$activeAbsensi)
+            @if ($izinHariIni && !$activeAbsensi)
+                <div class="ad-status-chip">
+                    <span class="chip chip-orange chip-lg">Izin</span>
+                </div>
+            @elseif ($semuaPerluLaporan->isNotEmpty() && !$activeAbsensi)
                 <div class="ad-status-chip">
                     @if($adaYangTerlambat)
                         <span class="chip chip-danger chip-lg">Lewat Tempo</span>
@@ -133,6 +182,9 @@
                         @if ($perlu->is_tambahan)
                             <span class="chip chip-orange chip-sm"><i class="fas fa-sign-in-alt me-1"></i>Absensi Tambahan</span>
                         @endif
+                        @if ($perlu->is_hari_libur_nasional)
+                            <span class="chip chip-danger chip-sm"><i class="fas fa-flag me-1"></i>Libur Nasional</span>
+                        @endif
                         &middot;
                         @if(!$perlu->wktu_sel_abs)
                             <span class="chip chip-warning">Aktif</span>
@@ -158,11 +210,6 @@
     <div class="ad-section">
         <div class="ad-section-header">
             <h2><i class="fas fa-history me-2"></i>Riwayat Absensi</h2>
-            @if(auth()->user()->isSuperAdmin() || auth()->user()->hasAccess('absensi-report'))
-            <a href="{{ route('absensi.report') }}" class="ad-link-btn ad-link-btn-soft">
-                <i class="fas fa-file-alt me-1"></i> Laporan
-            </a>
-            @endif
         </div>
 
         <div class="ad-toolbar">
@@ -195,6 +242,9 @@
                             @if ($absensi->is_tambahan)
                                 <span class="chip chip-orange chip-sm"><i class="fas fa-sign-in-alt me-1"></i>Absensi Tambahan</span>
                             @endif
+                            @if ($absensi->is_hari_libur_nasional)
+                                <span class="chip chip-danger chip-sm"><i class="fas fa-flag me-1"></i>Libur Nasional</span>
+                            @endif
                         </div>
                         <div class="ad-item-driver">{{ $absensi->user->nama_kry }}</div>
                         <div class="ad-item-times">
@@ -220,10 +270,27 @@
                         </div>
                     </div>
 
+                    @php
+                        $itemLaporan      = $absensi->laporanHarian;
+                        $itemIsOwner      = $absensi->id_kode_a01 === auth()->user()->id_kode;
+                        $itemIsAdmin      = in_array(auth()->user()->role, ['admin', 'superadmin']);
+                        $itemCanManageKeg = $itemIsOwner || $itemIsAdmin;
+                        $itemTerlambatKeg = !$itemIsAdmin && $absensi->status_laporan === 'terlambat';
+                    @endphp
                     <div class="ad-item-actions">
                         <a href="{{ route('absensi.show', $absensi->id) }}" class="ad-icon-btn" title="Lihat Detail">
                             <i class="fas fa-eye"></i>
                         </a>
+                        @if($itemLaporan)
+                            <a href="{{ route('pekerjaan.show', $itemLaporan->id) }}" class="ad-icon-btn ad-icon-btn-success"
+                               title="{{ $absensi->boleh_edit_laporan ? 'Kelola Laporan' : 'Lihat Laporan' }}">
+                                <i class="fas fa-clipboard-list"></i>
+                            </a>
+                        @elseif($itemCanManageKeg && !$itemTerlambatKeg)
+                            <a href="{{ route('pekerjaan.create') }}" class="ad-icon-btn ad-icon-btn-success" title="Buka Laporan">
+                                <i class="fas fa-clipboard-list"></i>
+                            </a>
+                        @endif
                         @if(auth()->user()->id_kode === $absensi->id_kode_a01 || in_array(auth()->user()->role, ['admin', 'superadmin']))
                             <a href="{{ route('absensi.edit', $absensi->id) }}" class="ad-icon-btn" title="Edit">
                                 <i class="fas fa-pen"></i>
@@ -251,10 +318,6 @@
 
         <div class="text-center mt-3" id="loadMoreWrap">
             <button id="loadMore" class="ad-link-btn ad-link-btn-soft">Tampilkan Lebih Banyak</button>
-        </div>
-        <div class="ad-empty d-none" id="noResult">
-            <i class="fas fa-search"></i>
-            <p>Tidak ada data yang cocok.</p>
         </div>
     </div>
 
@@ -287,12 +350,25 @@
         padding: .7rem 1.25rem; border-radius: 999px; font-weight: 600; font-size: .95rem;
         color: #fff; text-decoration: none; box-shadow: 0 6px 16px rgba(0,0,0,.12);
         transition: transform .15s ease, box-shadow .15s ease;
-        width: 100%; max-width: 320px; justify-content: center;
+        width: 100%; max-width: 320px; justify-content: center; border: none; cursor: pointer;
     }
     .ad-cta:hover { transform: translateY(-1px); color: #fff; }
     .ad-cta-success { background: linear-gradient(135deg, #22c55e, #16a34a); }
     .ad-cta-danger  { background: linear-gradient(135deg, #f87171, #dc2626); }
+    .ad-cta-outline {
+        background: #fff; color: #dc2626; border: 1px solid #fca5a5; box-shadow: none;
+    }
+    .ad-cta-outline:hover { color: #dc2626; background: #fef2f2; }
     @media (min-width: 768px) { .ad-cta { width: auto; } }
+
+    /* Section baru: Checkin & Izin Tidak Masuk, berdampingan */
+    .ad-action-row {
+        display: flex; flex-wrap: wrap; gap: .75rem;
+        background: #fff; border-radius: 18px; padding: 1.1rem 1.25rem;
+        box-shadow: 0 2px 10px rgba(17,24,39,.06); border: 1px solid var(--border-color, #e5e7eb);
+    }
+    .ad-action-col { flex: 1 1 220px; display: flex; }
+    .ad-cta-block { width: 100%; max-width: none; }
 
     .ad-alert { border-radius: 14px; border: none; }
 
@@ -307,6 +383,7 @@
         content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px;
     }
     .ad-status-card.is-idle::before   { background: #cbd5e1; }
+    .ad-status-card.is-izin::before   { background: #c2410c; }
     .ad-status-card.is-active::before { background: #2563eb; }
     .ad-status-card.is-warning::before{ background: #f59e0b; }
     .ad-status-card.is-danger::before { background: #dc2626; }
@@ -319,6 +396,7 @@
     .ad-status-card.is-warning .ad-status-icon { background: #fef3c7; color: #b45309; }
     .ad-status-card.is-danger .ad-status-icon  { background: #fee2e2; color: #b91c1c; }
     .ad-status-card.is-idle .ad-status-icon    { background: #f1f5f9; color: #64748b; }
+    .ad-status-card.is-izin .ad-status-icon    { background: #ffedd5; color: #c2410c; }
 
     .ad-status-body { flex: 1; min-width: 0; }
     .ad-status-title { font-weight: 700; font-size: 1.02rem; color: var(--text-dark, #1f2937); }
@@ -403,13 +481,18 @@
     .ad-item-jobs { font-size: .78rem; color: var(--text-light, #6b7280); }
     .ad-item-laporan { margin-top: 6px; }
 
-    .ad-item-actions { display: flex; flex-direction: column; gap: .4rem; flex-shrink: 0; }
+    .ad-item-actions {
+        display: grid; grid-template-columns: repeat(2, 34px); grid-auto-flow: row;
+        gap: .4rem; flex-shrink: 0; align-content: start;
+    }
+    .ad-item-actions form { display: contents; }
     .ad-icon-btn {
         width: 34px; height: 34px; display: flex; align-items: center; justify-content: center;
         border-radius: 10px; background: var(--light-blue, #eff6ff); color: var(--primary-blue, #2563eb);
         border: none; text-decoration: none; font-size: .85rem; cursor: pointer;
     }
     .ad-icon-btn-danger { background: #fee2e2; color: #b91c1c; }
+    .ad-icon-btn-success { background: #dcfce7; color: #15803d; }
 
     .ad-empty { text-align: center; padding: 2.5rem 1rem; color: var(--text-light, #6b7280); }
     .ad-empty i { font-size: 2rem; opacity: .35; margin-bottom: .6rem; display: block; }

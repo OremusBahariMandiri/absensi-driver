@@ -134,9 +134,15 @@
                             <td>{{ $layananAbsensi ?: '-' }}</td>
                             <td class="text-center">{{ $absensi->pekerjaanDriver->count() }}</td>
                             <td class="text-center">
-                                <a href="{{ route('absensi.show', $absensi->id) }}" class="btn btn-info btn-sm">
+                                <a href="{{ route('absensi.show', $absensi->id) }}" class="btn btn-info btn-sm" title="Lihat Detail">
                                     <i class="fas fa-eye"></i>
                                 </a>
+                                @php $reportLaporan = $absensi->pekerjaanDriver->first(); @endphp
+                                @if($reportLaporan)
+                                    <a href="{{ route('pekerjaan.show', $reportLaporan->id) }}" class="btn btn-success btn-sm" title="Kelola Laporan">
+                                        <i class="fas fa-clipboard-list"></i>
+                                    </a>
+                                @endif
                             </td>
                         </tr>
                         @empty

@@ -95,6 +95,8 @@
     .row-libur td { color: #92400e; }
     .row-kosong td { color: #9ca3af; }
     .row-lembur-libur { background: #fefce8; }
+    .row-libur-nasional { background: #dcfce7; }
+    .row-libur-nasional td { color: #15803d; }
     .col-efektif { background: rgba(16,185,129,.05); }
     .col-lembur  { background: rgba(245,158,11,.05); }
     .tbl-presensi tfoot td { padding: 7px 6px; font-weight: 700; border: 1px solid #d1d5db; background: #f1f5f9; text-align: center; }
@@ -288,7 +290,9 @@
             @php
                 $splitBaris = $row['has_absensi']; // selalu tampilkan Absensi & Kegiatan kalau ada datanya
                 $rowClass = '';
-                if (!$row['is_hari_kerja'] && !$row['has_absensi']) {
+                if (!empty($row['is_hari_libur_nasional'])) {
+                    $rowClass = 'row-libur-nasional';
+                } elseif (!$row['is_hari_kerja'] && !$row['has_absensi']) {
                     $rowClass = 'row-libur';
                 } elseif (!$row['is_hari_kerja'] && $row['has_absensi']) {
                     $rowClass = 'row-lembur-libur';

@@ -12,7 +12,10 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule): void
     {
-        // $schedule->command('inspire')->hourly();
+        // Jalan tiap menit supaya presisi ke jam yang diatur di menu
+        // Developer > Notifikasi Absensi (command ini sendiri yang mengecek
+        // apakah jam sekarang cocok dengan jam peringatan sebelum kirim apa pun).
+        $schedule->command('absensi:kirim-notifikasi')->everyMinute()->withoutOverlapping();
     }
 
     /**

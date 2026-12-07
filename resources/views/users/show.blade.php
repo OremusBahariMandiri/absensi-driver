@@ -37,6 +37,10 @@
                             <th>Wilayah Kerja</th>
                             <td>{{ $user->wilker_kry }}</td>
                         </tr>
+                        <tr>
+                            <th>Email</th>
+                            <td>{{ $user->email ?: '-' }}</td>
+                        </tr>
 
                         <tr>
                             <th>Jam Kerja</th>

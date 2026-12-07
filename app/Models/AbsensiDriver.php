@@ -22,14 +22,16 @@ class AbsensiDriver extends Model
         'lat_sel_abs',
         'lng_sel_abs',
         'is_tambahan',
+        'is_hari_libur_nasional',
         'created_by',
         'updated_by',
     ];
 
     protected $casts = [
-        'wktu_mul_abs' => 'datetime',
-        'wktu_sel_abs' => 'datetime',
-        'is_tambahan'  => 'boolean',
+        'wktu_mul_abs'           => 'datetime',
+        'wktu_sel_abs'           => 'datetime',
+        'is_tambahan'            => 'boolean',
+        'is_hari_libur_nasional' => 'boolean',
     ];
 
     /**
