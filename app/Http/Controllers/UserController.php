@@ -77,6 +77,7 @@ class UserController extends Controller
         $request->validate([
             'nrk_kry' => 'required|unique:a01_dm_user,nrk_kry',
             'nama_kry' => 'required|string|max:100',
+            'email' => 'nullable|email|max:100|unique:a01_dm_user,email',
             'departemen_kry' => 'required|string|max:50',
             'jabatan_kry' => 'required|string|max:50',
             'wilker_kry' => 'required|string|max:50',
@@ -92,6 +93,7 @@ class UserController extends Controller
         $user->id_kode = $this->generateIdKode();
         $user->nrk_kry = $request->nrk_kry;
         $user->nama_kry = $request->nama_kry;
+        $user->email = $request->email ?: null;
         $user->departemen_kry = $request->departemen_kry;
         $user->jabatan_kry = $request->jabatan_kry;
         $user->wilker_kry = $request->wilker_kry;
@@ -147,6 +149,7 @@ class UserController extends Controller
         $request->validate([
             'nrk_kry' => ['required', Rule::unique('a01_dm_user', 'nrk_kry')->ignore($user->id_kode, 'id_kode')],
             'nama_kry' => 'required|string|max:100',
+            'email' => ['nullable', 'email', 'max:100', Rule::unique('a01_dm_user', 'email')->ignore($user->id_kode, 'id_kode')],
             'departemen_kry' => 'required|string|max:50',
             'jabatan_kry' => 'required|string|max:50',
             'wilker_kry' => 'required|string|max:50',
@@ -160,6 +163,7 @@ class UserController extends Controller
 
         $user->nrk_kry = $request->nrk_kry;
         $user->nama_kry = $request->nama_kry;
+        $user->email = $request->email ?: null;
         $user->departemen_kry = $request->departemen_kry;
         $user->jabatan_kry = $request->jabatan_kry;
         $user->wilker_kry = $request->wilker_kry;

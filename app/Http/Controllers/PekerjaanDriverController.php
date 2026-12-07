@@ -232,31 +232,44 @@ class PekerjaanDriverController extends Controller
         }
 
         $request->validate([
-            'id_kode_a03'  => 'required',
-            'id_kode_a04'  => 'required',
-            'ket_kegiatan' => 'required',
+            'id_kode_a03'   => 'required',
+            'id_kode_a04'   => 'required|array|min:1',
+            'id_kode_a04.*' => 'required|string',
+            'ket_kegiatan'  => 'required',
         ], [
             'id_kode_a03.required'  => 'Kendaraan harus dipilih',
-            'id_kode_a04.required'  => 'Layanan harus dipilih',
+            'id_kode_a04.required'  => 'Minimal 1 layanan harus dipilih',
             'ket_kegiatan.required' => 'Keterangan harus diisi',
         ]);
 
         $urutan = $pekerjaan->kegiatan()->max('urutan') + 1;
-        $idKode = $this->generateId('B03', 'b03_dm_kegiatan_pekerjaan');
 
-        KegiatanPekerjaan::create([
-            'id_kode'        => $idKode,
-            'id_kode_b02'    => $pekerjaan->id_kode,
-            'id_kode_a03'    => $request->id_kode_a03,
-            'id_kode_a04'    => $request->id_kode_a04,
-            'ket_kegiatan'   => $request->ket_kegiatan,
-            'is_jalan_dinas' => $request->boolean('is_jalan_dinas'),
-            'urutan'         => $urutan,
-            'created_by'     => $user->id_kode,
-        ]);
+        // Satu kendaraan + keterangan bisa dipakai untuk beberapa layanan
+        // sekaligus — tiap layanan yang dipilih dicatat sebagai 1 baris
+        // kegiatan tersendiri (skema data tetap 1 layanan per baris), supaya
+        // tetap kompatibel dengan laporan/rekap yang sudah ada.
+        foreach ($request->id_kode_a04 as $idLayanan) {
+            $idKode = $this->generateId('B03', 'b03_dm_kegiatan_pekerjaan');
+
+            KegiatanPekerjaan::create([
+                'id_kode'        => $idKode,
+                'id_kode_b02'    => $pekerjaan->id_kode,
+                'id_kode_a03'    => $request->id_kode_a03,
+                'id_kode_a04'    => $idLayanan,
+                'ket_kegiatan'   => $request->ket_kegiatan,
+                'is_jalan_dinas' => $request->boolean('is_jalan_dinas'),
+                'urutan'         => $urutan++,
+                'created_by'     => $user->id_kode,
+            ]);
+        }
+
+        $jumlahLayanan = count($request->id_kode_a04);
+        $pesan = $jumlahLayanan > 1
+            ? "Kegiatan berhasil ditambahkan ({$jumlahLayanan} layanan)."
+            : 'Kegiatan berhasil ditambahkan.';
 
         return $this->redirectToLaporan($pekerjaan->id)
-            ->with('success', 'Kegiatan berhasil ditambahkan.');
+            ->with('success', $pesan);
     }
 
     // ─── KEGIATAN: DESTROY ───────────────────────────────────────────────────
@@ -303,6 +316,104 @@ class PekerjaanDriverController extends Controller
 
         return $this->redirectToLaporan($pekerjaan->id)
             ->with('success', 'Kegiatan berhasil diperbarui.');
+    }
+
+    /**
+     * Mengubah SATU GRUP kegiatan sekaligus (semua baris kegiatan untuk 1
+     * kendaraan dalam laporan ini) — dipakai oleh tombol "Edit" yang sudah
+     * di-merge per kendaraan di halaman laporan (bukan per baris layanan
+     * lagi). Baris lama grup ini dihapus lalu dibuat ulang sesuai layanan
+     * yang dipilih di form, supaya skemanya tetap konsisten dengan
+     * storeKegiatan() (1 baris = 1 layanan).
+     */
+    public function updateKegiatanGroup(Request $request, $id, $vehicleId)
+    {
+        $user = Auth::user();
+        $pekerjaan = PekerjaanDriver::with('absensiDriver')->findOrFail($id);
+        $isAdmin = in_array($user->role, ['admin', 'superadmin']);
+
+        if (!$isAdmin && $pekerjaan->absensiDriver->id_kode_a01 !== $user->id_kode) {
+            return $this->redirectToLaporan($pekerjaan->id)
+                ->with('error', 'Anda tidak memiliki akses.');
+        }
+        if (!$isAdmin && !$pekerjaan->absensiDriver->boleh_edit_laporan) {
+            return $this->redirectToLaporan($pekerjaan->id)
+                ->with('error', 'Batas waktu mengubah laporan ini sudah lewat (lebih dari ' . \App\Models\AbsensiDriver::TEMPO_LAPORAN_HARI . ' hari sejak absen pulang). Hubungi admin.');
+        }
+
+        $existingGroup = $pekerjaan->kegiatan()->where('id_kode_a03', $vehicleId)->get();
+        if ($existingGroup->isEmpty()) {
+            return $this->redirectToLaporan($pekerjaan->id)
+                ->with('error', 'Data kegiatan kendaraan tersebut tidak ditemukan.');
+        }
+
+        $request->validate([
+            'id_kode_a03'   => 'required',
+            'id_kode_a04'   => 'required|array|min:1',
+            'id_kode_a04.*' => 'required|string',
+            'ket_kegiatan'  => 'required',
+        ], [
+            'id_kode_a03.required'  => 'Kendaraan harus dipilih',
+            'id_kode_a04.required'  => 'Minimal 1 layanan harus dipilih',
+            'ket_kegiatan.required' => 'Keterangan harus diisi',
+        ]);
+
+        $urutan = $existingGroup->min('urutan') ?? ($pekerjaan->kegiatan()->max('urutan') + 1);
+        $isJalanDinas = $request->boolean('is_jalan_dinas');
+
+        foreach ($existingGroup as $lama) {
+            $lama->delete();
+        }
+
+        foreach ($request->id_kode_a04 as $idLayanan) {
+            KegiatanPekerjaan::create([
+                'id_kode'        => $this->generateId('B03', 'b03_dm_kegiatan_pekerjaan'),
+                'id_kode_b02'    => $pekerjaan->id_kode,
+                'id_kode_a03'    => $request->id_kode_a03,
+                'id_kode_a04'    => $idLayanan,
+                'ket_kegiatan'   => $request->ket_kegiatan,
+                'is_jalan_dinas' => $isJalanDinas,
+                'urutan'         => $urutan++,
+                'created_by'     => $user->id_kode,
+                'updated_by'     => $user->id_kode,
+            ]);
+        }
+
+        return $this->redirectToLaporan($pekerjaan->id)
+            ->with('success', 'Kegiatan berhasil diperbarui.');
+    }
+
+    /**
+     * Menghapus SATU GRUP kegiatan sekaligus (semua baris kegiatan untuk 1
+     * kendaraan). Driver pemilik laporan boleh menghapus kegiatannya sendiri
+     * selama masih dalam tempo edit (boleh_edit_laporan); admin/superadmin
+     * selalu boleh kapan saja.
+     */
+    public function destroyKegiatanGroup($id, $vehicleId)
+    {
+        $user = Auth::user();
+        $pekerjaan = PekerjaanDriver::with('absensiDriver')->findOrFail($id);
+        $isAdmin = in_array($user->role, ['admin', 'superadmin']);
+
+        if (!$isAdmin && $pekerjaan->absensiDriver->id_kode_a01 !== $user->id_kode) {
+            return $this->redirectToLaporan($pekerjaan->id)
+                ->with('error', 'Anda tidak memiliki akses.');
+        }
+        if (!$isAdmin && !$pekerjaan->absensiDriver->boleh_edit_laporan) {
+            return $this->redirectToLaporan($pekerjaan->id)
+                ->with('error', 'Batas waktu mengubah laporan ini sudah lewat (lebih dari ' . \App\Models\AbsensiDriver::TEMPO_LAPORAN_HARI . ' hari sejak absen pulang). Hubungi admin.');
+        }
+
+        $existingGroup = $pekerjaan->kegiatan()->where('id_kode_a03', $vehicleId)->get();
+        if ($existingGroup->isEmpty()) {
+            return $this->redirectToLaporan($pekerjaan->id)
+                ->with('error', 'Data kegiatan kendaraan tersebut tidak ditemukan.');
+        }
+
+        $pekerjaan->kegiatan()->where('id_kode_a03', $vehicleId)->delete();
+
+        return $this->redirectToLaporan($pekerjaan->id)
+            ->with('success', 'Kegiatan berhasil dihapus.');
     }
 
     /**
@@ -393,11 +504,39 @@ class PekerjaanDriverController extends Controller
             ->values();
         $kendaraanUnikIds = $kendaraanUnik->pluck('id_kode');
 
+        // Bersihkan nilai saldo E-Toll & Kas dari karakter non-digit (titik
+        // ribuan, "Rp", spasi, dll) SEBELUM divalidasi & disimpan — jadi apa
+        // pun yang berhasil ditampilkan di form (mis. "200.000" dari format
+        // rupiah di JS), yang tersimpan ke DB tetap angka penuh sesuai yang
+        // diketik user (200000), bukan terpotong di titik pertama. Ini
+        // sengaja tidak mengandalkan JS di sisi browser saja (bisa gagal
+        // jalan / di-skip), supaya aman walau JS tidak sempat membersihkan
+        // nilainya sebelum form dikirim.
+        $kondisiInput = $request->input('kondisi', []);
+        foreach ($kondisiInput as $kendId => $fields) {
+            if (!is_array($fields)) {
+                continue;
+            }
+            foreach (['saldo_awal_etoll', 'saldo_akhir_etoll', 'saldo_kas_awal', 'saldo_kas_akhir'] as $saldoField) {
+                if (array_key_exists($saldoField, $fields) && $fields[$saldoField] !== null && $fields[$saldoField] !== '') {
+                    $bersih = preg_replace('/\D/', '', (string) $fields[$saldoField]);
+                    $kondisiInput[$kendId][$saldoField] = $bersih === '' ? null : $bersih;
+                }
+            }
+        }
+        $request->merge(['kondisi' => $kondisiInput]);
+
         $fotoFields = ['foto_msk_1', 'foto_msk_2', 'foto_msk_3', 'foto_plg_1', 'foto_plg_2', 'foto_plg_3'];
         $fotoLabels = [
             'foto_msk_1' => 'Kendaraan (awal)', 'foto_msk_2' => 'Saldo E-Toll (awal)', 'foto_msk_3' => 'Odometer (awal)',
             'foto_plg_1' => 'Kendaraan (akhir)', 'foto_plg_2' => 'Saldo E-Toll (akhir)', 'foto_plg_3' => 'Odometer (akhir)',
         ];
+
+        // "Simpan Sementara" vs "Selesaikan Pekerjaan" — draft boleh menyimpan
+        // data yang belum lengkap (tidak semua field wajib), laporan TIDAK
+        // ditandai selesai (wktu_sel_keg tetap kosong) supaya driver bisa
+        // membuka kembali halaman ini nanti untuk melengkapi sisanya.
+        $isDraft = $request->input('action') === 'draft';
 
         // Validasi dinamis per kendaraan
         $rules   = [];
@@ -407,20 +546,24 @@ class PekerjaanDriverController extends Controller
             $digit  = $kend->digit_odometer;
             $existingKondisi = $pekerjaan->kondisiKendaraan->firstWhere('id_kode_a03', $kendId);
 
-            $kmRule = $digit
-                ? ['required', 'numeric', 'min:0', 'digits:' . $digit]
-                : ['required', 'numeric', 'min:0'];
+            $wajibAtauOpsional = $isDraft ? 'nullable' : 'required';
 
-            $rules["kondisi.{$kendId}.km_awal"]          = $kmRule;
-            $rules["kondisi.{$kendId}.km_akhir"]         = array_merge($kmRule, ['gte:kondisi.' . $kendId . '.km_awal']);
-            $rules["kondisi.{$kendId}.bbm_awal"]         = 'required|integer|min:0|max:100';
-            $rules["kondisi.{$kendId}.bbm_akhir"]        = 'required|integer|min:0|max:100';
-            $rules["kondisi.{$kendId}.saldo_awal_etoll"] = 'required|numeric|min:0';
-            $rules["kondisi.{$kendId}.saldo_akhir_etoll"]= 'required|numeric|min:0';
-            $rules["kondisi.{$kendId}.saldo_kas_awal"]   = 'nullable|numeric|min:0';
-            $rules["kondisi.{$kendId}.saldo_kas_akhir"]  = 'nullable|numeric|min:0';
-            $rules["kondisi.{$kendId}.kebersihan_awal"]  = 'required';
-            $rules["kondisi.{$kendId}.kebersihan_akhir"] = 'required';
+            $kmRule = $digit
+                ? [$wajibAtauOpsional, 'numeric', 'min:0', 'digits:' . $digit]
+                : [$wajibAtauOpsional, 'numeric', 'min:0'];
+
+            $rules["kondisi.{$kendId}.km_awal"]  = $kmRule;
+            $rules["kondisi.{$kendId}.km_akhir"] = $isDraft
+                ? $kmRule
+                : array_merge($kmRule, ['gte:kondisi.' . $kendId . '.km_awal']);
+            $rules["kondisi.{$kendId}.bbm_awal"]         = $wajibAtauOpsional . '|integer|min:0|max:100';
+            $rules["kondisi.{$kendId}.bbm_akhir"]        = $wajibAtauOpsional . '|integer|min:0|max:100';
+            $rules["kondisi.{$kendId}.saldo_awal_etoll"] = $wajibAtauOpsional . '|integer|min:0';
+            $rules["kondisi.{$kendId}.saldo_akhir_etoll"]= $wajibAtauOpsional . '|integer|min:0';
+            $rules["kondisi.{$kendId}.saldo_kas_awal"]   = 'nullable|integer|min:0';
+            $rules["kondisi.{$kendId}.saldo_kas_akhir"]  = 'nullable|integer|min:0';
+            $rules["kondisi.{$kendId}.kebersihan_awal"]  = $wajibAtauOpsional;
+            $rules["kondisi.{$kendId}.kebersihan_akhir"] = $wajibAtauOpsional;
 
             if ($digit) {
                 $messages["kondisi.{$kendId}.km_awal.digits"]  = "Odometer awal {$kend->nopol_kend} harus {$digit} digit.";
@@ -428,11 +571,13 @@ class PekerjaanDriverController extends Controller
             }
 
             // Dokumentasi foto wajib diisi per kendaraan — kecuali kalau foto
-            // tersebut sudah pernah di-upload sebelumnya (edit/ulang simpan).
+            // tersebut sudah pernah di-upload sebelumnya (edit/ulang simpan),
+            // atau kalau ini cuma "Simpan Sementara" (belum wajib lengkap).
             foreach ($fotoFields as $field) {
                 $sudahAda = $existingKondisi && !empty($existingKondisi->{$field});
-                $rules["kondisi.{$kendId}.{$field}"] = ($sudahAda ? 'nullable' : 'required') . '|image|mimes:jpeg,png,jpg|max:5120';
-                if (!$sudahAda) {
+                $wajibFoto = !$isDraft && !$sudahAda;
+                $rules["kondisi.{$kendId}.{$field}"] = ($wajibFoto ? 'required' : 'nullable') . '|image|mimes:jpeg,png,jpg|max:5120';
+                if ($wajibFoto) {
                     $messages["kondisi.{$kendId}.{$field}.required"] =
                         "Foto {$fotoLabels[$field]} untuk kendaraan {$kend->nopol_kend} wajib diisi.";
                 }
@@ -440,11 +585,19 @@ class PekerjaanDriverController extends Controller
         }
 
         // Validasi data laporan umum
-        $rules['wktu_sel_keg']     = 'required|date';
-        $rules['lok_sel_keg']      = 'nullable|string|max:255';
+        $rules['wktu_sel_keg']      = $isDraft ? 'nullable|date' : 'required|date';
+        $rules['lok_sel_keg']       = 'nullable|string|max:255';
         $rules['catatan_akhir_keg'] = 'nullable|string';
 
-        $request->validate($rules, $messages);
+        // "Simpan Sementara": semua validasi field DIMATIKAN total — apa pun
+        // yang sudah diisi driver (sebagian/tidak konsisten/format salah)
+        // tetap boleh disimpan apa adanya, supaya tidak ada kasus tersendat
+        // seperti validasi digit odometer dsb saat baru menyimpan sebagian
+        // data. Validasi lengkap hanya berlaku saat benar-benar "Selesaikan
+        // Pekerjaan".
+        if (!$isDraft) {
+            $request->validate($rules, $messages);
+        }
 
         DB::beginTransaction();
         try {
@@ -503,21 +656,35 @@ class PekerjaanDriverController extends Controller
                 }
             }
 
-            // Update laporan utama: selesai
-            $pekerjaan->update([
+            // Update laporan utama. Untuk "Simpan Sementara" (draft), wktu_sel_keg
+            // SENGAJA tidak disentuh sama sekali — supaya laporan tetap berstatus
+            // "belum selesai" dan driver bisa buka lagi halaman ini nanti untuk
+            // melanjutkan/melengkapi data.
+            $dataUpdate = [
                 'lok_sel_keg'       => $request->lok_sel_keg,
                 'catatan_akhir_keg' => $request->catatan_akhir_keg,
-                'wktu_sel_keg'      => $request->wktu_sel_keg,
                 'updated_by'        => $user->id_kode,
-            ]);
+            ];
+            if (!$isDraft) {
+                $dataUpdate['wktu_sel_keg'] = $request->wktu_sel_keg;
+            }
+            $pekerjaan->update($dataUpdate);
 
-            // Buat link publik (tanpa login) untuk dibagikan ke grup
-            $pekerjaan->ensureShareToken();
+            // Link publik (tanpa login) untuk dibagikan ke grup — cuma dibuat
+            // kalau laporan benar-benar diselesaikan, bukan sekadar draft.
+            if (!$isDraft) {
+                $pekerjaan->ensureShareToken();
+            }
 
             DB::commit();
         } catch (\Exception $e) {
             DB::rollBack();
             return back()->with('error', 'Terjadi kesalahan: ' . $e->getMessage())->withInput();
+        }
+
+        if ($isDraft) {
+            return redirect()->route('pekerjaan.complete_view', $pekerjaan->id)
+                ->with('success', 'Progres laporan berhasil disimpan sementara. Lanjutkan kapan saja.');
         }
 
         return $this->redirectToLaporan($pekerjaan->id)

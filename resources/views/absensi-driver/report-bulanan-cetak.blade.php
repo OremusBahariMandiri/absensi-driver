@@ -80,6 +80,8 @@
     .tbl-presensi tfoot td { font-weight: 700; background: #f3f4f6 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     .row-libur td, .row-lembur-libur td { color: #92400e; }
     .row-kosong td { color: #6b7280; }
+    .row-libur-nasional { background: #dcfce7; }
+    .row-libur-nasional td { color: #15803d; }
 
     /* ---- Perhitungan Lembur / Jalan Dinas (kosong untuk diisi manual) ---- */
     .lembur-box {
@@ -245,7 +247,9 @@
                 $absTotalJam   = $fmtJam($absTotalMenit);
 
                 $rowClass = '';
-                if (!$row['is_hari_kerja'] && !$row['has_absensi']) {
+                if (!empty($row['is_hari_libur_nasional'])) {
+                    $rowClass = 'row-libur-nasional';
+                } elseif (!$row['is_hari_kerja'] && !$row['has_absensi']) {
                     $rowClass = 'row-libur';
                 } elseif (!$row['is_hari_kerja'] && $row['has_absensi']) {
                     $rowClass = 'row-lembur-libur';

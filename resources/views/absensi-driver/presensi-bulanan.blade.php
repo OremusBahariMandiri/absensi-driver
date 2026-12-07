@@ -107,6 +107,19 @@
         background: #fefce8;
     }
 
+    /* Izin (sakit/tidak masuk) — ditandai merah. */
+    .row-izin {
+        background: #fee2e2;
+    }
+    .row-izin td { color: #991b1b; }
+
+    /* Hari Libur Nasional yang dicentang driver saat absen — ditandai hijau,
+       prioritas lebih tinggi dari styling baris lainnya. */
+    .row-libur-nasional {
+        background: #dcfce7;
+    }
+    .row-libur-nasional td { color: #15803d; }
+
     /* Column highlights */
     .col-efektif { background: rgba(16,185,129,.04); }
     .col-lembur  { background: rgba(245,158,11,.04); }
@@ -318,7 +331,11 @@
 
                         // Row styling
                         $rowClass = '';
-                        if (!$row['is_hari_kerja'] && !$row['has_absensi']) {
+                        if (!empty($row['is_hari_libur_nasional'])) {
+                            $rowClass = 'row-libur-nasional';
+                        } elseif (!$row['has_absensi'] && $row['is_izin']) {
+                            $rowClass = 'row-izin';
+                        } elseif (!$row['is_hari_kerja'] && !$row['has_absensi']) {
                             $rowClass = 'row-libur';
                         } elseif (!$row['is_hari_kerja'] && $row['has_absensi']) {
                             $rowClass = 'row-lembur-libur';
@@ -365,7 +382,10 @@
 
                         {{-- Keterangan (1 nilai per hari) --}}
                         <td class="text-left-cell" style="color:#374151" rowspan="{{ $splitBaris ? 2 : 1 }}">
-                            @if(!$row['is_hari_kerja'] && $row['has_absensi'])
+                            @if(!$row['has_absensi'] && $row['is_izin'])
+                                <span style="color:#c2410c;font-weight:600">Izin</span>
+                                &nbsp;· {{ $row['izin_alasan'] }}
+                            @elseif(!$row['is_hari_kerja'] && $row['has_absensi'])
                                 <span style="color:#b45309">Lembur Hari Libur</span>
                                 @if($row['keterangan'])
                                     &nbsp;· {{ $row['keterangan'] }}

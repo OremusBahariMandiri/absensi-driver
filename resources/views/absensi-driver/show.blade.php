@@ -77,6 +77,12 @@
             @else
                 <span class="chip chip-warning chip-lg">Aktif</span>
             @endif
+            @if($absensi->is_tambahan)
+                <span class="chip chip-orange chip-lg"><i class="fas fa-sign-in-alt me-1"></i>Tambahan</span>
+            @endif
+            @if($absensi->is_hari_libur_nasional)
+                <span class="chip chip-danger chip-lg"><i class="fas fa-flag me-1"></i>Libur Nasional</span>
+            @endif
         </div>
     </div>
 

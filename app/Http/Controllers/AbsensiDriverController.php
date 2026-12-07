@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\AbsensiDriver;
+use App\Models\IzinDriver;
 use App\Models\JamLembur;
 use App\Models\Kendaraan;
 use App\Models\Layanan;
@@ -100,6 +101,16 @@ class AbsensiDriverController extends Controller
         $kendaraans = Kendaraan::orderBy('nopol_kend')->get();
         $layanans   = Layanan::orderBy('nama_layanan')->get();
 
+        // Izin tidak masuk utk HARI INI (kalau ada) — dipakai supaya kartu
+        // status di halaman ini menampilkan "Izin" alih-alih "Belum Absen"
+        // ketika driver sudah mengajukan izin tidak masuk hari ini.
+        $izinHariIni = $user->role === 'driver'
+            ? IzinDriver::where('id_kode_a01', $user->id_kode)
+                ->whereDate('tgl_izin', now()->toDateString())
+                ->latest('created_at')
+                ->first()
+            : null;
+
         // Create query builder
         $query = AbsensiDriver::query();
 
@@ -112,7 +123,7 @@ class AbsensiDriverController extends Controller
         $absensiList = $query->with('laporanHarian')->orderBy('created_at', 'desc')->get();
 
         return view('absensi-driver.index', compact(
-            'activeAbsensi', 'absensiList', 'targetAbsensi', 'semuaPerluLaporan', 'kendaraans', 'layanans'
+            'activeAbsensi', 'absensiList', 'targetAbsensi', 'semuaPerluLaporan', 'kendaraans', 'layanans', 'izinHariIni'
         ));
     }
 
@@ -263,6 +274,7 @@ class AbsensiDriverController extends Controller
             'lat_mul_abs' => $request->filled('lat') ? $request->input('lat') : null,
             'lng_mul_abs' => $request->filled('lng') ? $request->input('lng') : null,
             'is_tambahan' => $isTambahan,
+            'is_hari_libur_nasional' => $request->boolean('is_hari_libur_nasional'),
             'created_by' => $user->id_kode,
         ]);
 
@@ -455,7 +467,8 @@ class AbsensiDriverController extends Controller
         int $jamKerjaMenit,
         string $hariNama,
         $jamLemburPerJam,
-        $jamLemburHariLibur
+        $jamLemburHariLibur,
+        bool $isLiburNasional = false
     ): array {
         $hasil = [
             'efektif_menit'  => 0,
@@ -506,8 +519,12 @@ class AbsensiDriverController extends Controller
             $hasil['lembur_menit']   = $lemburMenit;
 
             $upahLiburRec = $jamLemburHariLibur
-                ->filter(fn ($jl) => in_array($hariNama, $jl->hari_berlaku ?? []))
+                ->filter(fn ($jl) =>
+                    in_array($hariNama, $jl->hari_berlaku ?? []) ||
+                    ($isLiburNasional && in_array('libur', $jl->hari_berlaku ?? []))
+                )
                 ->first();
+
             $hasil['upah_lembur']    = $upahLiburRec?->nominal ?? 0;
             $hasil['upah_lembur_id'] = $upahLiburRec?->id_kode;
         }
@@ -630,6 +647,18 @@ class AbsensiDriverController extends Controller
             $jamLemburHariLibur  = JamLembur::where('jenis_lembur', 'hari_libur')->get();
             $jamLemburJalanDinas = JamLembur::where('jenis_lembur', 'jalan_dinas')->get();
 
+            // Izin tidak masuk driver ini selama periode ini — dipakai supaya
+            // hari yang tidak ada absensinya tapi ada pengajuan izin, tampil
+            // sebagai "Izin" (bukan dianggap kosong/alpa) di laporan Presensi
+            // Bulanan & Upah Presensi Bulanan.
+            $izinMap = IzinDriver::where('id_kode_a01', $driver->id_kode)
+                ->whereBetween('tgl_izin', [
+                    $periodeAwal->copy()->toDateString(),
+                    $periodeAkhir->copy()->toDateString(),
+                ])
+                ->get()
+                ->keyBy(fn ($izin) => Carbon::parse($izin->tgl_izin)->format('Y-m-d'));
+
             $current = $periodeAwal->copy();
             $endDate = $periodeAkhir->copy();
 
@@ -640,12 +669,24 @@ class AbsensiDriverController extends Controller
                 $isHariKerja = ($hariIdx >= $hariKerjaDariIdx && $hariIdx <= $hariKerjaSampaiIdx);
                 $absensi   = $absensiMap->get($dateStr);
 
+                // Hari Libur Nasional yang dicentang driver saat absen (mis.
+                // tanggal merah yang jatuh di hari kerja biasa) tetap dihitung
+                // sebagai hari libur penuh untuk lembur/jalan dinas, walaupun
+                // hari itu masuk rentang hari kerja mingguan.
+                $isLiburNasional = (bool) ($absensi->is_hari_libur_nasional ?? false);
+                if ($isLiburNasional) {
+                    $isHariKerja = false;
+                }
+
                 $row = [
                     'tanggal'          => $current->format('d/m/Y'),
                     'hari'             => $hariLabel[$hariNama],
                     'hari_nama'        => $hariNama,
                     'is_hari_kerja'    => $isHariKerja,
                     'has_absensi'      => false,
+                    'is_izin'          => false,
+                    'is_hari_libur_nasional' => false,
+                    'izin_alasan'      => null,
                     // Waktu absensi (check-in/check-out) & kegiatan (mulai/selesai
                     // kerja) apa adanya — beda dari jam_efektif yang sudah
                     // melalui aturan cap/lembur di bawah.
@@ -673,13 +714,23 @@ class AbsensiDriverController extends Controller
 
                 if ($absensi) {
                     $row['has_absensi'] = true;
+                    $row['is_hari_libur_nasional'] = $isLiburNasional;
                     $mulAbs = Carbon::parse($absensi->wktu_mul_abs);
                     $selAbs = $absensi->wktu_sel_abs ? Carbon::parse($absensi->wktu_sel_abs) : null;
 
-                    // Collect keterangan & check jalan dinas across all kegiatan
-                    $semuaKegiatan = $absensi->pekerjaanDriver->flatMap->kegiatan;
-                    $ketList       = $semuaKegiatan->pluck('ket_kegiatan')->filter()->values();
-                    $row['keterangan'] = $ketList->implode(', ');
+                    // Collect keterangan & check jalan dinas across all kegiatan.
+                    // Digabung PER KENDARAAN dulu (bukan per baris layanan) —
+                    // 1 kegiatan bisa punya beberapa layanan sekaligus yang
+                    // semuanya berbagi keterangan yang sama persis, jadi kalau
+                    // langsung di-pluck tanpa grouping, catatan yang sama akan
+                    // ke-looping berulang (mis. "antar barang, antar barang,
+                    // antar barang" utk 3 layanan di 1 kendaraan yang sama).
+                    $semuaKegiatan   = $absensi->pekerjaanDriver->flatMap->kegiatan;
+                    $ketPerKendaraan = $semuaKegiatan->groupBy('id_kode_a03')
+                        ->map(fn ($kegGrup) => $kegGrup->pluck('ket_kegiatan')->filter()->unique()->implode(', '))
+                        ->filter()
+                        ->values();
+                    $row['keterangan'] = $ketPerKendaraan->implode(' | ');
                     $hasDinas = $semuaKegiatan->where('is_jalan_dinas', true)->isNotEmpty();
 
                     // Ambil jam masuk/pulang aktual dari data pekerjaan driver
@@ -716,7 +767,7 @@ class AbsensiDriverController extends Controller
 
                     $hasilKegiatan = $this->hitungEfektifLembur(
                         $kegiatanMulai, $kegiatanSelesai, $isHariKerja, $jamKerjaMenit,
-                        $hariNama, $jamLemburPerJam, $jamLemburHariLibur
+                        $hariNama, $jamLemburPerJam, $jamLemburHariLibur, $isLiburNasional
                     );
                     $row['efektif_menit']  = $hasilKegiatan['efektif_menit'];
                     $row['lembur_mulai']   = $hasilKegiatan['lembur_mulai'];
@@ -743,7 +794,7 @@ class AbsensiDriverController extends Controller
                     //     upah lembur bulanan (itu tetap dari basis Kegiatan di atas). ---
                     $hasilAbsensi = $this->hitungEfektifLembur(
                         $mulAbs, $selAbs, $isHariKerja, $jamKerjaMenit,
-                        $hariNama, $jamLemburPerJam, $jamLemburHariLibur
+                        $hariNama, $jamLemburPerJam, $jamLemburHariLibur, $isLiburNasional
                     );
                     $row['absensi_efektif_menit']  = $hasilAbsensi['efektif_menit'];
                     $row['absensi_lembur_mulai']   = $hasilAbsensi['lembur_mulai'];
@@ -773,7 +824,14 @@ class AbsensiDriverController extends Controller
                     }
                 } else {
                     // Hari tanpa absensi: keterangan dibiarkan kosong (tidak lagi
-                    // otomatis diisi nama hari seperti "Minggu"/"Sabtu").
+                    // otomatis diisi nama hari seperti "Minggu"/"Sabtu") — KECUALI
+                    // kalau driver mengajukan izin tidak masuk di tanggal ini.
+                    $izinHariItu = $izinMap->get($dateStr);
+                    if ($izinHariItu) {
+                        $row['is_izin']     = true;
+                        $row['izin_alasan'] = $izinHariItu->alasan;
+                        $row['keterangan']  = 'Izin: ' . $izinHariItu->alasan;
+                    }
                 }
 
                 $totalEfektifMenit += $row['efektif_menit'];

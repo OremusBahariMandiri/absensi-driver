@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AbsensiDriverController;
+use App\Http\Controllers\IzinDriverController;
 use App\Http\Controllers\JamLemburController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DashboardDriverController;
@@ -81,6 +82,10 @@ Route::middleware(['auth', 'force.password.change'])->group(function () {
     Route::put('/roles/{role}/matrix', [App\Http\Controllers\RolePermissionController::class, 'update'])->name('roles.matrix.update');
     Route::resource('permissions', App\Http\Controllers\PermissionController::class)->parameters(['permissions' => 'permission']);
 
+    //LOG AKTIVITAS ROUTE (audit trail: login/logout & seluruh CRUD)
+    Route::get('/log-aktivitas', [App\Http\Controllers\ActivityLogController::class, 'index'])->name('log-aktivitas.index');
+    Route::get('/log-aktivitas/{log_aktivitas}', [App\Http\Controllers\ActivityLogController::class, 'show'])->name('log-aktivitas.show');
+
     //KENDARAAN ROUTE
     Route::resource('kendaraan', App\Http\Controllers\KendaraanController::class);
     Route::get('/api/kendaraan/{id}/bbm-info', [App\Http\Controllers\KendaraanController::class, 'bbmInfo'])->name('kendaraan.bbm-info');
@@ -90,6 +95,14 @@ Route::middleware(['auth', 'force.password.change'])->group(function () {
     //JAM LEMBUR ROUTE
     Route::resource('jam-lembur', JamLemburController::class);
     Route::resource('layanan', App\Http\Controllers\LayananController::class);
+
+    //PENGATURAN SMTP ROUTE (superadmin saja — middleware diterapkan di controller)
+    Route::get('/pengaturan-smtp', [App\Http\Controllers\PengaturanSmtpController::class, 'index'])->name('pengaturan-smtp.index');
+    Route::put('/pengaturan-smtp', [App\Http\Controllers\PengaturanSmtpController::class, 'update'])->name('pengaturan-smtp.update');
+    Route::post('/pengaturan-smtp/test', [App\Http\Controllers\PengaturanSmtpController::class, 'test'])->name('pengaturan-smtp.test');
+
+    Route::get('/pengaturan-notifikasi-absensi', [App\Http\Controllers\PengaturanNotifikasiAbsensiController::class, 'index'])->name('pengaturan-notifikasi-absensi.index');
+    Route::put('/pengaturan-notifikasi-absensi', [App\Http\Controllers\PengaturanNotifikasiAbsensiController::class, 'update'])->name('pengaturan-notifikasi-absensi.update');
 
     //ABSENSI DRIVER ROUTE
     Route::get('/absensi', [AbsensiDriverController::class, 'index'])->name('absensi.index');
@@ -111,6 +124,7 @@ Route::middleware(['auth', 'force.password.change'])->group(function () {
     Route::post('/approval/{id}/bagikan', [ApprovalController::class, 'bagikan'])->name('approval.bagikan');
     Route::get('/absensi/presensi-bulanan', [AbsensiDriverController::class, 'presensiBulanan'])->name('absensi.presensi.bulanan');
     Route::post('/absensi', [AbsensiDriverController::class, 'store'])->name('absensi.store');
+    Route::post('/izin-tidak-masuk', [IzinDriverController::class, 'store'])->name('izin.store');
     Route::get('/absensi/{id}', [AbsensiDriverController::class, 'show'])->name('absensi.show');
     Route::post('/absensi/{id}/clock-out', [AbsensiDriverController::class, 'clockOut'])->name('absensi.clockOut');
     Route::get('/absensi/{id}/edit', [AbsensiDriverController::class, 'edit'])->name('absensi.edit');
@@ -133,6 +147,9 @@ Route::middleware(['auth', 'force.password.change'])->group(function () {
     Route::post('/pekerjaan/{id}/kegiatan', [PekerjaanDriverController::class, 'storeKegiatan'])->name('pekerjaan.kegiatan.store');
     Route::put('/pekerjaan/{id}/kegiatan/{kid}', [PekerjaanDriverController::class, 'updateKegiatan'])->name('pekerjaan.kegiatan.update');
     Route::delete('/pekerjaan/{id}/kegiatan/{kid}', [PekerjaanDriverController::class, 'destroyKegiatan'])->name('pekerjaan.kegiatan.destroy');
+    // Aksi digabung per kendaraan (semua baris layanan utk 1 kendaraan sekaligus)
+    Route::put('/pekerjaan/{id}/kendaraan/{vehicleId}/kegiatan', [PekerjaanDriverController::class, 'updateKegiatanGroup'])->name('pekerjaan.kegiatan.updateGroup');
+    Route::delete('/pekerjaan/{id}/kendaraan/{vehicleId}/kegiatan', [PekerjaanDriverController::class, 'destroyKegiatanGroup'])->name('pekerjaan.kegiatan.destroyGroup');
 
     //SETTING ROUTE
     Route::get('/setting', [App\Http\Controllers\SettingController::class, 'index'])->name('setting.index');

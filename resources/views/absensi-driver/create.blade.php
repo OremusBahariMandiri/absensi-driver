@@ -74,6 +74,7 @@
                 <div class="ad-device-time">
                     <strong>Waktu Perangkat:</strong> <span id="current-date-time"></span>
                 </div>
+                <div class="text-center mt-2" id="statusLokasiBadge"></div>
 
                 <div class="d-flex flex-column-reverse flex-sm-row justify-content-between gap-2 mt-3">
                     <a href="{{ route('absensi.index') }}" class="ad-link-btn ad-link-btn-soft w-100 w-sm-auto justify-content-center">
@@ -135,9 +136,18 @@
                     sebagai waktu mulai sesi tambahan.
                 </div>
 
+                <div class="form-check form-switch mt-3">
+                    <input class="form-check-input" type="checkbox" role="switch"
+                        id="libur_nasional_tambahan" name="is_hari_libur_nasional" value="1">
+                    <label class="form-check-label" for="libur_nasional_tambahan">
+                        <i class="fas fa-flag me-1 text-danger"></i> Hari ini Hari Libur Nasional
+                    </label>
+                </div>
+
                 <div class="ad-device-time mt-3">
                     <strong>Waktu Perangkat:</strong> <span id="current-date-time"></span>
                 </div>
+                <div class="text-center mt-2" id="statusLokasiBadge"></div>
 
                 <div class="d-flex flex-column-reverse flex-sm-row justify-content-between gap-2 mt-3">
                     <button type="button" class="ad-link-btn ad-link-btn-soft w-100 w-sm-auto justify-content-center"
@@ -176,9 +186,18 @@
                     membuka laporan kegiatan dari halaman detail absensi.
                 </div>
 
+                <div class="form-check form-switch mt-3">
+                    <input class="form-check-input" type="checkbox" role="switch"
+                        id="libur_nasional" name="is_hari_libur_nasional" value="1">
+                    <label class="form-check-label" for="libur_nasional">
+                        <i class="fas fa-flag me-1 text-danger"></i> Hari ini Hari Libur Nasional
+                    </label>
+                </div>
+
                 <div class="ad-device-time mt-3">
                     <strong>Waktu Perangkat:</strong> <span id="current-date-time"></span>
                 </div>
+                <div class="text-center mt-2" id="statusLokasiBadge"></div>
 
                 <div class="d-flex flex-column-reverse flex-sm-row justify-content-between gap-2 mt-3">
                     <a href="{{ route('absensi.index') }}" class="ad-link-btn ad-link-btn-soft w-100 w-sm-auto justify-content-center">
@@ -356,25 +375,102 @@
 
 @push('scripts')
 <script>
-    // Ambil koordinat lokasi secara diam-diam saat halaman dibuka (tanpa
-    // alert/notifikasi apapun ke driver). Browser tetap akan menampilkan
-    // izin akses lokasi bawaannya sendiri (tidak bisa dihilangkan karena itu
-    // kontrol keamanan browser, bukan notifikasi dari aplikasi ini) — kalau
-    // driver menolak atau perangkatnya tidak mendukung, absensi tetap jalan
-    // seperti biasa tanpa koordinat, tidak ada pesan error yang ditampilkan.
-    if (navigator.geolocation) {
-        navigator.geolocation.getCurrentPosition(
-            function (pos) {
-                var latEl = document.getElementById('geo_lat');
-                var lngEl = document.getElementById('geo_lng');
-                if (latEl) latEl.value = pos.coords.latitude;
-                if (lngEl) lngEl.value = pos.coords.longitude;
-            },
-            function () {
-                // Diam saja kalau ditolak / gagal / timeout — tidak memblokir absensi.
-            },
-            { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }
-        );
+    // ===== Pengambilan lokasi =====
+    // PENTING: sebelumnya lokasi diambil "diam-diam" di awal load dan form
+    // langsung bisa submit tanpa menunggu hasilnya selesai. Di HP, GPS/
+    // positioning butuh beberapa detik (jauh lebih lambat dari desktop yang
+    // biasanya pakai WiFi-positioning instan) — kalau driver menekan tombol
+    // submit sebelum proses ini selesai, lat/lng terkirim KOSONG. Makanya
+    // sekarang prosesnya dibuat sebagai Promise yang BISA ditunggu (lihat
+    // ambilLokasiPromise di bawah), dan setiap submit form menunggu promise
+    // ini selesai dulu (lihat handler submit di bawah).
+    var STATUS_LOKASI = 'proses'; // 'proses' | 'berhasil' | 'gagal'
+    var PESAN_GAGAL_LOKASI = '';
+
+    function renderStatusLokasi() {
+        var el = document.getElementById('statusLokasiBadge');
+        if (!el) return;
+        if (STATUS_LOKASI === 'proses') {
+            el.innerHTML = '<span class="chip chip-warning"><i class="fas fa-location-crosshairs fa-spin me-1"></i>Mengambil lokasi...</span>';
+        } else if (STATUS_LOKASI === 'berhasil') {
+            el.innerHTML = '<span class="chip chip-success"><i class="fas fa-location-dot me-1"></i>Lokasi berhasil diambil</span>';
+        } else {
+            el.innerHTML = '<span class="chip chip-danger"><i class="fas fa-triangle-exclamation me-1"></i>' + PESAN_GAGAL_LOKASI + '</span>' +
+                '<button type="button" class="btn btn-sm btn-outline-secondary ms-2" onclick="ambilLokasiUlang()"><i class="fas fa-rotate-right"></i> Coba Lagi</button>';
+        }
+    }
+
+    function isiInputLokasi(lat, lng) {
+        document.querySelectorAll('#geo_lat').forEach(function (el) { el.value = lat; });
+        document.querySelectorAll('#geo_lng').forEach(function (el) { el.value = lng; });
+    }
+
+    var resolverLokasi = null;
+
+    function mulaiAmbilLokasi() {
+        STATUS_LOKASI = 'proses';
+        PESAN_GAGAL_LOKASI = '';
+        renderStatusLokasi();
+
+        var promise = new Promise(function (resolve) {
+            resolverLokasi = resolve;
+
+            if (!navigator.geolocation) {
+                STATUS_LOKASI = 'gagal';
+                PESAN_GAGAL_LOKASI = 'Perangkat/browser tidak mendukung lokasi';
+                renderStatusLokasi();
+                resolve();
+                return;
+            }
+
+            navigator.geolocation.getCurrentPosition(
+                function (pos) {
+                    isiInputLokasi(pos.coords.latitude, pos.coords.longitude);
+                    STATUS_LOKASI = 'berhasil';
+                    renderStatusLokasi();
+                    resolve();
+                },
+                function (err) {
+                    STATUS_LOKASI = 'gagal';
+                    if (err.code === 1) {
+                        PESAN_GAGAL_LOKASI = 'Izin lokasi ditolak. Aktifkan izin Lokasi untuk aplikasi/browser ini di pengaturan HP Anda.';
+                    } else if (err.code === 2) {
+                        PESAN_GAGAL_LOKASI = 'Lokasi tidak tersedia. Pastikan GPS/Lokasi di HP sedang aktif.';
+                    } else {
+                        PESAN_GAGAL_LOKASI = 'Pengambilan lokasi memakan waktu terlalu lama (timeout).';
+                    }
+                    renderStatusLokasi();
+                    resolve();
+                },
+                { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+            );
+        });
+
+        window.ambilLokasiPromise = promise;
+        return promise;
+    }
+
+    function ambilLokasiUlang() {
+        mulaiAmbilLokasi();
+    }
+
+    mulaiAmbilLokasi();
+
+    // Dipanggil oleh handler submit form sebelum benar-benar mengirim —
+    // menunggu proses ambil lokasi selesai (berhasil ATAU gagal), supaya
+    // tidak ada lagi submit yang "mendahului" proses GPS.
+    function tungguLokasiLaluJalankan(callback) {
+        var submitBtns = document.querySelectorAll('#submitButton, #submitButtonTambahan');
+        if (STATUS_LOKASI === 'proses') {
+            submitBtns.forEach(function (b) { b.disabled = true; b.dataset.textAsli = b.innerHTML; b.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> Menunggu lokasi...'; });
+        }
+        window.ambilLokasiPromise.then(function () {
+            submitBtns.forEach(function (b) {
+                b.disabled = false;
+                if (b.dataset.textAsli) b.innerHTML = b.dataset.textAsli;
+            });
+            callback();
+        });
     }
 
     // Waktu server saat halaman ini dimuat (dikirim dari backend), dipakai
@@ -441,24 +537,33 @@
 
         var absensiForm = document.getElementById('absensiForm');
 
-        // Form Absen Berangkat (submit langsung lewat tombol submit biasa)
+        // Form Absen Berangkat (submit langsung lewat tombol submit biasa).
+        // e.preventDefault() dulu SELALU, lalu submit ulang manual setelah
+        // lokasi selesai diambil (tungguLokasiLaluJalankan) — supaya lat/lng
+        // dipastikan sudah terisi sebelum form benar-benar terkirim.
         $(absensiForm).on('submit', function(e) {
+            e.preventDefault();
             if (!jamPerangkatValid()) {
-                e.preventDefault();
                 return false;
             }
-            isiDeviceTimestamp();
+            tungguLokasiLaluJalankan(function () {
+                isiDeviceTimestamp();
+                absensiForm.submit();
+            });
         });
 
         // Form Absensi Tambahan (muncul setelah checkout hari ini, kalau ada
         // orderan pekerjaan tambahan) — perilakunya sama seperti Absen Berangkat.
         var tambahanForm = document.getElementById('tambahanForm');
         $(tambahanForm).on('submit', function(e) {
+            e.preventDefault();
             if (!jamPerangkatValid()) {
-                e.preventDefault();
                 return false;
             }
-            isiDeviceTimestamp();
+            tungguLokasiLaluJalankan(function () {
+                isiDeviceTimestamp();
+                tambahanForm.submit();
+            });
         });
 
         // Form Absen Pulang: tombolnya cuma membuka modal konfirmasi dulu
@@ -472,8 +577,10 @@
                 if (konfirmasiModal) konfirmasiModal.hide();
                 return;
             }
-            isiDeviceTimestamp();
-            absensiForm.submit();
+            tungguLokasiLaluJalankan(function () {
+                isiDeviceTimestamp();
+                absensiForm.submit();
+            });
         });
     });
 

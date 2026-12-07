@@ -42,6 +42,19 @@
             @else
                 <span class="chip chip-warning chip-lg">Berjalan</span>
             @endif
+            @if($canManage && !$isAdmin && $pekerjaan->absensiDriver->wktu_sel_abs)
+                @if($pekerjaan->absensiDriver->boleh_edit_laporan)
+                    <span class="chip chip-warning chip-lg countdown-badge"
+                          data-deadline="{{ $pekerjaan->absensiDriver->batas_laporan->toIso8601String() }}"
+                          title="Batas waktu mengubah laporan & data kendaraan">
+                        <i class="fas fa-hourglass-half me-1"></i>menghitung...
+                    </span>
+                @else
+                    <span class="chip chip-danger chip-lg" title="Batas waktu mengubah laporan & data kendaraan sudah lewat">
+                        <i class="fas fa-lock me-1"></i>Lewat Tempo — Terkunci
+                    </span>
+                @endif
+            @endif
             @if($isAdmin)
             <form action="{{ route('pekerjaan.destroy', $pekerjaan->id) }}" method="POST"
                   onsubmit="return confirm('Hapus laporan ini beserta seluruh kegiatan dan datanya? Tindakan ini tidak bisa dibatalkan.');">
@@ -357,7 +370,7 @@
                     </div>
                     <div class="ad-stat-tile">
                         <div class="ad-stat-label">E-Toll</div>
-                        <div class="ad-stat-value" style="font-size:.95rem;">{{ $etollSel2 > 0 ? 'Rp'.number_format($etollSel2/1000,0).'rb' : '—' }}</div>
+                        <div class="ad-stat-value" style="font-size:.95rem;">{{ $etollSel2 > 0 ? 'Rp ' . number_format($etollSel2, 0, ',', '.') : '—' }}</div>
                     </div>
                 </div>
                 @if($kondisi->kebersihan_akhir || $kondisi->catatan_akhir)
@@ -380,11 +393,65 @@
                 <span class="text-muted fw-normal" style="font-size:.85rem;">({{ $pekerjaan->kegiatan->count() }})</span>
             </h2>
             @if($canEditLaporan)
-            <button class="ad-link-btn" style="background:linear-gradient(135deg,#22c55e,#16a34a);" data-bs-toggle="modal" data-bs-target="#modalKegiatan">
+            <button type="button" class="ad-link-btn" style="background:linear-gradient(135deg,#22c55e,#16a34a);" onclick="toggleFormTambahKegiatan()">
                 <i class="fas fa-plus me-1"></i> Tambah
             </button>
             @endif
         </div>
+
+        {{-- ===== Form Tambah Kegiatan (inline, bukan modal) ===== --}}
+        @if($canEditLaporan)
+        <div id="formTambahKegiatan" class="ad-inline-form mb-3" style="display:{{ $errors->any() ? 'block' : 'none' }};">
+            <form action="{{ route('pekerjaan.kegiatan.store', $pekerjaan->id) }}" method="POST">
+                @csrf
+                <div class="row g-3">
+                    <div class="col-12 col-sm-6">
+                        <label class="form-label fw-semibold">Kendaraan <span class="text-danger">*</span></label>
+                        <select class="form-select" name="id_kode_a03" required>
+                            <option value="" disabled selected>-- Pilih --</option>
+                            @foreach($kendaraans as $k)
+                            <option value="{{ $k->id_kode }}" @selected(old('id_kode_a03') === $k->id_kode)>{{ $k->nopol_kend }} - {{ $k->merk_kend }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-12 col-sm-6">
+                        <label class="form-label fw-semibold">
+                            Layanan <span class="text-danger">*</span>
+                            <span class="text-muted fw-normal" style="font-size:.78rem;">(bisa pilih lebih dari satu)</span>
+                        </label>
+                        <div class="ad-layanan-check-group">
+                            @foreach($layanans as $l)
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="id_kode_a04[]"
+                                    id="layanan_{{ $l->id_kode }}" value="{{ $l->id_kode }}"
+                                    @checked(is_array(old('id_kode_a04')) && in_array($l->id_kode, old('id_kode_a04')))>
+                                <label class="form-check-label" for="layanan_{{ $l->id_kode }}">{{ $l->nama_layanan }}</label>
+                            </div>
+                            @endforeach
+                        </div>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label fw-semibold">Keterangan <span class="text-danger">*</span></label>
+                        <textarea class="form-control" name="ket_kegiatan" rows="2" required
+                            placeholder="Deskripsi kegiatan / tujuan perjalanan">{{ old('ket_kegiatan') }}</textarea>
+                    </div>
+                    <div class="col-12">
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" role="switch"
+                                id="inline_jalan_dinas" name="is_jalan_dinas" value="1" @checked(old('is_jalan_dinas'))>
+                            <label class="form-check-label" for="inline_jalan_dinas">
+                                <i class="fas fa-road me-1 text-warning"></i> Ini adalah Jalan Dinas
+                            </label>
+                        </div>
+                    </div>
+                    <div class="col-12 d-flex gap-2 justify-content-end">
+                        <button type="button" class="btn btn-secondary" onclick="toggleFormTambahKegiatan()">Batal</button>
+                        <button type="submit" class="btn btn-success"><i class="fas fa-plus me-1"></i> Tambahkan</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+        @endif
 
         @if($pekerjaan->kegiatan->isEmpty())
         <div class="ad-empty">
@@ -404,89 +471,105 @@
                     <th class="py-2 fw-semibold small" style="min-width:120px;">Kendaraan</th>
                     <th class="py-2 fw-semibold small" style="min-width:140px;">Layanan</th>
                     <th class="py-2 fw-semibold small">Keterangan</th>
-                    <th class="text-center py-2 fw-semibold small" style="width:100px;">Jenis</th>
                     @if($canEditLaporan)
                     <th class="text-center py-2 pe-3 fw-semibold small" style="width:80px;"></th>
                     @endif
                 </tr>
             </thead>
             <tbody>
-                @foreach($pekerjaan->kegiatan as $i => $keg)
+                @php $kegiatanPerKendaraan = $pekerjaan->kegiatan->groupBy('id_kode_a03'); @endphp
+                @foreach($kegiatanPerKendaraan as $idKendaraan => $kegList)
+                @php
+                    $jumlahBarisGrup = $kegList->count();
+                    $keteranganGabungan = $kegList->pluck('ket_kegiatan')->filter()->unique()->implode("\n");
+                @endphp
+                @foreach($kegList as $keg)
                 <tr style="border-bottom:1px solid #f3f4f6;">
-                    <td class="text-center ps-3 text-muted small py-3">{{ $i + 1 }}</td>
-                    <td class="py-3">
+                    @if($loop->first)
+                    <td class="text-center ps-3 text-muted small py-3" rowspan="{{ $jumlahBarisGrup }}">{{ $loop->parent->index + 1 }}</td>
+                    <td class="py-3" rowspan="{{ $jumlahBarisGrup }}">
                         <div class="fw-semibold small">{{ $keg->kendaraan?->nopol_kend ?? '-' }}</div>
                         <div class="text-muted" style="font-size:.75rem;">{{ $keg->kendaraan?->merk_kend }}</div>
                     </td>
-                    <td class="small py-3">{{ $keg->layanan?->nama_layanan ?? '-' }}</td>
-                    <td class="small text-muted py-3" style="white-space: pre-line;">{{ $keg->ket_kegiatan }}</td>
-                    <td class="text-center py-3">
+                    @endif
+                    <td class="small py-3">
+                        {{ $keg->layanan?->nama_layanan ?? '-' }}
                         @if($keg->is_jalan_dinas)
-                            <span class="fw-semibold small" style="color:#d97706;">● Jalan Dinas</span>
-                        @else
-                            <span class="text-secondary small">—</span>
+                            <span class="fw-semibold small ms-1" style="color:#d97706;">● Jalan Dinas</span>
                         @endif
                     </td>
-                    @if($canEditLaporan)
-                    <td class="text-center pe-3 py-3 text-nowrap">
-                        <button type="button" class="btn btn-outline-primary btn-sm py-0 px-1"
-                            data-bs-toggle="modal" data-bs-target="#editKegiatanModal{{ $keg->id }}" title="Edit">
-                            <i class="fas fa-pen"></i>
-                        </button>
-                        @if($isAdmin)
-                        <form action="{{ route('pekerjaan.kegiatan.destroy', [$pekerjaan->id, $keg->id]) }}"
-                              method="POST" class="d-inline" onsubmit="return confirm('Hapus kegiatan ini?')">
-                            @csrf @method('DELETE')
-                            <button class="btn btn-outline-danger btn-sm py-0 px-1" title="Hapus (admin)">
-                                <i class="fas fa-trash"></i>
+                    @if($loop->first)
+                    <td class="small text-muted py-3" style="white-space: pre-line;" rowspan="{{ $jumlahBarisGrup }}">{{ $keteranganGabungan }}</td>
+                    @endif
+                    @if($canEditLaporan && $loop->first)
+                    <td class="text-center pe-3 py-3 text-nowrap" rowspan="{{ $jumlahBarisGrup }}">
+                        <div class="d-flex justify-content-center gap-1">
+                            <button type="button" class="btn btn-outline-primary btn-sm py-0 px-1"
+                                data-bs-toggle="modal" data-bs-target="#editKegiatanGroupModal{{ $idKendaraan }}" title="Edit">
+                                <i class="fas fa-pen"></i>
                             </button>
-                        </form>
-                        @endif
+                            <form action="{{ route('pekerjaan.kegiatan.destroyGroup', [$pekerjaan->id, $idKendaraan]) }}"
+                                  method="POST" class="d-inline" onsubmit="return confirm('Hapus semua kegiatan kendaraan ini? Tindakan ini tidak bisa dibatalkan.')">
+                                @csrf @method('DELETE')
+                                <button class="btn btn-outline-danger btn-sm py-0 px-1" title="Hapus">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </form>
+                        </div>
                     </td>
                     @endif
                 </tr>
+                @endforeach
                 @endforeach
             </tbody>
         </table>
         </div>
 
-        {{-- Mobile: card list --}}
+        {{-- Mobile: card list (di-group per kendaraan, 1 kendaraan = 1 card) --}}
         <div class="d-block d-md-none">
-            @foreach($pekerjaan->kegiatan as $i => $keg)
+            @php $kegiatanPerKendaraanMobile = $pekerjaan->kegiatan->groupBy('id_kode_a03'); @endphp
+            @foreach($kegiatanPerKendaraanMobile as $idKendaraan => $kegList)
+            @php
+                $kegPertama = $kegList->first();
+                $keteranganGabunganMobile = $kegList->pluck('ket_kegiatan')->filter()->unique()->implode("\n");
+            @endphp
             <div class="keg-card">
                 <div class="keg-card-top">
-                    <span class="keg-card-no">#{{ $i + 1 }}</span>
-                    @if($keg->is_jalan_dinas)
-                        <span class="keg-chip-dinas"><i class="fas fa-road me-1"></i>Dinas</span>
-                    @endif
+                    <span class="keg-card-no">#{{ $loop->iteration }}</span>
                 </div>
                 <div class="keg-card-kendaraan">
                     <i class="fas fa-truck me-1 text-primary"></i>
-                    {{ $keg->kendaraan?->nopol_kend ?? '-' }}
-                    <span class="text-muted fw-normal">— {{ $keg->kendaraan?->merk_kend }}</span>
+                    {{ $kegPertama->kendaraan?->nopol_kend ?? '-' }}
+                    <span class="text-muted fw-normal">— {{ $kegPertama->kendaraan?->merk_kend }}</span>
                 </div>
-                <div class="keg-card-layanan">
-                    <i class="fas fa-concierge-bell me-1 text-muted"></i>
-                    {{ $keg->layanan?->nama_layanan ?? '-' }}
-                </div>
-                @if($keg->ket_kegiatan)
-                <div class="keg-card-ket">{{ $keg->ket_kegiatan }}</div>
+                @if($keteranganGabunganMobile)
+                <div class="keg-card-ket">{{ $keteranganGabunganMobile }}</div>
                 @endif
+
+                @foreach($kegList as $keg)
+                <div class="keg-card-item">
+                    <div class="keg-card-layanan">
+                        <i class="fas fa-concierge-bell me-1 text-muted"></i>
+                        {{ $keg->layanan?->nama_layanan ?? '-' }}
+                        @if($keg->is_jalan_dinas)
+                            <span class="keg-chip-dinas ms-1"><i class="fas fa-road me-1"></i>Dinas</span>
+                        @endif
+                    </div>
+                </div>
+                @endforeach
                 @if($canEditLaporan)
-                <div class="keg-card-actions">
+                <div class="keg-card-actions mt-2">
                     <button type="button" class="btn btn-outline-primary btn-sm"
-                        data-bs-toggle="modal" data-bs-target="#editKegiatanModal{{ $keg->id }}">
+                        data-bs-toggle="modal" data-bs-target="#editKegiatanGroupModal{{ $idKendaraan }}">
                         <i class="fas fa-pen me-1"></i> Edit
                     </button>
-                    @if($isAdmin)
-                    <form action="{{ route('pekerjaan.kegiatan.destroy', [$pekerjaan->id, $keg->id]) }}"
-                          method="POST" class="d-inline" onsubmit="return confirm('Hapus kegiatan ini?')">
+                    <form action="{{ route('pekerjaan.kegiatan.destroyGroup', [$pekerjaan->id, $idKendaraan]) }}"
+                          method="POST" class="d-inline" onsubmit="return confirm('Hapus semua kegiatan kendaraan ini? Tindakan ini tidak bisa dibatalkan.')">
                         @csrf @method('DELETE')
                         <button class="btn btn-outline-danger btn-sm">
                             <i class="fas fa-trash me-1"></i> Hapus
                         </button>
                     </form>
-                    @endif
                 </div>
                 @endif
             </div>
@@ -511,72 +594,24 @@
 
 </div>
 
-{{-- Modal Tambah Kegiatan --}}
+{{-- Modal edit per kendaraan (digabung: 1 kendaraan = 1 aksi edit utk semua layanannya) --}}
 @if($canEditLaporan)
-<div class="modal fade" id="modalKegiatan" tabindex="-1">
-    <div class="modal-dialog modal-dialog-centered modal-fullscreen-sm-down">
-        <div class="modal-content">
-            <div class="modal-header bg-success text-white">
-                <h5 class="modal-title"><i class="fas fa-plus me-1"></i> Tambah Kegiatan</h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-            </div>
-            <form action="{{ route('pekerjaan.kegiatan.store', $pekerjaan->id) }}" method="POST">
-                @csrf
-                <div class="modal-body">
-                    <div class="row g-3">
-                        <div class="col-12 col-sm-6">
-                            <label class="form-label fw-semibold">Kendaraan <span class="text-danger">*</span></label>
-                            <select class="form-select" name="id_kode_a03" required>
-                                <option value="" disabled selected>-- Pilih --</option>
-                                @foreach($kendaraans as $k)
-                                <option value="{{ $k->id_kode }}">{{ $k->nopol_kend }} - {{ $k->merk_kend }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-                        <div class="col-12 col-sm-6">
-                            <label class="form-label fw-semibold">Layanan <span class="text-danger">*</span></label>
-                            <select class="form-select" name="id_kode_a04" required>
-                                <option value="" disabled selected>-- Pilih --</option>
-                                @foreach($layanans as $l)
-                                <option value="{{ $l->id_kode }}">{{ $l->nama_layanan }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-                        <div class="col-12">
-                            <label class="form-label fw-semibold">Keterangan <span class="text-danger">*</span></label>
-                            <textarea class="form-control" name="ket_kegiatan" rows="2" required
-                                placeholder="Deskripsi kegiatan / tujuan perjalanan"></textarea>
-                        </div>
-                        <div class="col-12">
-                            <div class="form-check form-switch">
-                                <input class="form-check-input" type="checkbox" role="switch"
-                                    id="modal_jalan_dinas" name="is_jalan_dinas" value="1">
-                                <label class="form-check-label" for="modal_jalan_dinas">
-                                    <i class="fas fa-road me-1 text-warning"></i> Ini adalah Jalan Dinas
-                                </label>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
-                    <button type="submit" class="btn btn-success"><i class="fas fa-plus me-1"></i> Tambahkan</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
-
-{{-- Modal edit per kegiatan --}}
-@foreach($pekerjaan->kegiatan as $keg)
-<div class="modal fade" id="editKegiatanModal{{ $keg->id }}" tabindex="-1">
+@php $kegiatanPerKendaraanModal = $pekerjaan->kegiatan->groupBy('id_kode_a03'); @endphp
+@foreach($kegiatanPerKendaraanModal as $idKendaraan => $kegGrup)
+@php
+    $kegContoh      = $kegGrup->first();
+    $layananTerpilih = $kegGrup->pluck('id_kode_a04')->unique();
+    $grupJalanDinas  = $kegGrup->contains(fn($k) => $k->is_jalan_dinas);
+    $ketGrup         = $kegGrup->pluck('ket_kegiatan')->filter()->unique()->implode("\n");
+@endphp
+<div class="modal fade" id="editKegiatanGroupModal{{ $idKendaraan }}" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered modal-fullscreen-sm-down">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title"><i class="fas fa-pen me-1"></i> Edit Kegiatan</h5>
+                <h5 class="modal-title"><i class="fas fa-pen me-1"></i> Edit Kegiatan — {{ $kegContoh->kendaraan?->nopol_kend ?? '-' }}</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
-            <form action="{{ route('pekerjaan.kegiatan.update', [$pekerjaan->id, $keg->id]) }}" method="POST">
+            <form action="{{ route('pekerjaan.kegiatan.updateGroup', [$pekerjaan->id, $idKendaraan]) }}" method="POST">
                 @csrf @method('PUT')
                 <div class="modal-body">
                     <div class="row g-3">
@@ -584,32 +619,38 @@
                             <label class="form-label fw-semibold">Kendaraan <span class="text-danger">*</span></label>
                             <select class="form-select" name="id_kode_a03" required>
                                 @foreach($kendaraans as $k)
-                                <option value="{{ $k->id_kode }}" @selected($k->id_kode === $keg->id_kode_a03)>
+                                <option value="{{ $k->id_kode }}" @selected($k->id_kode === $idKendaraan)>
                                     {{ $k->nopol_kend }} - {{ $k->merk_kend }}
                                 </option>
                                 @endforeach
                             </select>
                         </div>
                         <div class="col-12 col-sm-6">
-                            <label class="form-label fw-semibold">Layanan <span class="text-danger">*</span></label>
-                            <select class="form-select" name="id_kode_a04" required>
+                            <label class="form-label fw-semibold">
+                                Layanan <span class="text-danger">*</span>
+                                <span class="text-muted fw-normal" style="font-size:.78rem;">(bisa pilih lebih dari satu)</span>
+                            </label>
+                            <div class="ad-layanan-check-group">
                                 @foreach($layanans as $l)
-                                <option value="{{ $l->id_kode }}" @selected($l->id_kode === $keg->id_kode_a04)>
-                                    {{ $l->nama_layanan }}
-                                </option>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="id_kode_a04[]"
+                                        id="editgrp_layanan_{{ $idKendaraan }}_{{ $l->id_kode }}" value="{{ $l->id_kode }}"
+                                        @checked($layananTerpilih->contains($l->id_kode))>
+                                    <label class="form-check-label" for="editgrp_layanan_{{ $idKendaraan }}_{{ $l->id_kode }}">{{ $l->nama_layanan }}</label>
+                                </div>
                                 @endforeach
-                            </select>
+                            </div>
                         </div>
                         <div class="col-12">
                             <label class="form-label fw-semibold">Keterangan <span class="text-danger">*</span></label>
-                            <textarea class="form-control" name="ket_kegiatan" rows="2" required>{{ $keg->ket_kegiatan }}</textarea>
+                            <textarea class="form-control" name="ket_kegiatan" rows="2" required>{{ $ketGrup }}</textarea>
                         </div>
                         <div class="col-12">
                             <div class="form-check form-switch">
                                 <input class="form-check-input" type="checkbox" role="switch"
-                                    id="edit_jalan_dinas_pk_{{ $keg->id }}" name="is_jalan_dinas" value="1"
-                                    @checked($keg->is_jalan_dinas)>
-                                <label class="form-check-label" for="edit_jalan_dinas_pk_{{ $keg->id }}">
+                                    id="edit_jalan_dinas_grp_{{ $idKendaraan }}" name="is_jalan_dinas" value="1"
+                                    @checked($grupJalanDinas)>
+                                <label class="form-check-label" for="edit_jalan_dinas_grp_{{ $idKendaraan }}">
                                     <i class="fas fa-road me-1 text-warning"></i> Ini adalah Jalan Dinas
                                 </label>
                             </div>
@@ -703,6 +744,20 @@
     .keg-card-ket { font-size: .78rem; color: #6b7280; margin-top: .2rem; white-space: pre-line; }
     .keg-card-actions { display: flex; gap: .4rem; margin-top: .6rem; padding-top: .5rem; border-top: 1px solid #f1f2f4; }
     .keg-card-actions .btn { flex: 1; }
+    .keg-card-item { padding-top: .6rem; margin-top: .6rem; border-top: 1px dashed #e5e7eb; }
+    .keg-card-item:first-of-type { border-top: 1px solid #e5e7eb; }
+
+    /* Form Tambah Kegiatan (inline, bukan modal) */
+    .ad-inline-form {
+        background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 14px;
+        padding: 1rem 1.1rem;
+    }
+    .ad-layanan-check-group {
+        border: 1px solid #e5e7eb; border-radius: 10px; background: #fff;
+        padding: .6rem .8rem; max-height: 180px; overflow-y: auto;
+    }
+    .ad-layanan-check-group .form-check { margin-bottom: .3rem; }
+    .ad-layanan-check-group .form-check:last-child { margin-bottom: 0; }
 </style>
 @endpush
 
@@ -727,5 +782,47 @@ document.getElementById('btnCopyShareLink')?.addEventListener('click', function 
         done();
     }
 });
+
+function toggleFormTambahKegiatan() {
+    var el = document.getElementById('formTambahKegiatan');
+    if (!el) return;
+    el.style.display = (el.style.display === 'none' || !el.style.display) ? 'block' : 'none';
+}
+
+// Countdown 2 hari batas edit laporan & data kendaraan (chip di header)
+(function () {
+    function renderCountdowns() {
+        document.querySelectorAll('.countdown-badge').forEach(function (el) {
+            var deadline = new Date(el.getAttribute('data-deadline')).getTime();
+            var diff = deadline - Date.now();
+
+            if (diff <= 0) {
+                el.innerHTML = '<i class="fas fa-lock me-1"></i>Lewat Tempo';
+                el.classList.remove('chip-warning');
+                el.classList.add('chip-danger');
+                return;
+            }
+
+            var d = Math.floor(diff / 86400000);
+            var h = Math.floor((diff % 86400000) / 3600000);
+            var m = Math.floor((diff % 3600000) / 60000);
+            var s = Math.floor((diff % 60000) / 1000);
+
+            var label = '<i class="fas fa-hourglass-half me-1"></i>Sisa waktu edit: ';
+            if (d > 0) label += d + 'h ' + h + 'j';
+            else if (h > 0) label += h + 'j ' + m + 'm';
+            else label += m + 'm ' + s + 'd';
+
+            el.innerHTML = label;
+
+            if (diff < 6 * 3600000) {
+                el.classList.remove('chip-warning');
+                el.classList.add('chip-danger');
+            }
+        });
+    }
+    renderCountdowns();
+    setInterval(renderCountdowns, 1000);
+})();
 </script>
 @endpush

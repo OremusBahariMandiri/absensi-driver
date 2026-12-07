@@ -50,6 +50,7 @@
     .tbl-presensi tr.row-libur td { background: #f1f5f9; color: #94a3b8; }
     .tbl-presensi tr.row-kosong td { background: #fef2f2; }
     .tbl-presensi tr.row-lembur-libur td { background: #fff7ed; }
+    .tbl-presensi tr.row-libur-nasional td { background: #dcfce7; color: #15803d; }
 
     /* ---- Lembur / Jaldis calculation ---- */
     .calc-outer { width: 100%; border-collapse: collapse; margin-bottom: 4px; }
@@ -206,7 +207,9 @@
         @php
             $splitBaris = $row['has_absensi'];
             $rowClass = '';
-            if (!$row['is_hari_kerja'] && !$row['has_absensi']) {
+            if (!empty($row['is_hari_libur_nasional'])) {
+                $rowClass = 'row-libur-nasional';
+            } elseif (!$row['is_hari_kerja'] && !$row['has_absensi']) {
                 $rowClass = 'row-libur';
             } elseif (!$row['is_hari_kerja'] && $row['has_absensi']) {
                 $rowClass = 'row-lembur-libur';

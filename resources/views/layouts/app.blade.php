@@ -9,10 +9,10 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="AbsensiDriver">
+    <meta name="apple-mobile-web-app-title" content="OREVA">
     <link rel="manifest" href="/manifest.json">
     <link rel="apple-touch-icon" href="/icons/icon-192x192.png">
-    <title>Dashboard - Absensi Driver</title>
+    <title>Dashboard - OREVA</title>
     <link href="https://fonts.bunny.net/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <link rel="dns-prefetch" href="//fonts.bunny.net">
@@ -39,13 +39,14 @@
             --primary-blue-dark: #1d4ed8;
             --primary-blue-light: #3b82f6;
             --secondary-blue: #1e40af;
+            --accent-purple: #7c3aed;
             --light-blue: #eff6ff;
             --text-dark: #1f2937;
             --text-light: #6b7280;
             --border-color: #e5e7eb;
-            --sidebar-width: 280px;
-            --sidebar-collapsed-width: 60px;
-            --navbar-height: 70px;
+            --sidebar-width: 272px;
+            --sidebar-collapsed-width: 72px;
+            --navbar-height: 68px;
         }
 
         * {
@@ -56,38 +57,72 @@
 
         body {
             font-family: 'Inter', sans-serif;
-            background-color: #f8fafc;
+            background-color: #f1f5f9;
             color: var(--text-dark);
         }
 
-        /* Navbar Styles */
+        /* Custom scrollbar (sidebar & general) */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        /* ============ Navbar ============ */
         .modern-navbar {
             position: fixed;
             top: 0;
             left: 0;
             right: 0;
             height: calc(var(--navbar-height) + env(safe-area-inset-top, 0px));
-            background: linear-gradient(135deg, var(--primary-blue) 0%, var(--secondary-blue) 100%);
-            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            background: #eaf2ff;
+            box-shadow: 0 2px 12px -4px rgba(37, 99, 235, .15);
             z-index: 1000;
             display: flex;
             align-items: center;
             justify-content: space-between;
-            padding: env(safe-area-inset-top, 0px) 2rem 0;
+            padding: env(safe-area-inset-top, 0px) 1.5rem 0;
+            border-bottom: 1px solid #d6e4ff;
         }
 
         .navbar-brand {
-            color: white !important;
-            font-size: 1.5rem;
+            color: var(--primary-blue-dark) !important;
+            font-size: 1.25rem;
             font-weight: 700;
             text-decoration: none;
             display: flex;
             align-items: center;
-            gap: 0.5rem;
+            gap: 0.65rem;
+            letter-spacing: .02em;
+        }
+
+        .navbar-brand-icon {
+            width: 38px;
+            height: 38px;
+            border-radius: 11px;
+            background: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.05rem;
+            color: var(--primary-blue);
+            box-shadow: inset 0 0 0 1px rgba(37, 99, 235, .15);
+            transition: transform .25s ease;
+            overflow: hidden;
+            padding: 4px;
+        }
+
+        .navbar-brand-logo {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+
+        .navbar-brand:hover .navbar-brand-icon {
+            transform: rotate(-8deg) scale(1.05);
         }
 
         .navbar-brand:hover {
-            color: #e0e7ff !important;
+            color: var(--primary-blue) !important;
         }
 
         .navbar-right {
@@ -97,13 +132,14 @@
         }
 
         .sidebar-toggle {
-            background: none;
-            border: none;
-            color: white;
-            font-size: 1.25rem;
+            background: #ffffff;
+            border: 1px solid #d6e4ff;
+            color: var(--primary-blue-dark);
+            font-size: 1.1rem;
             cursor: pointer;
-            padding: 0.5rem;
-            border-radius: 0.5rem;
+            width: 40px;
+            height: 40px;
+            border-radius: 11px;
             transition: all 0.2s;
             display: flex;
             align-items: center;
@@ -111,7 +147,38 @@
         }
 
         .sidebar-toggle:hover {
-            background-color: rgba(255, 255, 255, 0.1);
+            background-color: var(--light-blue);
+            transform: translateY(-1px);
+        }
+
+        .navbar-refresh-btn {
+            background: #ffffff;
+            border: 1px solid #d6e4ff;
+            color: var(--primary-blue-dark);
+            font-size: 1rem;
+            cursor: pointer;
+            width: 40px;
+            height: 40px;
+            border-radius: 11px;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .navbar-refresh-btn:hover {
+            background-color: var(--light-blue);
+            transform: translateY(-1px);
+        }
+
+        .navbar-refresh-btn:active i,
+        .navbar-refresh-btn.is-refreshing i {
+            animation: navbarRefreshSpin .7s linear infinite;
+        }
+
+        @keyframes navbarRefreshSpin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
         }
 
         .user-dropdown {
@@ -119,22 +186,36 @@
         }
 
         .user-menu-btn {
-            background: rgba(255, 255, 255, 0.1);
-            border: none;
-            color: white;
-            padding: 0.5rem 1rem;
-            border-radius: 0.5rem;
+            background: #ffffff;
+            border: 1px solid #d6e4ff;
+            color: var(--text-dark);
+            padding: 0.4rem 0.9rem 0.4rem 0.4rem;
+            border-radius: 999px;
             cursor: pointer;
             display: flex;
             align-items: center;
-            gap: 0.5rem;
+            gap: 0.6rem;
             font-size: 0.875rem;
             font-weight: 500;
             transition: background-color 0.2s;
         }
 
         .user-menu-btn:hover {
-            background-color: rgba(255, 255, 255, 0.2);
+            background-color: var(--light-blue);
+        }
+
+        .user-menu-avatar {
+            width: 30px;
+            height: 30px;
+            min-width: 30px;
+            border-radius: 50%;
+            background: var(--primary-blue);
+            color: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: .8rem;
         }
 
         .user-menu-text {
@@ -160,59 +241,66 @@
         .dropdown-menu {
             position: absolute;
             right: 0;
-            top: calc(100% + 0.5rem);
+            top: calc(100% + 0.65rem);
             background: white;
-            border-radius: 0.5rem;
-            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
-            min-width: 200px;
+            border-radius: 1rem;
+            box-shadow: 0 20px 40px -12px rgba(17, 24, 39, .22);
+            min-width: 220px;
             opacity: 0;
             visibility: hidden;
-            transform: translateY(-10px);
-            transition: all 0.2s;
+            transform: translateY(-8px) scale(.98);
+            transition: all 0.2s ease;
             border: 1px solid var(--border-color);
             z-index: 1000;
+            overflow: hidden;
         }
 
         .dropdown-menu.show {
             opacity: 1;
             visibility: visible;
-            transform: translateY(0);
+            transform: translateY(0) scale(1);
         }
+
+        .dropdown-menu-header {
+            padding: .9rem 1rem;
+            background: linear-gradient(120deg, var(--light-blue), #f5f3ff);
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .dropdown-menu-header .u-name { font-weight: 700; font-size: .85rem; color: var(--text-dark); }
+        .dropdown-menu-header .u-role { font-size: .72rem; color: var(--text-light); text-transform: capitalize; }
 
         .dropdown-item {
             display: block;
             padding: 0.75rem 1rem;
             color: var(--text-dark);
             text-decoration: none;
-            border-bottom: 1px solid #f3f4f6;
             transition: background-color 0.2s;
-        }
-
-        .dropdown-item:last-child {
-            border-bottom: none;
+            font-size: .875rem;
         }
 
         .dropdown-item:hover {
-            background-color: var(--light-blue);
-            color: var(--primary-blue);
+            background-color: #fef2f2;
+            color: #dc2626;
         }
 
-        /* Sidebar Styles */
+        /* ============ Sidebar ============ */
         .sidebar {
             position: fixed;
             top: calc(var(--navbar-height) + env(safe-area-inset-top, 0px));
             left: 0;
             width: var(--sidebar-width);
             height: calc(100vh - var(--navbar-height) - env(safe-area-inset-top, 0px));
-            background: white;
-            box-shadow: 2px 0 10px rgba(0, 0, 0, 0.1);
+            background: #ffffff;
+            box-shadow: 2px 0 16px rgba(17, 24, 39, .05);
+            border-right: 1px solid var(--border-color);
             z-index: 900;
             overflow-y: auto;
             transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
         }
 
         .sidebar-content {
-            padding: 1.5rem 0;
+            padding: 1.1rem .75rem 1.5rem;
             height: 100%;
             overflow-y: auto;
         }
@@ -224,33 +312,61 @@
         }
 
         .sidebar-menu-item {
-            margin-bottom: 0.25rem;
+            margin-bottom: 0.3rem;
             position: relative;
         }
 
         .sidebar-menu-link {
             display: flex;
             align-items: center;
-            padding: 0.75rem 1.5rem;
+            padding: 0.65rem 0.9rem;
             color: var(--text-light);
             text-decoration: none;
-            transition: all 0.2s;
-            border-right: 3px solid transparent;
+            transition: all 0.2s ease;
+            border-radius: 12px;
             cursor: pointer;
         }
 
-        .sidebar-menu-link:hover,
-        .sidebar-menu-link.active {
+        .sidebar-menu-link:hover {
             background-color: var(--light-blue);
             color: var(--primary-blue);
-            border-right-color: var(--primary-blue);
+            transform: translateX(3px);
         }
 
+        .sidebar-menu-link.active {
+            background: linear-gradient(120deg, var(--primary-blue), var(--secondary-blue));
+            color: #fff;
+            box-shadow: 0 6px 14px -4px rgba(37, 99, 235, .45);
+        }
+
+        .sidebar-menu-link.active:hover { transform: none; }
+
         .sidebar-menu-link i {
-            width: 20px;
+            width: 32px;
+            height: 32px;
             margin-right: 0.75rem;
-            font-size: 1rem;
+            font-size: .92rem;
             flex-shrink: 0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 9px;
+            background: var(--light-blue);
+            color: var(--primary-blue);
+            transition: all .2s ease;
+        }
+
+        .sidebar-menu-link.active i {
+            background: rgba(255, 255, 255, .2);
+            color: #fff;
+        }
+
+        .sidebar-menu-link:hover i {
+            background: #dbeafe;
+        }
+
+        .sidebar-menu-link.active:hover i {
+            background: rgba(255, 255, 255, .2);
         }
 
         .sidebar-menu-text {
@@ -259,13 +375,18 @@
             opacity: 1;
             transition: opacity 0.2s ease;
             flex: 1;
+            font-size: .88rem;
+            font-weight: 500;
         }
 
         /* Dropdown Menu Styles */
         .menu-dropdown-icon {
             margin-left: auto;
-            font-size: 0.75rem;
+            font-size: 0.7rem;
             transition: transform 0.3s ease;
+            background: none !important;
+            width: auto !important;
+            height: auto !important;
         }
 
         .sidebar-menu-item.has-dropdown>.sidebar-menu-link.open .menu-dropdown-icon {
@@ -275,29 +396,33 @@
         .sidebar-submenu {
             list-style: none;
             padding: 0;
-            margin: 0;
+            margin: .2rem 0 0;
             max-height: 0;
             overflow: hidden;
             transition: max-height 0.3s ease;
-            background-color: #f8fafc;
+            background: transparent;
+            border-left: 2px solid var(--light-blue);
+            margin-left: 1.1rem;
         }
 
         .sidebar-submenu.open {
-            max-height: 500px;
+            max-height: 600px;
         }
 
         .sidebar-submenu-item {
-            margin: 0;
+            margin: 0 0 .15rem;
         }
 
         .sidebar-submenu-link {
             display: flex;
             align-items: center;
-            padding: 0.625rem 1.5rem 0.625rem 3.25rem;
+            padding: 0.55rem .75rem 0.55rem 1rem;
+            margin-left: .4rem;
             color: var(--text-light);
             text-decoration: none;
             transition: all 0.2s;
-            font-size: 0.9rem;
+            font-size: 0.83rem;
+            border-radius: 10px;
         }
 
         .sidebar-submenu-link:hover,
@@ -306,13 +431,15 @@
             color: var(--primary-blue);
         }
 
+        .sidebar-submenu-link.active { font-weight: 600; }
+
         .sidebar-submenu-link i {
             width: 16px;
-            margin-right: 0.75rem;
-            font-size: 0.875rem;
+            margin-right: 0.6rem;
+            font-size: 0.8rem;
         }
 
-        /* Main Content */
+        /* ============ Main Content ============ */
         .main-content {
             margin-left: var(--sidebar-width);
             margin-top: calc(var(--navbar-height) + env(safe-area-inset-top, 0px));
@@ -324,7 +451,7 @@
         .content-header {
             background: white;
             padding: 1.5rem;
-            border-radius: 0.75rem;
+            border-radius: 1rem;
             box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
             margin-bottom: 1.5rem;
         }
@@ -348,14 +475,14 @@
             }
 
             .sidebar.collapsed .sidebar-menu-link {
-                padding: 0.75rem;
+                padding: 0.6rem;
                 justify-content: center;
                 position: relative;
             }
 
             .sidebar.collapsed .sidebar-menu-link i {
                 margin-right: 0;
-                font-size: 1.25rem;
+                font-size: 1.05rem;
             }
 
             .sidebar.collapsed .sidebar-menu-text,
@@ -377,14 +504,15 @@
             .sidebar.collapsed .sidebar-menu-item::before {
                 content: attr(data-tooltip);
                 position: absolute;
-                left: calc(var(--sidebar-collapsed-width) + 15px);
+                left: calc(var(--sidebar-collapsed-width) + 14px);
                 top: 50%;
                 transform: translateY(-50%);
-                background: rgba(17, 24, 39, 0.9);
+                background: rgba(17, 24, 39, 0.92);
                 color: white;
-                padding: 0.5rem 0.75rem;
-                border-radius: 0.5rem;
-                font-size: 0.875rem;
+                padding: 0.5rem 0.85rem;
+                border-radius: .6rem;
+                font-size: 0.8rem;
+                font-weight: 500;
                 white-space: nowrap;
                 z-index: 1000;
                 opacity: 0;
@@ -400,7 +528,7 @@
                 top: 50%;
                 transform: translateY(-50%);
                 border: 6px solid transparent;
-                border-right-color: rgba(17, 24, 39, 0.9);
+                border-right-color: rgba(17, 24, 39, 0.92);
                 z-index: 1000;
                 opacity: 0;
                 visibility: hidden;
@@ -414,23 +542,29 @@
             }
         }
 
-        /* Mobile Responsiveness */
+        /* ============ Mobile Responsiveness ============ */
         @media (max-width: 768px) {
             .modern-navbar {
                 padding: env(safe-area-inset-top, 0px) 1rem 0;
             }
 
-            .navbar-brand {
-                font-size: 1.25rem;
+            .navbar-brand span:last-child {
+                font-size: 1.05rem;
             }
 
+            .user-menu-text { display: none; }
+            .user-menu-btn .fa-chevron-down { display: none; }
+            .user-menu-btn { padding: .3rem; }
+
             .sidebar {
+                width: min(82vw, 300px);
                 transform: translateX(-100%);
+                border-radius: 0 20px 20px 0;
             }
 
             .sidebar.mobile-open {
                 transform: translateX(0);
-                box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+                box-shadow: 10px 0 30px rgba(0, 0, 0, 0.18);
             }
 
             .main-content {
@@ -444,7 +578,8 @@
                 left: 0;
                 right: 0;
                 bottom: 0;
-                background: rgba(0, 0, 0, 0.5);
+                background: rgba(15, 23, 42, 0.55);
+                backdrop-filter: blur(2px);
                 z-index: 850;
                 opacity: 0;
                 visibility: hidden;
@@ -454,6 +589,12 @@
             .sidebar-overlay.show {
                 opacity: 1;
                 visibility: visible;
+            }
+
+            .sidebar-menu-link,
+            .sidebar-submenu-link {
+                padding-top: 0.78rem;
+                padding-bottom: 0.78rem;
             }
         }
 
@@ -497,25 +638,32 @@
                 <i class="fas fa-bars"></i>
             </button>
             <a class="navbar-brand" href="#">
-                <i class="fas fa-car"></i>
-                Absensi & Pekerjaan
+                <span class="navbar-brand-icon"><img src="{{ asset('images/oreva-logo.png') }}" alt="OREVA" class="navbar-brand-logo"></span>
+                <span>OREVA</span>
             </a>
         </div>
 
         <div class="navbar-right">
+            <button class="navbar-refresh-btn" id="navbarRefreshBtn" onclick="refreshApp()" title="Muat ulang halaman">
+                <i class="fas fa-rotate-right"></i>
+            </button>
             <div class="user-dropdown">
                 <button class="user-menu-btn" onclick="toggleUserMenu()">
-                    <i class="fas fa-user-circle"></i>
+                    <span class="user-menu-avatar">{{ strtoupper(substr(auth()->user()->nama_kry, 0, 1)) }}</span>
                     <span class="user-menu-text">
                         <span class="user-menu-name">{{ auth()->user()->nama_kry }}</span>
-                        <span class="user-menu-role">{{ auth()->user()->roleData->nama_role ?? auth()->user()->role }}</span>
+                        <span
+                            class="user-menu-role">{{ auth()->user()->roleData->nama_role ?? auth()->user()->role }}</span>
                     </span>
                     <i class="fas fa-chevron-down" style="font-size: 0.75rem;"></i>
                 </button>
 
                 <div class="dropdown-menu" id="userDropdown">
-                    <a class="dropdown-item" href="#"
-                        onclick="event.preventDefault(); handleLogout();">
+                    <div class="dropdown-menu-header">
+                        <div class="u-name">{{ auth()->user()->nama_kry }}</div>
+                        <div class="u-role">{{ auth()->user()->roleData->nama_role ?? auth()->user()->role }}</div>
+                    </div>
+                    <a class="dropdown-item" href="#" onclick="event.preventDefault(); handleLogout();">
                         <i class="fas fa-sign-out-alt" style="margin-right: 0.5rem;"></i>
                         Logout
                     </a>
@@ -527,18 +675,18 @@
                     // Pastikan saat logout, semua cache PWA (service worker) milik
                     // user sebelumnya ikut dibersihkan sebelum sesi baru dimulai.
                     function handleLogout() {
-                        var finish = function () {
+                        var finish = function() {
                             document.getElementById('logout-form').submit();
                         };
 
                         if ('caches' in window) {
                             caches.keys()
-                                .then(function (keys) {
-                                    return Promise.all(keys.map(function (key) {
+                                .then(function(keys) {
+                                    return Promise.all(keys.map(function(key) {
                                         return caches.delete(key);
                                     }));
                                 })
-                                .catch(function () {})
+                                .catch(function() {})
                                 .finally(finish);
                         } else {
                             finish();
@@ -632,6 +780,7 @@
                                         </a>
                                     </li>
                                 @endif
+
                             </ul>
                         </li>
                     @endif
@@ -650,8 +799,8 @@
                     @endif
                 @endauth
 
-                    <!-- Laporan Dropdown -->
-                    @auth
+                <!-- Laporan Dropdown -->
+                @auth
                     @if (auth()->user()->isSuperAdmin() ||
                             auth()->user()->hasAccess('absensi-report') ||
                             auth()->user()->hasAccess('presensi-bulanan') ||
@@ -663,51 +812,98 @@
                                 <span class="sidebar-menu-text">Laporan</span>
                                 <i class="fas fa-chevron-down menu-dropdown-icon"></i>
                             </a>
-                            <ul class="sidebar-submenu {{ request()->is('absensi-report*') || request()->is('absensi/report-bulanan*') || request()->is('absensi/presensi-bulanan*') ? 'open' : '' }}">
-                                @if (auth()->user()->isSuperAdmin() || auth()->user()->hasAccess('absensi-report'))
-                                <li class="sidebar-submenu-item">
-                                    <a href="{{ route('absensi.report') }}"
-                                        class="sidebar-submenu-link {{ request()->is('absensi-report*') ? 'active' : '' }}">
-                                        <i class="fas fa-calendar-check"></i>
-                                        <span>Rekap Absensi</span>
-                                    </a>
-                                </li>
-                                @endif
+                            <ul
+                                class="sidebar-submenu {{ request()->is('absensi-report*') || request()->is('absensi/report-bulanan*') || request()->is('absensi/presensi-bulanan*') ? 'open' : '' }}">
+                                {{-- @if (auth()->user()->isSuperAdmin() || auth()->user()->hasAccess('absensi-report'))
+                                    <li class="sidebar-submenu-item">
+                                        <a href="{{ route('absensi.report') }}"
+                                            class="sidebar-submenu-link {{ request()->is('absensi-report*') ? 'active' : '' }}">
+                                            <i class="fas fa-calendar-check"></i>
+                                            <span>Rekap Absensi</span>
+                                        </a>
+                                    </li>
+                                @endif --}}
                                 @if (auth()->user()->isSuperAdmin() || auth()->user()->hasAccess('presensi-bulanan'))
-                                <li class="sidebar-submenu-item">
-                                    <a href="{{ route('absensi.presensi.bulanan') }}"
-                                        class="sidebar-submenu-link {{ request()->is('absensi/presensi-bulanan*') ? 'active' : '' }}">
-                                        <i class="fas fa-calendar-week"></i>
-                                        <span>Presensi Bulanan</span>
-                                    </a>
-                                </li>
+                                    <li class="sidebar-submenu-item">
+                                        <a href="{{ route('absensi.presensi.bulanan') }}"
+                                            class="sidebar-submenu-link {{ request()->is('absensi/presensi-bulanan*') ? 'active' : '' }}">
+                                            <i class="fas fa-calendar-week"></i>
+                                            <span>Presensi Bulanan</span>
+                                        </a>
+                                    </li>
                                 @endif
                                 @if (auth()->user()->isSuperAdmin() || auth()->user()->hasAccess('upah-lembur'))
-                                <li class="sidebar-submenu-item">
-                                    <a href="{{ route('absensi.report.bulanan') }}"
-                                        class="sidebar-submenu-link {{ request()->is('absensi/report-bulanan*') ? 'active' : '' }}">
-                                        <i class="fas fa-file-invoice-dollar"></i>
-                                        <span>Upah Lembur Bulanan</span>
-                                    </a>
-                                </li>
+                                    <li class="sidebar-submenu-item">
+                                        <a href="{{ route('absensi.report.bulanan') }}"
+                                            class="sidebar-submenu-link {{ request()->is('absensi/report-bulanan*') ? 'active' : '' }}">
+                                            <i class="fas fa-file-invoice-dollar"></i>
+                                            <span>Upah Lembur Bulanan</span>
+                                        </a>
+                                    </li>
                                 @endif
                             </ul>
                         </li>
                     @endif
-                    @endauth
+                @endauth
 
-                    <!-- Pengajuan Approval -->
-                    @auth
+                <!-- Pengajuan Approval -->
+                @auth
                     @if (auth()->user()->isSuperAdmin() || auth()->user()->hasAccess('approval'))
-                    <li class="sidebar-menu-item" data-tooltip="Pengajuan Approval">
-                        <a href="{{ route('approval.index') }}"
-                            class="sidebar-menu-link {{ request()->is('approval*') ? 'active' : '' }}">
-                            <i class="fas fa-file-signature"></i>
-                            <span class="sidebar-menu-text">Pengajuan Approval</span>
-                        </a>
-                    </li>
+                        <li class="sidebar-menu-item" data-tooltip="Pengajuan Approval">
+                            <a href="{{ route('approval.index') }}"
+                                class="sidebar-menu-link {{ request()->is('approval*') ? 'active' : '' }}">
+                                <i class="fas fa-file-signature"></i>
+                                <span class="sidebar-menu-text">Pengajuan Approval</span>
+                            </a>
+                        </li>
                     @endif
-                    @endauth
+                @endauth
+                <!-- Developer Dropdown (pengaturan teknis level sistem) -->
+                @if (auth()->user()->isSuperAdmin() ||
+                        auth()->user()->hasAccess('pengaturan-smtp') ||
+                        auth()->user()->hasAccess('pengaturan-notifikasi-absensi') ||
+                        auth()->user()->hasAccess('log-aktivitas'))
+                    @php
+                        $devActive =
+                            request()->is('pengaturan-smtp*') || request()->is('pengaturan-notifikasi-absensi*') || request()->is('log-aktivitas*');
+                    @endphp
+                    <li class="sidebar-menu-item has-dropdown" data-tooltip="Developer">
+                        <a class="sidebar-menu-link {{ $devActive ? 'open' : '' }}" onclick="toggleSubmenu(this)">
+                            <i class="fas fa-code"></i>
+                            <span class="sidebar-menu-text">Developer</span>
+                            <i class="fas fa-chevron-down menu-dropdown-icon"></i>
+                        </a>
+                        <ul class="sidebar-submenu {{ $devActive ? 'open' : '' }}">
+                            @if (auth()->user()->isSuperAdmin() || auth()->user()->hasAccess('pengaturan-smtp'))
+                                <li class="sidebar-submenu-item">
+                                    <a href="{{ route('pengaturan-smtp.index') }}"
+                                        class="sidebar-submenu-link {{ request()->is('pengaturan-smtp*') ? 'active' : '' }}">
+                                        <i class="fas fa-envelope"></i>
+                                        <span>Pengaturan SMTP</span>
+                                    </a>
+                                </li>
+                            @endif
+                            @if (auth()->user()->isSuperAdmin() || auth()->user()->hasAccess('pengaturan-notifikasi-absensi'))
+                                <li class="sidebar-submenu-item">
+                                    <a href="{{ route('pengaturan-notifikasi-absensi.index') }}"
+                                        class="sidebar-submenu-link {{ request()->is('pengaturan-notifikasi-absensi*') ? 'active' : '' }}">
+                                        <i class="fas fa-bell"></i>
+                                        <span>Notifikasi Absensi</span>
+                                    </a>
+                                </li>
+                            @endif
+                            @if (auth()->user()->isSuperAdmin() || auth()->user()->hasAccess('log-aktivitas'))
+                                <li class="sidebar-submenu-item">
+                                    <a href="{{ route('log-aktivitas.index') }}"
+                                        class="sidebar-submenu-link {{ request()->is('log-aktivitas*') ? 'active' : '' }}">
+                                        <i class="fas fa-clock-rotate-left"></i>
+                                        <span>Log Aktivitas</span>
+                                    </a>
+                                </li>
+                            @endif
+                        </ul>
+                    </li>
+                @endif
 
                 <li class="sidebar-menu-item" data-tooltip="setting">
                     <a href="{{ route('setting.index') }}" class="sidebar-menu-link">
@@ -885,6 +1081,27 @@
             dropdown?.classList.toggle('show');
         }
 
+        // Tombol refresh manual di navbar — dibutuhkan khusus untuk mode PWA
+        // (saat dibuka sebagai aplikasi terpasang di HP, biasanya tidak ada
+        // tombol/gesture refresh browser sama sekali). Selain reload halaman,
+        // cache service worker ikut dibersihkan dulu supaya versi terbaru
+        // aplikasi (bukan versi lama yang ke-cache) yang dimuat ulang.
+        function refreshApp() {
+            const btn = document.getElementById('navbarRefreshBtn');
+            btn?.classList.add('is-refreshing');
+
+            const reloadNow = () => window.location.reload();
+
+            if ('caches' in window) {
+                caches.keys()
+                    .then(keys => Promise.all(keys.map(key => caches.delete(key))))
+                    .catch(() => {})
+                    .finally(reloadNow);
+            } else {
+                reloadNow();
+            }
+        }
+
         function toggleSubmenu(element) {
             const submenu = element.nextElementSibling;
             const isOpen = submenu.classList.contains('open');
@@ -924,6 +1141,75 @@
             });
         }
     </script>
+
+    @auth
+    {{-- ===== Minta izin lokasi 1x di awal (setelah login pertama kali di
+         device ini), supaya nanti pas check-in/check-out browser tidak lagi
+         menampilkan prompt izin (sudah diingat browsernya). Transparan ke
+         driver — dijelaskan dulu alasannya, bukan diam-diam. Hanya tampil
+         sekali per device (ditandai lewat localStorage), tidak tiap login. ===== --}}
+    <div class="modal fade" id="izinLokasiModal" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="fas fa-door-open me-2 text-primary"></i>Selamat Datang</h5>
+                </div>
+                <div class="modal-body">
+                    <p>Aplikasi ini di buat untuk melakukan <strong>Aktivitas Absensi Driver</strong> PT. Oremus Group.</p>
+                    <p class="text-muted mb-0">Jika mengalami kesulitan dalam penggunaan aplikasi atau menemukan error / bug dapat menghubungi Tim Kesekretariatan (Agil) / IT Support (Afandi).</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-primary w-100" id="btnIzinkanLokasi">
+                        <i class="fas fa-check me-1"></i> Mengerti
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+        (function () {
+            var KEY_IZIN_LOKASI = 'izin_lokasi_pernah_diminta_v1';
+
+            if (!navigator.geolocation) return;
+            if (localStorage.getItem(KEY_IZIN_LOKASI)) return;
+
+            // Kalau browser mendukung Permissions API, cek dulu statusnya —
+            // supaya tidak menampilkan modal ini kalau user sudah pernah
+            // mengizinkan/menolak dari sesi lain (mis. localStorage-nya ke-
+            // clear tapi browser-nya tetap ingat keputusan sebelumnya).
+            function tampilkanModalIzinLokasi() {
+                var modalEl = document.getElementById('izinLokasiModal');
+                if (!modalEl || typeof bootstrap === 'undefined') return;
+                var modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+                modal.show();
+
+                document.getElementById('btnIzinkanLokasi').addEventListener('click', function () {
+                    navigator.geolocation.getCurrentPosition(
+                        function () { localStorage.setItem(KEY_IZIN_LOKASI, '1'); },
+                        function () { localStorage.setItem(KEY_IZIN_LOKASI, '1'); },
+                        { enableHighAccuracy: true, timeout: 15000 }
+                    );
+                    modal.hide();
+                }, { once: true });
+            }
+
+            if (navigator.permissions && navigator.permissions.query) {
+                navigator.permissions.query({ name: 'geolocation' }).then(function (status) {
+                    if (status.state === 'granted' || status.state === 'denied') {
+                        // Sudah pernah diputuskan sebelumnya — tidak perlu modal lagi.
+                        localStorage.setItem(KEY_IZIN_LOKASI, '1');
+                        return;
+                    }
+                    tampilkanModalIzinLokasi();
+                }).catch(function () {
+                    tampilkanModalIzinLokasi();
+                });
+            } else {
+                tampilkanModalIzinLokasi();
+            }
+        })();
+    </script>
+    @endauth
 </body>
 
 </html>
