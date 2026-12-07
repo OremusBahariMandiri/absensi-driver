@@ -69,6 +69,7 @@ Route::middleware(['auth', 'force.password.change'])->group(function () {
     // Kernel - artinya route itu rusak/dead code dan sudah dihapus supaya tidak membingungkan
     // atau sampai menimpa route resource di atas dengan middleware yang tidak valid.)
     Route::resource('users', App\Http\Controllers\UserController::class);
+    Route::post('/users/{user}/test-email', [App\Http\Controllers\UserController::class, 'kirimTestEmail'])->name('users.test-email');
 
     // User Access Management (legacy, per-user) - Only accessible by superadmin
     Route::middleware(['superadmin'])->group(function () {

@@ -14,6 +14,18 @@
             </div>
         </div>
         <div class="card-body">
+            @if(session('success'))
+                <div class="alert alert-success alert-dismissible fade show" role="alert">
+                    {{ session('success') }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            @endif
+            @error('email')
+                <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                    {{ $message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            @enderror
             <div class="row">
                 <div class="col-md-6">
                     <table class="table table-borderless">
@@ -39,7 +51,17 @@
                         </tr>
                         <tr>
                             <th>Email</th>
-                            <td>{{ $user->email ?: '-' }}</td>
+                            <td>
+                                {{ $user->email ?: '-' }}
+                                @if($user->email)
+                                    <form action="{{ route('users.test-email', $user->id_kode) }}" method="POST" class="d-inline ms-2">
+                                        @csrf
+                                        <button type="submit" class="btn btn-sm btn-outline-primary">
+                                            <i class="fas fa-paper-plane me-1"></i> Kirim Email Test
+                                        </button>
+                                    </form>
+                                @endif
+                            </td>
                         </tr>
 
                         <tr>
