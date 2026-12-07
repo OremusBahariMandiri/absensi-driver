@@ -197,7 +197,6 @@
                 <div class="ad-device-time mt-3">
                     <strong>Waktu Perangkat:</strong> <span id="current-date-time"></span>
                 </div>
-                <div class="text-center mt-2" id="statusLokasiBadge"></div>
 
                 <div class="d-flex flex-column-reverse flex-sm-row justify-content-between gap-2 mt-3">
                     <a href="{{ route('absensi.index') }}" class="ad-link-btn ad-link-btn-soft w-100 w-sm-auto justify-content-center">
@@ -454,12 +453,51 @@
         mulaiAmbilLokasi();
     }
 
-    mulaiAmbilLokasi();
+    // PENTING (khusus iOS, PWA yang di-"Add to Home Screen"): WebKit/Safari
+    // standalone web app TIDAK akan menampilkan prompt izin lokasi sama
+    // sekali kalau navigator.geolocation.getCurrentPosition() dipanggil
+    // otomatis saat halaman dimuat (tanpa gesture user) — beda dari tab
+    // Safari biasa yang masih mau menampilkan prompt walau dipanggil
+    // otomatis. Driver biasanya sudah pernah "Allow" di tab Safari biasa,
+    // tapi begitu dibuka dari ikon PWA, pemanggilan otomatis ini gagal diam-
+    // diam (STATUS_LOKASI jadi 'gagal' tanpa prompt pernah muncul).
+    //
+    // Makanya sekarang TIDAK dipanggil otomatis di awal load. Baru dipanggil
+    // saat ada gesture user yang pertama (tap/klik di mana saja di halaman
+    // ini — supaya proses lokasi tetap bisa mulai lebih awal sebelum submit,
+    // bukan menunggu sampai tombol submit ditekan), dengan fallback di
+    // tungguLokasiLaluJalankan() kalau user langsung menekan submit tanpa
+    // sempat tap area lain dulu.
+    var lokasiSudahDimulai = false;
+
+    function pastikanLokasiDimulai() {
+        if (lokasiSudahDimulai) return;
+        lokasiSudahDimulai = true;
+        mulaiAmbilLokasi();
+    }
+
+    ['pointerdown', 'touchstart', 'click'].forEach(function (evt) {
+        document.addEventListener(evt, pastikanLokasiDimulai, { once: true, passive: true });
+    });
+
+    // Tampilkan status "menunggu tap" dulu sebelum gesture pertama terjadi,
+    // supaya driver tidak bingung lihat badge kosong.
+    (function tampilkanStatusAwal() {
+        var el = document.getElementById('statusLokasiBadge');
+        if (el) {
+            el.innerHTML = '<span class="chip chip-warning"><i class="fas fa-location-crosshairs me-1"></i>Ketuk layar untuk mulai ambil lokasi</span>';
+        }
+    })();
 
     // Dipanggil oleh handler submit form sebelum benar-benar mengirim —
     // menunggu proses ambil lokasi selesai (berhasil ATAU gagal), supaya
     // tidak ada lagi submit yang "mendahului" proses GPS.
     function tungguLokasiLaluJalankan(callback) {
+        // Submit/klik tombol itu sendiri juga gesture user yang valid — kalau
+        // karena suatu hal proses lokasi belum sempat dimulai (mis. driver
+        // langsung pencet submit tanpa tap area lain dulu), mulai di sini.
+        pastikanLokasiDimulai();
+
         var submitBtns = document.querySelectorAll('#submitButton, #submitButtonTambahan');
         if (STATUS_LOKASI === 'proses') {
             submitBtns.forEach(function (b) { b.disabled = true; b.dataset.textAsli = b.innerHTML; b.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> Menunggu lokasi...'; });
