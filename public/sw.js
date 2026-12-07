@@ -1,4 +1,4 @@
-const CACHE_NAME = 'absensi-driver-v2';
+const CACHE_NAME = 'oreva-v3';
 
 // Assets to cache on install (app shell)
 const STATIC_ASSETS = [
