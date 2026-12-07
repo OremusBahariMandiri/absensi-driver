@@ -21,9 +21,9 @@
         <div class="ad-action-row mb-3">
             <div class="ad-action-col">
                 <a href="{{ route('absensi.create') }}"
-                    class="ad-cta ad-cta-block {{ $activeAbsensi ? 'ad-cta-danger' : 'ad-cta-success' }}">
-                    <i class="fas {{ $activeAbsensi ? 'fa-sign-out-alt' : 'fa-sign-in-alt' }}"></i>
-                    <span>{{ $activeAbsensi ? 'Absen Pulang' : 'Absensi Hari Ini' }}</span>
+                    class="ad-cta ad-cta-block {{ $activeAbsensi ? 'ad-cta-danger' : ($sudahCheckoutHariIni ? 'ad-cta-outline' : 'ad-cta-success') }}">
+                    <i class="fas {{ $activeAbsensi ? 'fa-sign-out-alt' : ($sudahCheckoutHariIni ? 'fa-plus' : 'fa-sign-in-alt') }}"></i>
+                    <span>{{ $activeAbsensi ? 'Absen Pulang' : ($sudahCheckoutHariIni ? 'Absensi Tambahan' : 'Absensi Masuk') }}</span>
                 </a>
             </div>
             <div class="ad-action-col">

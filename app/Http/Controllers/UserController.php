@@ -2,11 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Mail\TestEmailPenggunaMail;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rule;
 
 class UserController extends Controller
@@ -15,7 +18,7 @@ class UserController extends Controller
     {
         $this->middleware('auth');
         $this->middleware('check.access:pengguna')->only('index');
-        $this->middleware('check.access:pengguna,detail')->only('show');
+        $this->middleware('check.access:pengguna,detail')->only('show', 'kirimTestEmail');
         $this->middleware('check.access:pengguna,tambah')->only('create', 'store');
         $this->middleware('check.access:pengguna,ubah')->only('edit', 'update');
         $this->middleware('check.access:pengguna,hapus')->only('destroy');
@@ -123,6 +126,28 @@ class UserController extends Controller
     public function show(User $user)
     {
         return view('users.show', compact('user'));
+    }
+
+    /**
+     * Kirim email test ke alamat email pengguna, supaya admin bisa
+     * memastikan alamat email yang diinput sudah benar & bisa menerima
+     * email dari sistem OREVA (dipakai sebelum mengandalkan email itu
+     * untuk notifikasi absensi/approval).
+     */
+    public function kirimTestEmail(User $user)
+    {
+        if (!$user->email) {
+            return back()->withErrors(['email' => 'Pengguna ini belum memiliki alamat email.']);
+        }
+
+        try {
+            Mail::to($user->email)->send(new TestEmailPenggunaMail($user));
+        } catch (\Throwable $e) {
+            Log::warning("Gagal kirim test email ke {$user->email}: " . $e->getMessage());
+            return back()->withErrors(['email' => 'Gagal mengirim email test: ' . $e->getMessage()]);
+        }
+
+        return back()->with('success', 'Email test berhasil dikirim ke ' . $user->email . '.');
     }
 
     /**

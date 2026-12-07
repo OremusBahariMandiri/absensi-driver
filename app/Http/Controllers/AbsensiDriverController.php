@@ -122,8 +122,19 @@ class AbsensiDriverController extends Controller
         // Get attendance records ordered by created_at
         $absensiList = $query->with('laporanHarian')->orderBy('created_at', 'desc')->get();
 
+        // Dipakai untuk label tombol aksi cepat di atas: kalau hari ini
+        // driver sudah absen berangkat & absen pulang (sesinya sudah
+        // ditutup) dan belum ganti hari, tombol berubah jadi
+        // "Absensi Tambahan". Begitu ganti hari, balik lagi ke "Absensi Masuk".
+        $sudahCheckoutHariIni = $user->role === 'driver'
+            ? AbsensiDriver::where('id_kode_a01', $user->id_kode)
+                ->whereDate('wktu_mul_abs', now()->toDateString())
+                ->whereNotNull('wktu_sel_abs')
+                ->exists()
+            : false;
+
         return view('absensi-driver.index', compact(
-            'activeAbsensi', 'absensiList', 'targetAbsensi', 'semuaPerluLaporan', 'kendaraans', 'layanans', 'izinHariIni'
+            'activeAbsensi', 'absensiList', 'targetAbsensi', 'semuaPerluLaporan', 'kendaraans', 'layanans', 'izinHariIni', 'sudahCheckoutHariIni'
         ));
     }
 
