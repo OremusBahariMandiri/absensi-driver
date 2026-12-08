@@ -307,34 +307,82 @@ class AbsensiDriverController extends Controller
             throw new \RuntimeException('Foto selfie ini terdeteksi sama dengan foto yang sudah pernah dipakai sebelumnya. Ambil foto selfie baru secara langsung dari kamera.');
         }
 
-        // ===== Watermark: pita semi-transparan di bagian bawah foto, berisi
-        // nama aplikasi/verifikasi + tanggal & jam akurat (detik) =====
-        $teksVerifikasi = 'Foto ini terverifikasi aplikasi OREVA';
-        $teksWaktu      = $waktuAkurat->translatedFormat('l, d F Y H:i:s') . ' WIB';
+        // ===== Watermark bergaya brand OREVA: pita gradasi biru gelap (senada
+        // dengan --primary-blue-dark di layout web) dengan sudut atas
+        // membulat, logo asli OREVA, dan jam akurat memakai font monospace
+        // seperti widget "Waktu Sekarang" di halaman absensi =====
+        $tinggiPita = max(96, (int) round($height * 0.18));
+        $yPita = $height - $tinggiPita;
+        $radius = max(14, (int) round($width * 0.035));
 
-        $tinggiPita = max(70, (int) round($height * 0.14));
-        $overlay = imagecolorallocatealpha($image, 0, 0, 0, 55); // hitam, cukup transparan
-        imagefilledrectangle($image, 0, $height - $tinggiPita, $width, $height, $overlay);
-
+        // Warna brand: biru gelap OREVA (sesuai --primary-blue-dark #1d4ed8 /
+        // --text-dark #1f2937 di layout web, dicampur supaya lebih gelap biar
+        // teks tetap kontras di atas foto apa pun).
+        $birTua = imagecolorallocatealpha($image, 15, 23, 42, 35);   // hampir opaque
+        $birTuaFade = imagecolorallocatealpha($image, 15, 23, 42, 90); // transisi atas, lebih transparan
         $putih = imagecolorallocate($image, 255, 255, 255);
-        $kuning = imagecolorallocate($image, 250, 204, 21); // aksen kuning khas OREVA
+        $kuning = imagecolorallocate($image, 250, 204, 21); // aksen kuning khas OREVA (sama dgn widget jam)
+        $plateBelakangLogo = imagecolorallocatealpha($image, 255, 255, 255, 25);
+
+        // Fade tipis di tepi atas pita, lalu badan pita penuh dengan sudut
+        // atas membulat (biar senada dgn kartu2 ber-border-radius di web).
+        imagefilledrectangle($image, 0, $yPita, $width, $yPita + (int) round($tinggiPita * 0.25), $birTuaFade);
+        imagefilledrectangle($image, 0, $yPita + $radius, $width, $height, $birTua);
+        imagefilledrectangle($image, $radius, $yPita, $width - $radius, $yPita + $radius, $birTua);
+        imagefilledarc($image, $radius, $yPita + $radius, $radius * 2, $radius * 2, 180, 270, $birTua, IMG_ARC_PIE);
+        imagefilledarc($image, $width - $radius, $yPita + $radius, $radius * 2, $radius * 2, 270, 360, $birTua, IMG_ARC_PIE);
+
+        // ===== Logo OREVA (badge bulat kecil di kiri pita, dengan plat putih
+        // transparan di belakangnya supaya tetap kontras di foto apa pun) =====
+        $logoPath = public_path('images/oreva-logo.png');
+        $logoSize = (int) round($tinggiPita * 0.56);
+        $logoX = max(16, (int) round($width * 0.035));
+        $logoY = $yPita + (int) round(($tinggiPita - $logoSize) / 2);
+
+        if (is_file($logoPath)) {
+            $logoSrc = @imagecreatefrompng($logoPath);
+            if ($logoSrc) {
+                $plateR = (int) round($logoSize * 0.58);
+                $plateCx = $logoX + (int) round($logoSize / 2);
+                $plateCy = $logoY + (int) round($logoSize / 2);
+                imagefilledellipse($image, $plateCx, $plateCy, $plateR * 2, $plateR * 2, $plateBelakangLogo);
+
+                imagealphablending($image, true);
+                imagesavealpha($image, true);
+                imagecopyresampled(
+                    $image, $logoSrc,
+                    $logoX, $logoY, 0, 0,
+                    $logoSize, $logoSize, imagesx($logoSrc), imagesy($logoSrc)
+                );
+                imagedestroy($logoSrc);
+            }
+        }
+
+        // ===== Teks: baris judul (kuning, bold) + baris jam akurat (putih,
+        // monospace — senada dgn widget jam server di halaman absensi) =====
+        $teksJudul = 'OREVA • Terverifikasi';
+        $teksWaktu = $waktuAkurat->translatedFormat('l, d-m-Y') . '  ' . $waktuAkurat->format('H:i:s') . ' WIB';
+
+        $xTeks = $logoX + $logoSize + max(10, (int) round($width * 0.03));
 
         $fontBold = base_path('vendor/dompdf/dompdf/lib/fonts/DejaVuSans-Bold.ttf');
-        $fontRegular = base_path('vendor/dompdf/dompdf/lib/fonts/DejaVuSans.ttf');
+        $fontMono = base_path('vendor/dompdf/dompdf/lib/fonts/DejaVuSansMono.ttf');
 
-        if (function_exists('imagettftext') && is_file($fontBold) && is_file($fontRegular)) {
-            $ukuranJudul = max(11, (int) round($width / 32));
-            $ukuranWaktu = max(9, (int) round($width / 40));
-            $margin = max(12, (int) round($width * 0.03));
+        if (function_exists('imagettftext') && is_file($fontBold) && is_file($fontMono)) {
+            $ukuranJudul = max(11, (int) round($width / 30));
+            $ukuranWaktu = max(10, (int) round($width / 36));
 
-            imagettftext($image, $ukuranJudul, 0, $margin, $height - $tinggiPita + $ukuranJudul + 8, $kuning, $fontBold, $teksVerifikasi);
-            imagettftext($image, $ukuranWaktu, 0, $margin, $height - $tinggiPita + $ukuranJudul + $ukuranWaktu + 20, $putih, $fontRegular, $teksWaktu);
+            $yJudul = $yPita + (int) round($tinggiPita * 0.42);
+            $yWaktu = $yPita + (int) round($tinggiPita * 0.74);
+
+            imagettftext($image, $ukuranJudul, 0, $xTeks, $yJudul, $kuning, $fontBold, $teksJudul);
+            imagettftext($image, $ukuranWaktu, 0, $xTeks, $yWaktu, $putih, $fontMono, $teksWaktu);
         } else {
-            // Fallback tanpa freetype: pakai font bitmap bawaan GD (lebih kecil,
-            // tapi tetap menempelkan watermark wajib walau server tidak
-            // mendukung imagettftext).
-            imagestring($image, 5, 10, $height - $tinggiPita + 10, $teksVerifikasi, $kuning);
-            imagestring($image, 4, 10, $height - $tinggiPita + 32, $teksWaktu, $putih);
+            // Fallback tanpa freetype: pakai font bitmap bawaan GD (lebih
+            // kecil, tapi tetap menempelkan watermark wajib walau server
+            // tidak mendukung imagettftext).
+            imagestring($image, 5, $xTeks, $yPita + (int) round($tinggiPita * 0.28), $teksJudul, $kuning);
+            imagestring($image, 4, $xTeks, $yPita + (int) round($tinggiPita * 0.58), $teksWaktu, $putih);
         }
 
         // ===== Simpan sebagai JPEG ke disk "public" =====

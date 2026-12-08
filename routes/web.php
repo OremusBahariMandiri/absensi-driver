@@ -23,6 +23,16 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::get('/', function () {
+    // '/' adalah start_url PWA (manifest.json) — kalau user sudah login
+    // (termasuk lewat "remember me" / cookie, bukan cuma sesi aktif), jangan
+    // tampilkan form login lagi, langsung arahkan ke dashboard masing-masing.
+    // Tanpa ini, setiap kali PWA dibuka ulang dari ikon (setelah di-"swipe"/
+    // ditutup dari recent apps), user selalu mendarat di sini dan seolah2
+    // harus login ulang padahal sesinya sebenarnya masih valid.
+    if (Auth::check()) {
+        return redirect(Auth::user()->role === 'driver' ? route('dashboarddriver') : route('home'));
+    }
+
     return view('/auth/login');
 });
 
