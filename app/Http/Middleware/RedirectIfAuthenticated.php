@@ -21,6 +21,15 @@ class RedirectIfAuthenticated
 
         foreach ($guards as $guard) {
             if (Auth::guard($guard)->check()) {
+                $user = Auth::guard($guard)->user();
+
+                // Driver punya dashboard sendiri — jangan diarahkan ke '/home'
+                // (landing page khusus role non-driver), supaya konsisten
+                // dengan redirect setelah login biasa (LoginController).
+                if ($user && $user->role === 'driver') {
+                    return redirect()->route('dashboarddriver');
+                }
+
                 return redirect(RouteServiceProvider::HOME);
             }
         }
