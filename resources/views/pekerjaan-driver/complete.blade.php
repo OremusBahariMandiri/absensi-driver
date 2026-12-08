@@ -594,7 +594,7 @@
                                 <div class="col-12 col-sm-4 photo-field">
                                     <label>Foto Kendaraan <span class="text-danger">*</span></label>
                                     <input type="file" class="form-control form-control-sm @error("kondisi.{$kid}.foto_msk_1") is-invalid @enderror"
-                                        name="kondisi[{{ $kid }}][foto_msk_1]" accept="image/*" capture="camera"
+                                        name="kondisi[{{ $kid }}][foto_msk_1]" accept="image/*"
                                         data-preview="preview_foto_msk_1_{{ $slug }}"
                                         {{ ($existingKondisi && $existingKondisi->foto_msk_1) ? '' : 'required' }}>
                                     @error("kondisi.{$kid}.foto_msk_1")<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
@@ -608,7 +608,7 @@
                                 <div class="col-12 col-sm-4 photo-field">
                                     <label>Foto Saldo E-Toll <span class="text-danger">*</span></label>
                                     <input type="file" class="form-control form-control-sm @error("kondisi.{$kid}.foto_msk_2") is-invalid @enderror"
-                                        name="kondisi[{{ $kid }}][foto_msk_2]" accept="image/*" capture="camera"
+                                        name="kondisi[{{ $kid }}][foto_msk_2]" accept="image/*"
                                         data-preview="preview_foto_msk_2_{{ $slug }}"
                                         {{ ($existingKondisi && $existingKondisi->foto_msk_2) ? '' : 'required' }}>
                                     @error("kondisi.{$kid}.foto_msk_2")<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
@@ -622,7 +622,7 @@
                                 <div class="col-12 col-sm-4 photo-field">
                                     <label>Foto Odometer <span class="text-danger">*</span></label>
                                     <input type="file" class="form-control form-control-sm @error("kondisi.{$kid}.foto_msk_3") is-invalid @enderror"
-                                        name="kondisi[{{ $kid }}][foto_msk_3]" accept="image/*" capture="camera"
+                                        name="kondisi[{{ $kid }}][foto_msk_3]" accept="image/*"
                                         data-preview="preview_foto_msk_3_{{ $slug }}"
                                         {{ ($existingKondisi && $existingKondisi->foto_msk_3) ? '' : 'required' }}>
                                     @error("kondisi.{$kid}.foto_msk_3")<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
@@ -737,7 +737,7 @@
                                 <div class="col-12 col-sm-4 photo-field">
                                     <label>Foto Kendaraan <span class="text-danger">*</span></label>
                                     <input type="file" class="form-control form-control-sm @error("kondisi.{$kid}.foto_plg_1") is-invalid @enderror"
-                                        name="kondisi[{{ $kid }}][foto_plg_1]" accept="image/*" capture="camera"
+                                        name="kondisi[{{ $kid }}][foto_plg_1]" accept="image/*"
                                         data-preview="preview_foto_plg_1_{{ $slug }}"
                                         {{ ($existingKondisi && $existingKondisi->foto_plg_1) ? '' : 'required' }}>
                                     @error("kondisi.{$kid}.foto_plg_1")<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
@@ -751,7 +751,7 @@
                                 <div class="col-12 col-sm-4 photo-field">
                                     <label>Foto Saldo E-Toll <span class="text-danger">*</span></label>
                                     <input type="file" class="form-control form-control-sm @error("kondisi.{$kid}.foto_plg_2") is-invalid @enderror"
-                                        name="kondisi[{{ $kid }}][foto_plg_2]" accept="image/*" capture="camera"
+                                        name="kondisi[{{ $kid }}][foto_plg_2]" accept="image/*"
                                         data-preview="preview_foto_plg_2_{{ $slug }}"
                                         {{ ($existingKondisi && $existingKondisi->foto_plg_2) ? '' : 'required' }}>
                                     @error("kondisi.{$kid}.foto_plg_2")<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
@@ -765,7 +765,7 @@
                                 <div class="col-12 col-sm-4 photo-field">
                                     <label>Foto Odometer <span class="text-danger">*</span></label>
                                     <input type="file" class="form-control form-control-sm @error("kondisi.{$kid}.foto_plg_3") is-invalid @enderror"
-                                        name="kondisi[{{ $kid }}][foto_plg_3]" accept="image/*" capture="camera"
+                                        name="kondisi[{{ $kid }}][foto_plg_3]" accept="image/*"
                                         data-preview="preview_foto_plg_3_{{ $slug }}"
                                         {{ ($existingKondisi && $existingKondisi->foto_plg_3) ? '' : 'required' }}>
                                     @error("kondisi.{$kid}.foto_plg_3")<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
