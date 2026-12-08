@@ -480,6 +480,15 @@
     .ad-selfie-preview video, .ad-selfie-preview img {
         width: 100%; height: 100%; object-fit: cover;
     }
+    /* Preview kamera depan dicerminkan (seperti kamera selfie HP pada
+       umumnya) supaya nyaman dipakai framing diri sendiri — gerakan ke kanan
+       di layar = gerakan tangan kanan asli. Foto HASIL (setelah "Ambil
+       Foto") SENGAJA TIDAK ikut dicerminkan (lihat JS ambilFoto(): canvas
+       menggambar frame video apa adanya), supaya file yang tersimpan & jadi
+       bukti verifikasi tetap orientasinya benar/asli, bukan terbalik. */
+    .ad-selfie-preview video {
+        transform: scaleX(-1);
+    }
     .ad-selfie-placeholder {
         display: flex; flex-direction: column; align-items: center; gap: .4rem;
         color: #9ca3af; font-size: .8rem;
