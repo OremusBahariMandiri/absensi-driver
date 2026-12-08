@@ -68,7 +68,7 @@
                 <div class="row mb-3">
                     <div class="col-md-6">
                         <label for="password_kry" class="form-label">Password <small class="text-muted">(Kosongkan jika tidak ingin mengubah)</small></label>
-                        <input type="password" class="form-control @error('password_kry') is-invalid @enderror" id="password_kry" name="password_kry">
+                        <input type="password" class="form-control @error('password_kry') is-invalid @enderror" id="password_kry" name="password_kry" autocomplete="new-password" value="">
                         @error('password_kry')
                         <div class="invalid-feedback">{{ $message }}</div>
                         @enderror

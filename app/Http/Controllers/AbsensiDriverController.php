@@ -217,6 +217,140 @@ class AbsensiDriverController extends Controller
         return null;
     }
 
+    /**
+     * Ukuran maksimum data-URL (string base64, bukan ukuran file biner) yang
+     * diterima untuk 1 foto selfie. ~4 juta karakter base64 ~ setara file
+     * biner ±3 MB — jauh lebih dari cukup untuk foto kamera HP hasil
+     * toDataURL('image/jpeg', 0.85), tapi tetap membatasi payload supaya
+     * endpoint ini tidak bisa dibanjiri data raksasa lewat request manual
+     * (bypass form) yang bukan dikirim lewat alur kamera normal.
+     */
+    private const MAKS_PANJANG_SELFIE_DATA_URL = 4_000_000;
+
+    /**
+     * Dimensi minimum (px) foto selfie. Foto asli dari kamera (lihat JS di
+     * create.blade.php, diminta ideal 720x960) jauh di atas ini — batas kecil
+     * ini cukup untuk menolak gambar "boneka" 1x1 / beberapa piksel yang
+     * kadang dipakai untuk mengakali validasi "ada file" tanpa kamera asli.
+     */
+    private const MIN_DIMENSI_SELFIE_PX = 200;
+
+    /**
+     * Simpan foto selfie (dikirim sebagai base64 data-URL dari capture kamera
+     * di browser) ke disk "public", setelah ditempeli watermark verifikasi
+     * aplikasi + timestamp akurat (waktu SERVER, bukan waktu perangkat, supaya
+     * tidak bisa dipalsukan dengan mengubah jam HP).
+     *
+     * Beberapa lapis anti-bypass (catatan: tidak satu pun yang bisa menjamin
+     * 100% foto ini benar2 "live" dari kamera — mencegah replay request HTTP
+     * palsu secara sempurna hanya mungkin dengan verifikasi di sisi device
+     * seperti native app/SDK liveness-detection, di luar cakupan aplikasi web
+     * ini. Yang bisa kita lakukan realistis: batasi ukuran payload, tolak
+     * gambar yang jelas bukan hasil kamera (terlalu kecil), dan tolak kalau
+     * BINER foto ini persis sama dengan foto yang sudah pernah dipakai driver
+     * yang sama sebelumnya — menutup celah paling umum, yaitu simpan 1 foto
+     * lalu kirim ulang berkali-kali lewat request manual tanpa benar2 buka
+     * kamera tiap kali absen):
+     * 1. Batas panjang payload (MAKS_PANJANG_SELFIE_DATA_URL).
+     * 2. Format & isi data-URL harus benar2 gambar valid.
+     * 3. Dimensi minimum (MIN_DIMENSI_SELFIE_PX).
+     * 4. Hash (sha1) biner foto tidak boleh sama dengan foto manapun yang
+     *    sudah pernah dipakai oleh driver yang sama (foto_mul_abs_hash /
+     *    foto_sel_abs_hash).
+     *
+     * @param  string  $dataUrl       Contoh: "data:image/jpeg;base64,/9j/4AAQ..."
+     * @param  \Carbon\Carbon  $waktuAkurat  Waktu server yang dicatat di watermark.
+     * @param  string  $idKodeDriver  Dipakai untuk cek duplikasi foto milik driver ini.
+     * @return array{path: string, hash: string}
+     */
+    private function simpanSelfieDenganWatermark(string $dataUrl, Carbon $waktuAkurat, string $idKodeDriver): array
+    {
+        if (strlen($dataUrl) > self::MAKS_PANJANG_SELFIE_DATA_URL) {
+            throw new \RuntimeException('Ukuran foto selfie terlalu besar. Coba ambil ulang (pastikan memakai kamera, bukan file lain).');
+        }
+
+        if (!preg_match('/^data:image\/(png|jpe?g|webp);base64,(.+)$/i', $dataUrl, $m)) {
+            throw new \RuntimeException('Format data foto selfie tidak valid.');
+        }
+
+        $binary = base64_decode($m[2], true);
+        if ($binary === false || $binary === '') {
+            throw new \RuntimeException('Data foto selfie tidak bisa dibaca.');
+        }
+
+        $image = @imagecreatefromstring($binary);
+        if (!$image) {
+            throw new \RuntimeException('File foto selfie rusak atau bukan gambar.');
+        }
+
+        $width  = imagesx($image);
+        $height = imagesy($image);
+
+        if ($width < self::MIN_DIMENSI_SELFIE_PX || $height < self::MIN_DIMENSI_SELFIE_PX) {
+            imagedestroy($image);
+            throw new \RuntimeException('Foto selfie tidak valid (resolusi terlalu kecil). Pastikan mengambil foto langsung dari kamera.');
+        }
+
+        // Hash dari BINER ASLI (sebelum watermark) — dipakai mendeteksi kalau
+        // foto yang persis sama pernah dipakai sebelumnya oleh driver ini
+        // (indikasi file lama dikirim ulang, bukan foto baru tiap absen).
+        $hash = sha1($binary);
+        $sudahPernahDipakai = AbsensiDriver::where('id_kode_a01', $idKodeDriver)
+            ->where(function ($q) use ($hash) {
+                $q->where('foto_mul_abs_hash', $hash)
+                  ->orWhere('foto_sel_abs_hash', $hash);
+            })
+            ->exists();
+
+        if ($sudahPernahDipakai) {
+            imagedestroy($image);
+            throw new \RuntimeException('Foto selfie ini terdeteksi sama dengan foto yang sudah pernah dipakai sebelumnya. Ambil foto selfie baru secara langsung dari kamera.');
+        }
+
+        // ===== Watermark: pita semi-transparan di bagian bawah foto, berisi
+        // nama aplikasi/verifikasi + tanggal & jam akurat (detik) =====
+        $teksVerifikasi = 'Foto ini terverifikasi aplikasi OREVA';
+        $teksWaktu      = $waktuAkurat->translatedFormat('l, d F Y H:i:s') . ' WIB';
+
+        $tinggiPita = max(70, (int) round($height * 0.14));
+        $overlay = imagecolorallocatealpha($image, 0, 0, 0, 55); // hitam, cukup transparan
+        imagefilledrectangle($image, 0, $height - $tinggiPita, $width, $height, $overlay);
+
+        $putih = imagecolorallocate($image, 255, 255, 255);
+        $kuning = imagecolorallocate($image, 250, 204, 21); // aksen kuning khas OREVA
+
+        $fontBold = base_path('vendor/dompdf/dompdf/lib/fonts/DejaVuSans-Bold.ttf');
+        $fontRegular = base_path('vendor/dompdf/dompdf/lib/fonts/DejaVuSans.ttf');
+
+        if (function_exists('imagettftext') && is_file($fontBold) && is_file($fontRegular)) {
+            $ukuranJudul = max(11, (int) round($width / 32));
+            $ukuranWaktu = max(9, (int) round($width / 40));
+            $margin = max(12, (int) round($width * 0.03));
+
+            imagettftext($image, $ukuranJudul, 0, $margin, $height - $tinggiPita + $ukuranJudul + 8, $kuning, $fontBold, $teksVerifikasi);
+            imagettftext($image, $ukuranWaktu, 0, $margin, $height - $tinggiPita + $ukuranJudul + $ukuranWaktu + 20, $putih, $fontRegular, $teksWaktu);
+        } else {
+            // Fallback tanpa freetype: pakai font bitmap bawaan GD (lebih kecil,
+            // tapi tetap menempelkan watermark wajib walau server tidak
+            // mendukung imagettftext).
+            imagestring($image, 5, 10, $height - $tinggiPita + 10, $teksVerifikasi, $kuning);
+            imagestring($image, 4, 10, $height - $tinggiPita + 32, $teksWaktu, $putih);
+        }
+
+        // ===== Simpan sebagai JPEG ke disk "public" =====
+        $folder = 'selfie-absensi/' . $waktuAkurat->format('Y/m');
+        Storage::disk('public')->makeDirectory($folder);
+
+        $namaFile = 'selfie-' . $waktuAkurat->format('Ymd-His') . '-' . uniqid() . '.jpg';
+        $pathRelatif = $folder . '/' . $namaFile;
+        $pathAbsolut = Storage::disk('public')->path($pathRelatif);
+
+        imagejpeg($image, $pathAbsolut, 88);
+        imagedestroy($image);
+
+        return ['path' => $pathRelatif, 'hash' => $hash];
+    }
+
     public function store(Request $request)
     {
         // Get current user
@@ -260,6 +394,15 @@ class AbsensiDriverController extends Controller
             return back()->with('error', $errorWaktu);
         }
 
+        // Selfie WAJIB saat absen berangkat (check-in) — foto diambil langsung
+        // dari kamera depan di halaman absensi (lihat create.blade.php), bukan
+        // upload file dari galeri, supaya memastikan driver benar hadir saat
+        // itu juga. Dikirim sebagai base64 data-URL lewat input hidden
+        // "selfie_data" (hasil canvas capture dari <video> kamera).
+        if (!$request->filled('selfie_data')) {
+            return back()->with('error', 'Selfie wajib diambil sebelum absen berangkat. Izinkan akses kamera lalu ambil foto selfie Anda.');
+        }
+
         // Generate ID if not present
         if (empty($request->id_kode)) {
             $idKode = $this->generateId('B01', 'b01_dm_absensi_driver');
@@ -274,6 +417,20 @@ class AbsensiDriverController extends Controller
             $deviceTime = now();
         }
 
+        // Waktu yang dipakai pada watermark & dicatat sebagai waktu absen HARUS
+        // waktu server (now()), bukan $deviceTime dari HP driver, supaya tidak
+        // bisa dipalsukan dengan mengubah jam perangkat lalu di-screenshot
+        // ulang. $deviceTime di atas sudah divalidasi toleransinya (maks 5
+        // menit berbeda dari server) oleh validasiWaktuPerangkat(), tapi untuk
+        // stempel foto kita pakai waktu server langsung supaya 100% akurat.
+        $waktuAkuratFoto = now();
+
+        try {
+            $hasilSelfie = $this->simpanSelfieDenganWatermark($request->input('selfie_data'), $waktuAkuratFoto, $user->id_kode);
+        } catch (\Throwable $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
         // Create new attendance record
         // Koordinat lokasi (lat/lng) diambil diam-diam dari browser via
         // Geolocation API saat halaman absensi dibuka — opsional, tanpa
@@ -284,6 +441,8 @@ class AbsensiDriverController extends Controller
             'wktu_mul_abs' => $deviceTime,
             'lat_mul_abs' => $request->filled('lat') ? $request->input('lat') : null,
             'lng_mul_abs' => $request->filled('lng') ? $request->input('lng') : null,
+            'foto_mul_abs' => $hasilSelfie['path'],
+            'foto_mul_abs_hash' => $hasilSelfie['hash'],
             'is_tambahan' => $isTambahan,
             'is_hari_libur_nasional' => $request->boolean('is_hari_libur_nasional'),
             'created_by' => $user->id_kode,
@@ -320,11 +479,25 @@ class AbsensiDriverController extends Controller
             return back()->with('error', $errorWaktu);
         }
 
+        // Selfie WAJIB juga saat absen pulang (check-out), sama seperti absen
+        // berangkat — bukti driver benar hadir saat menutup sesi.
+        if (!$request->filled('selfie_data')) {
+            return back()->with('error', 'Selfie wajib diambil sebelum absen pulang. Izinkan akses kamera lalu ambil foto selfie Anda.');
+        }
+
         // Use client device time if provided
         if ($request->has('device_timestamp')) {
             $deviceTime = Carbon::parse($request->device_timestamp);
         } else {
             $deviceTime = now();
+        }
+
+        // Waktu stempel watermark foto = waktu server (lihat alasan yang sama
+        // seperti pada store()/absen berangkat).
+        try {
+            $hasilSelfiePulang = $this->simpanSelfieDenganWatermark($request->input('selfie_data'), now(), $user->id_kode);
+        } catch (\Throwable $e) {
+            return back()->with('error', $e->getMessage());
         }
 
         // Update the attendance record with clock out time
@@ -333,6 +506,8 @@ class AbsensiDriverController extends Controller
             'wktu_sel_abs' => $deviceTime,
             'lat_sel_abs' => $request->filled('lat') ? $request->input('lat') : null,
             'lng_sel_abs' => $request->filled('lng') ? $request->input('lng') : null,
+            'foto_sel_abs' => $hasilSelfiePulang['path'],
+            'foto_sel_abs_hash' => $hasilSelfiePulang['hash'],
             'updated_by' => $user->id_kode,
         ]);
 
@@ -1018,11 +1193,29 @@ class AbsensiDriverController extends Controller
             'wktu_sel_abs.after'    => 'Waktu absen pulang harus setelah waktu absen masuk',
         ]);
 
-        $absensi->update([
+        $wktuSelBaru = $request->wktu_sel_abs ?: null;
+
+        // Kalau lewat form edit ini waktu absen pulang DIKOSONGKAN (dibatalkan),
+        // foto selfie absen pulang yang sudah tersimpan jadi tidak relevan lagi
+        // (merepresentasikan "pulang" yang sudah tidak ada) — hapus filenya &
+        // kosongkan kolomnya juga, supaya data tetap konsisten dengan status
+        // "belum pulang".
+        $dataUpdate = [
             'wktu_mul_abs' => $request->wktu_mul_abs,
-            'wktu_sel_abs' => $request->wktu_sel_abs ?: null,
+            'wktu_sel_abs' => $wktuSelBaru,
             'updated_by'   => $user->id_kode,
-        ]);
+        ];
+
+        if ($wktuSelBaru === null && $absensi->wktu_sel_abs !== null) {
+            if ($absensi->foto_sel_abs) {
+                Storage::disk('public')->delete($absensi->foto_sel_abs);
+            }
+            $dataUpdate['foto_sel_abs'] = null;
+            $dataUpdate['lat_sel_abs'] = null;
+            $dataUpdate['lng_sel_abs'] = null;
+        }
+
+        $absensi->update($dataUpdate);
 
         return redirect()->route('absensi.show', $absensi->id)
             ->with('success', 'Data absensi berhasil diperbarui.');
@@ -1050,7 +1243,9 @@ class AbsensiDriverController extends Controller
                 ->with('error', 'Tidak dapat menghapus data absensi karena masih terdapat data pekerjaan terkait.');
         }
 
-        // Superadmin: hapus total (cascade) seluruh pekerjaan, kegiatan, kondisi kendaraan & foto terkait
+        // Superadmin: hapus total (cascade) seluruh pekerjaan, kegiatan, kondisi
+        // kendaraan & SEMUA foto terkait (foto kondisi kendaraan + foto selfie
+        // absen masuk/pulang) — supaya tidak ada file yatim tertinggal di disk.
         DB::transaction(function () use ($absensi) {
             foreach ($absensi->pekerjaanDriver as $pekerjaan) {
                 foreach ($pekerjaan->kondisiKendaraan as $kondisi) {
@@ -1063,6 +1258,12 @@ class AbsensiDriverController extends Controller
                 $pekerjaan->kondisiKendaraan()->delete();
                 $pekerjaan->kegiatan()->delete();
                 $pekerjaan->delete();
+            }
+
+            foreach (['foto_mul_abs', 'foto_sel_abs'] as $f) {
+                if ($absensi->$f) {
+                    Storage::disk('public')->delete($absensi->$f);
+                }
             }
 
             $absensi->delete();

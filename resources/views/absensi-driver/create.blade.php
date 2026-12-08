@@ -71,6 +71,39 @@
                 <input type="hidden" name="lat" id="geo_lat">
                 <input type="hidden" name="lng" id="geo_lng">
 
+                <div class="ad-selfie-box mt-3" data-selfie-box>
+                    <label class="form-label fw-semibold mb-2 d-block">
+                        <i class="fas fa-camera me-1"></i> Selfie Verifikasi <span class="text-danger">*wajib</span>
+                    </label>
+
+                    <div class="ad-selfie-preview" data-selfie-preview>
+                        <div class="ad-selfie-placeholder" data-selfie-placeholder>
+                            <i class="fas fa-user-circle"></i>
+                            <span>Belum ada selfie</span>
+                        </div>
+                        <video data-selfie-video autoplay playsinline muted class="d-none"></video>
+                        <img data-selfie-img class="d-none" alt="Preview selfie">
+                    </div>
+
+                    <input type="hidden" name="selfie_data" data-selfie-input>
+
+                    <div class="d-flex gap-2 mt-2 flex-wrap" data-selfie-controls>
+                        <button type="button" class="ad-link-btn ad-link-btn-soft flex-fill justify-content-center" data-selfie-open>
+                            <i class="fas fa-camera me-1"></i> Buka Kamera
+                        </button>
+                        <button type="button" class="ad-link-btn flex-fill justify-content-center d-none" style="background:linear-gradient(135deg,#34d399,#16a34a);" data-selfie-capture>
+                            <i class="fas fa-circle-dot me-1"></i> Ambil Foto
+                        </button>
+                        <button type="button" class="ad-link-btn ad-link-btn-soft flex-fill justify-content-center d-none" data-selfie-retake>
+                            <i class="fas fa-rotate-left me-1"></i> Ambil Ulang
+                        </button>
+                    </div>
+                    <div class="ad-selfie-hint" data-selfie-hint>
+                        Selfie wajib diambil langsung dari kamera (bukan unggah galeri) sebagai bukti kehadiran.
+                        Foto akan otomatis ditempeli watermark verifikasi &amp; waktu.
+                    </div>
+                </div>
+
                 <div class="ad-device-time">
                     <strong>Waktu Perangkat:</strong> <span id="current-date-time"></span>
                 </div>
@@ -144,6 +177,39 @@
                     </label>
                 </div>
 
+                <div class="ad-selfie-box mt-3" data-selfie-box>
+                    <label class="form-label fw-semibold mb-2 d-block">
+                        <i class="fas fa-camera me-1"></i> Selfie Verifikasi <span class="text-danger">*wajib</span>
+                    </label>
+
+                    <div class="ad-selfie-preview" data-selfie-preview>
+                        <div class="ad-selfie-placeholder" data-selfie-placeholder>
+                            <i class="fas fa-user-circle"></i>
+                            <span>Belum ada selfie</span>
+                        </div>
+                        <video data-selfie-video autoplay playsinline muted class="d-none"></video>
+                        <img data-selfie-img class="d-none" alt="Preview selfie">
+                    </div>
+
+                    <input type="hidden" name="selfie_data" data-selfie-input>
+
+                    <div class="d-flex gap-2 mt-2 flex-wrap" data-selfie-controls>
+                        <button type="button" class="ad-link-btn ad-link-btn-soft flex-fill justify-content-center" data-selfie-open>
+                            <i class="fas fa-camera me-1"></i> Buka Kamera
+                        </button>
+                        <button type="button" class="ad-link-btn flex-fill justify-content-center d-none" style="background:linear-gradient(135deg,#34d399,#16a34a);" data-selfie-capture>
+                            <i class="fas fa-circle-dot me-1"></i> Ambil Foto
+                        </button>
+                        <button type="button" class="ad-link-btn ad-link-btn-soft flex-fill justify-content-center d-none" data-selfie-retake>
+                            <i class="fas fa-rotate-left me-1"></i> Ambil Ulang
+                        </button>
+                    </div>
+                    <div class="ad-selfie-hint" data-selfie-hint>
+                        Selfie wajib diambil langsung dari kamera (bukan unggah galeri) sebagai bukti kehadiran.
+                        Foto akan otomatis ditempeli watermark verifikasi &amp; waktu.
+                    </div>
+                </div>
+
                 <div class="ad-device-time mt-3">
                     <strong>Waktu Perangkat:</strong> <span id="current-date-time"></span>
                 </div>
@@ -192,6 +258,39 @@
                     <label class="form-check-label" for="libur_nasional">
                         <i class="fas fa-flag me-1 text-danger"></i> Hari ini Hari Libur Nasional
                     </label>
+                </div>
+
+                <div class="ad-selfie-box mt-3" data-selfie-box>
+                    <label class="form-label fw-semibold mb-2 d-block">
+                        <i class="fas fa-camera me-1"></i> Selfie Verifikasi <span class="text-danger">*wajib</span>
+                    </label>
+
+                    <div class="ad-selfie-preview" data-selfie-preview>
+                        <div class="ad-selfie-placeholder" data-selfie-placeholder>
+                            <i class="fas fa-user-circle"></i>
+                            <span>Belum ada selfie</span>
+                        </div>
+                        <video data-selfie-video autoplay playsinline muted class="d-none"></video>
+                        <img data-selfie-img class="d-none" alt="Preview selfie">
+                    </div>
+
+                    <input type="hidden" name="selfie_data" data-selfie-input>
+
+                    <div class="d-flex gap-2 mt-2 flex-wrap" data-selfie-controls>
+                        <button type="button" class="ad-link-btn ad-link-btn-soft flex-fill justify-content-center" data-selfie-open>
+                            <i class="fas fa-camera me-1"></i> Buka Kamera
+                        </button>
+                        <button type="button" class="ad-link-btn flex-fill justify-content-center d-none" style="background:linear-gradient(135deg,#34d399,#16a34a);" data-selfie-capture>
+                            <i class="fas fa-circle-dot me-1"></i> Ambil Foto
+                        </button>
+                        <button type="button" class="ad-link-btn ad-link-btn-soft flex-fill justify-content-center d-none" data-selfie-retake>
+                            <i class="fas fa-rotate-left me-1"></i> Ambil Ulang
+                        </button>
+                    </div>
+                    <div class="ad-selfie-hint" data-selfie-hint>
+                        Selfie wajib diambil langsung dari kamera (bukan unggah galeri) sebagai bukti kehadiran.
+                        Foto akan otomatis ditempeli watermark verifikasi &amp; waktu.
+                    </div>
                 </div>
 
                 <div class="ad-device-time mt-3">
@@ -369,6 +468,26 @@
     }
     .ad-link-btn:hover { color: #fff; opacity: .92; }
     .ad-link-btn-soft { background: var(--light-blue, #eff6ff); color: var(--primary-blue, #2563eb); }
+
+    .ad-selfie-box {
+        background: #f9fafb; border: 1px dashed #d1d5db; border-radius: 16px; padding: 1rem;
+    }
+    .ad-selfie-preview {
+        position: relative; width: 100%; max-width: 280px; aspect-ratio: 3 / 4; margin: 0 auto;
+        background: #111827; border-radius: 14px; overflow: hidden;
+        display: flex; align-items: center; justify-content: center;
+    }
+    .ad-selfie-preview video, .ad-selfie-preview img {
+        width: 100%; height: 100%; object-fit: cover;
+    }
+    .ad-selfie-placeholder {
+        display: flex; flex-direction: column; align-items: center; gap: .4rem;
+        color: #9ca3af; font-size: .8rem;
+    }
+    .ad-selfie-placeholder i { font-size: 2.6rem; }
+    .ad-selfie-hint { font-size: .76rem; color: var(--text-light, #6b7280); margin-top: .6rem; }
+    .ad-selfie-box.is-ok { border-style: solid; border-color: #16a34a; }
+    .ad-selfie-box.is-missing { border-color: #dc2626; }
 </style>
 @endpush
 
@@ -521,6 +640,132 @@
     var PERF_SAAT_LOAD = performance.now();
     var TOLERANSI_DRIFT_MS = 5 * 60 * 1000; // 5 menit, samakan dengan toleransi di server
 
+    // ===== Selfie wajib (check-in) =====
+    // Driver WAJIB ambil foto langsung dari kamera depan (bukan upload file
+    // dari galeri) sebagai bukti kehadiran. Foto ditempel watermark +
+    // timestamp akurat di SERVER (lihat AbsensiDriverController::
+    // simpanSelfieDenganWatermark) supaya tidak bisa dipalsukan dengan
+    // mengedit jam HP. Browser hanya mengambil foto mentah lalu
+    // mengirimnya sebagai base64 lewat input hidden "selfie_data"; satu
+    // halaman ini bisa punya lebih dari satu box selfie (form Absen
+    // Berangkat & form Absensi Tambahan), jadi semua fungsi di bawah
+    // bekerja per-elemen, bukan global tunggal.
+    var selfieStreams = new WeakMap(); // <video> -> MediaStream aktif
+
+    function setupSelfieBox(box) {
+        var video = box.querySelector('[data-selfie-video]');
+        var img = box.querySelector('[data-selfie-img]');
+        var placeholder = box.querySelector('[data-selfie-placeholder]');
+        var input = box.querySelector('[data-selfie-input]');
+        var btnOpen = box.querySelector('[data-selfie-open]');
+        var btnCapture = box.querySelector('[data-selfie-capture]');
+        var btnRetake = box.querySelector('[data-selfie-retake]');
+        var hint = box.querySelector('[data-selfie-hint]');
+
+        function tampilkanPlaceholder() {
+            placeholder.classList.remove('d-none');
+            video.classList.add('d-none');
+            img.classList.add('d-none');
+            btnOpen.classList.remove('d-none');
+            btnCapture.classList.add('d-none');
+            btnRetake.classList.add('d-none');
+        }
+
+        function hentikanKamera() {
+            var stream = selfieStreams.get(video);
+            if (stream) {
+                stream.getTracks().forEach(function (t) { t.stop(); });
+                selfieStreams.delete(video);
+            }
+            video.srcObject = null;
+        }
+
+        function bukaKamera() {
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                hint.textContent = 'Browser ini tidak mendukung akses kamera. Gunakan browser lain atau aplikasi yang lebih baru.';
+                hint.style.color = '#dc2626';
+                return;
+            }
+            navigator.mediaDevices.getUserMedia({
+                video: { facingMode: 'user', width: { ideal: 720 }, height: { ideal: 960 } },
+                audio: false
+            }).then(function (stream) {
+                selfieStreams.set(video, stream);
+                video.srcObject = stream;
+                placeholder.classList.add('d-none');
+                img.classList.add('d-none');
+                video.classList.remove('d-none');
+                btnOpen.classList.add('d-none');
+                btnCapture.classList.remove('d-none');
+                btnRetake.classList.add('d-none');
+            }).catch(function (err) {
+                hint.textContent = 'Tidak bisa mengakses kamera (izin ditolak / tidak tersedia). Aktifkan izin kamera untuk situs ini di pengaturan browser/HP Anda, lalu coba lagi.';
+                hint.style.color = '#dc2626';
+            });
+        }
+
+        function ambilFoto() {
+            var canvas = document.createElement('canvas');
+            var w = video.videoWidth || 720;
+            var h = video.videoHeight || 960;
+            canvas.width = w;
+            canvas.height = h;
+            canvas.getContext('2d').drawImage(video, 0, 0, w, h);
+
+            var dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+            input.value = dataUrl;
+            img.src = dataUrl;
+
+            hentikanKamera();
+            video.classList.add('d-none');
+            img.classList.remove('d-none');
+            placeholder.classList.add('d-none');
+            btnCapture.classList.add('d-none');
+            btnRetake.classList.remove('d-none');
+
+            box.classList.add('is-ok');
+            box.classList.remove('is-missing');
+            hint.style.color = '';
+            hint.textContent = 'Selfie berhasil diambil. Foto akan otomatis ditempeli watermark verifikasi & waktu saat dikirim.';
+        }
+
+        function ambilUlang() {
+            input.value = '';
+            box.classList.remove('is-ok');
+            bukaKamera();
+        }
+
+        btnOpen.addEventListener('click', bukaKamera);
+        btnCapture.addEventListener('click', ambilFoto);
+        btnRetake.addEventListener('click', ambilUlang);
+
+        // Hentikan kamera kalau drivernya pindah halaman/tab supaya lampu
+        // kamera tidak terus menyala sia-sia.
+        window.addEventListener('pagehide', hentikanKamera);
+    }
+
+    document.querySelectorAll('[data-selfie-box]').forEach(setupSelfieBox);
+
+    // Dipanggil sebelum submit form yang punya box selfie: true kalau sudah
+    // ada foto, atau false + sorot box selfie & tampilkan modal peringatan
+    // kalau belum (mis. driver langsung pencet submit tanpa ambil foto).
+    function selfieWajibTerpenuhi(form) {
+        var box = form.querySelector('[data-selfie-box]');
+        if (!box) return true; // form ini (mis. Absen Pulang) tidak pakai selfie
+
+        var input = box.querySelector('[data-selfie-input]');
+        if (input && input.value) return true;
+
+        box.classList.add('is-missing');
+        box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        var hint = box.querySelector('[data-selfie-hint]');
+        if (hint) {
+            hint.textContent = 'Selfie wajib diambil sebelum absen. Tekan "Buka Kamera" lalu "Ambil Foto".';
+            hint.style.color = '#dc2626';
+        }
+        return false;
+    }
+
     $(document).ready(function() {
         // Update current date and time (dipakai pada input device_timestamp)
         function updateDateTime() {
@@ -584,6 +829,9 @@
             if (!jamPerangkatValid()) {
                 return false;
             }
+            if (!selfieWajibTerpenuhi(absensiForm)) {
+                return false;
+            }
             tungguLokasiLaluJalankan(function () {
                 isiDeviceTimestamp();
                 absensiForm.submit();
@@ -596,6 +844,9 @@
         $(tambahanForm).on('submit', function(e) {
             e.preventDefault();
             if (!jamPerangkatValid()) {
+                return false;
+            }
+            if (!selfieWajibTerpenuhi(tambahanForm)) {
                 return false;
             }
             tungguLokasiLaluJalankan(function () {
@@ -613,6 +864,13 @@
                 var konfirmasiModalEl = document.getElementById('konfirmasiPulangModal');
                 var konfirmasiModal = bootstrap.Modal.getInstance(konfirmasiModalEl);
                 if (konfirmasiModal) konfirmasiModal.hide();
+                return;
+            }
+            if (!selfieWajibTerpenuhi(absensiForm)) {
+                // Tutup modal konfirmasi supaya driver bisa lihat & isi box selfie.
+                var konfirmasiModalEl2 = document.getElementById('konfirmasiPulangModal');
+                var konfirmasiModal2 = bootstrap.Modal.getInstance(konfirmasiModalEl2);
+                if (konfirmasiModal2) konfirmasiModal2.hide();
                 return;
             }
             tungguLokasiLaluJalankan(function () {

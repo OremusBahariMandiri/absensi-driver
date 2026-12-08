@@ -23,7 +23,11 @@
         $laporanSelesai = $laporan && $laporan->wktu_sel_keg;
         $isOwnerShow    = $absensi->id_kode_a01 === auth()->user()->id_kode;
         $isAdminShow    = in_array(auth()->user()->role, ['admin', 'superadmin']);
-        $canManageKeg   = $isOwnerShow || $isAdminShow;
+        // Role lain (bukan driver) dengan permission RBAC "pekerjaan-driver" ->
+        // "tambah" juga boleh kelola laporan ini — driver sendiri tetap hanya
+        // lewat jalur kepemilikan ($isOwnerShow).
+        $bolehRbacShow  = !auth()->user()->isDriver() && auth()->user()->hasAccess('pekerjaan-driver', 'tambah');
+        $canManageKeg   = $isOwnerShow || $isAdminShow || $bolehRbacShow;
         $statusLap      = $absensi->status_laporan;
         $terlambatKeg   = !$isAdminShow && $statusLap === 'terlambat';
     @endphp
@@ -45,11 +49,6 @@
                 </nav>
             </div>
         </div>
-        @if($isAdminShow || ($isOwnerShow && $absensi->boleh_edit_laporan))
-        <a href="{{ route('absensi.edit', $absensi->id) }}" class="ad-link-btn ad-link-btn-soft">
-            <i class="fas fa-pen me-1"></i> Edit Waktu
-        </a>
-        @endif
     </div>
 
     {{-- ===== Alerts ===== --}}
@@ -86,8 +85,16 @@
         </div>
     </div>
 
-    {{-- ===== Ringkasan Jam ===== --}}
+    {{-- ===== Ringkasan Jam (Absensi + Kegiatan) ===== --}}
+    @php
+        $mulaiKeg   = $laporan->wktu_mul_keg ?? null;
+        $selesaiKeg = $laporan->wktu_sel_keg ?? null;
+        $kegMenit   = ($mulaiKeg && $selesaiKeg) ? $selesaiKeg->diffInMinutes($mulaiKeg) : null;
+        $kegJam     = $kegMenit !== null ? floor($kegMenit / 60) : null;
+        $kegSisa    = $kegMenit !== null ? ($kegMenit % 60) : null;
+    @endphp
     <div class="ad-section mb-3">
+        <div class="ad-stat-group-label"><i class="fas fa-fingerprint me-1"></i>Absensi</div>
         <div class="ad-stat-row">
             <div class="ad-stat-tile">
                 <div class="ad-stat-label"><i class="fas fa-sign-in-alt text-success me-1"></i>Masuk</div>
@@ -125,6 +132,78 @@
             </div>
         </div>
 
+        @if($absensi->foto_mul_abs || $absensi->foto_sel_abs)
+            <div class="ad-selfie-detail mt-3">
+                <div class="ad-stat-group-label"><i class="fas fa-camera me-1"></i>Selfie Verifikasi</div>
+                <div class="d-flex flex-wrap gap-3">
+                    @if($absensi->foto_mul_abs)
+                        <div class="text-center">
+                            <button type="button" class="ad-selfie-thumb-link" data-selfie-lihat
+                                data-src="{{ Storage::disk('public')->url($absensi->foto_mul_abs) }}"
+                                data-label="Selfie Masuk — {{ $mulaiAbs->format('d-m-Y H:i') }}">
+                                <img src="{{ Storage::disk('public')->url($absensi->foto_mul_abs) }}"
+                                     alt="Selfie verifikasi absen masuk"
+                                     class="ad-selfie-thumb">
+                            </button>
+                            <div class="ad-selfie-thumb-label">Masuk</div>
+                        </div>
+                    @endif
+                    @if($absensi->foto_sel_abs)
+                        <div class="text-center">
+                            <button type="button" class="ad-selfie-thumb-link" data-selfie-lihat
+                                data-src="{{ Storage::disk('public')->url($absensi->foto_sel_abs) }}"
+                                data-label="Selfie Pulang{{ $selesaiAbs ? ' — ' . $selesaiAbs->format('d-m-Y H:i') : '' }}">
+                                <img src="{{ Storage::disk('public')->url($absensi->foto_sel_abs) }}"
+                                     alt="Selfie verifikasi absen pulang"
+                                     class="ad-selfie-thumb">
+                            </button>
+                            <div class="ad-selfie-thumb-label">Pulang</div>
+                        </div>
+                    @endif
+                </div>
+            </div>
+        @endif
+
+        {{-- Modal lihat foto selfie ukuran penuh --}}
+        <div class="modal fade" id="selfieFotoModal" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content" style="border-radius:18px; border:none; overflow:hidden;">
+                    <div class="modal-header border-0 pb-0">
+                        <h6 class="modal-title fw-semibold" id="selfieFotoModalLabel">Selfie Verifikasi</h6>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                    </div>
+                    <div class="modal-body text-center pt-2">
+                        <img src="" alt="Selfie verifikasi" id="selfieFotoModalImg" class="img-fluid rounded">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        @if($laporan)
+        <hr class="my-3">
+        <div class="ad-stat-group-label"><i class="fas fa-list-check me-1"></i>Kegiatan</div>
+        <div class="ad-stat-row">
+            <div class="ad-stat-tile">
+                <div class="ad-stat-label"><i class="fas fa-play text-success me-1"></i>Mulai</div>
+                <div class="ad-stat-value">{{ $mulaiKeg ? $mulaiKeg->format('H:i') : '—' }}</div>
+            </div>
+            <div class="ad-stat-tile">
+                <div class="ad-stat-label"><i class="fas fa-stop text-danger me-1"></i>Selesai</div>
+                <div class="ad-stat-value {{ !$selesaiKeg ? 'text-muted' : '' }}">
+                    {{ $selesaiKeg ? $selesaiKeg->format('H:i') : '—' }}
+                </div>
+            </div>
+            <div class="ad-stat-tile">
+                <div class="ad-stat-label"><i class="fas fa-hourglass-half text-primary me-1"></i>Durasi</div>
+                @if($kegMenit !== null)
+                    <div class="ad-stat-value">{{ $kegJam }}j {{ $kegSisa }}m</div>
+                @else
+                    <div class="ad-stat-value text-muted" style="font-size:.95rem;">Belum selesai</div>
+                @endif
+            </div>
+        </div>
+        @endif
+
         <div class="d-flex flex-wrap gap-2 mt-3">
             @if(!$selesaiAbs)
             <a href="{{ route('absensi.create') }}" class="ad-link-btn" style="background:linear-gradient(135deg,#f87171,#dc2626);">
@@ -132,30 +211,30 @@
             </a>
             @endif
         </div>
-    </div>
 
-    {{-- ===== Laporan Kegiatan ===== --}}
-    <div class="ad-mini-card {{ $terlambatKeg ? 'is-danger' : '' }}">
-        <div class="ad-mini-text">
-            <i class="fas fa-clipboard-list me-1"></i>
-            <span class="fw-semibold">Laporan Kegiatan:</span>
-            @include('absensi-driver.partials.laporan-badge', ['absensi' => $absensi])
+        {{-- ===== Laporan Kegiatan ===== --}}
+        <div class="ad-mini-card {{ $terlambatKeg ? 'is-danger' : '' }} mt-3">
+            <div class="ad-mini-text">
+                <i class="fas fa-clipboard-list me-1"></i>
+                <span class="fw-semibold">Laporan Kegiatan:</span>
+                @include('absensi-driver.partials.laporan-badge', ['absensi' => $absensi])
+                @if($laporan)
+                    <span class="text-muted">&middot; {{ $laporan->kegiatan->count() }} kegiatan</span>
+                @endif
+            </div>
+
             @if($laporan)
-                <span class="text-muted">&middot; {{ $laporan->kegiatan->count() }} kegiatan</span>
+                <a href="{{ route('pekerjaan.show', $laporan->id) }}" class="ad-link-btn">
+                    <i class="fas fa-folder-open me-1"></i> {{ $absensi->boleh_edit_laporan ? 'Kelola Laporan' : 'Lihat Laporan' }}
+                </a>
+            @elseif($canManageKeg && !$terlambatKeg)
+                <a href="{{ route('pekerjaan.create', $absensi->id) }}" class="ad-link-btn">
+                    <i class="fas fa-plus-circle me-1"></i> Buka Laporan
+                </a>
+            @else
+                <span class="text-muted small">Laporan belum dibuka</span>
             @endif
         </div>
-
-        @if($laporan)
-            <a href="{{ route('pekerjaan.show', $laporan->id) }}" class="ad-link-btn">
-                <i class="fas fa-folder-open me-1"></i> {{ $absensi->boleh_edit_laporan ? 'Kelola Laporan' : 'Lihat Laporan' }}
-            </a>
-        @elseif($canManageKeg && !$terlambatKeg)
-            <a href="{{ route('pekerjaan.create') }}" class="ad-link-btn">
-                <i class="fas fa-plus-circle me-1"></i> Buka Laporan
-            </a>
-        @else
-            <span class="text-muted small">Laporan belum dibuka</span>
-        @endif
     </div>
 
 </div>
@@ -215,6 +294,10 @@
     .ad-stat-row { display: flex; gap: .6rem; flex-wrap: wrap; }
     .ad-stat-tile { flex: 1 1 120px; background: #f9fafb; border-radius: 14px; padding: .8rem .9rem; text-align: center; }
     .ad-stat-label { font-size: .75rem; color: var(--text-light, #6b7280); font-weight: 600; margin-bottom: .3rem; }
+    .ad-stat-group-label {
+        font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em;
+        color: var(--primary-blue, #2563eb); margin-bottom: .5rem;
+    }
     .ad-stat-value { font-size: 1.1rem; font-weight: 700; color: var(--text-dark, #1f2937); }
     .ad-stat-note { font-size: .72rem; color: var(--text-light, #6b7280); margin-top: 2px; }
     .ad-stat-note-link { font-size: .72rem; display: inline-block; margin-top: 4px; text-decoration: none; }
@@ -222,7 +305,7 @@
     .ad-mini-card {
         display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; justify-content: space-between;
         background: var(--light-blue, #eff6ff); border: 1px solid #bfdbfe; border-radius: 16px;
-        padding: .85rem 1.1rem; margin-bottom: 1.25rem; font-size: .9rem;
+        padding: .85rem 1.1rem; font-size: .9rem;
     }
     .ad-mini-card.is-danger { background: #fef2f2; border-color: #fecaca; }
 
@@ -243,6 +326,17 @@
     }
     .ad-link-btn:hover { color: #fff; opacity: .92; }
     .ad-link-btn-soft { background: var(--light-blue, #eff6ff); color: var(--primary-blue, #2563eb); }
+
+    .ad-selfie-thumb-link {
+        display: inline-block; padding: 0; border: none; background: none; cursor: pointer;
+    }
+    .ad-selfie-thumb {
+        width: 160px; height: 210px; object-fit: cover; border-radius: 14px;
+        border: 1px solid var(--border-color, #e5e7eb); box-shadow: 0 2px 10px rgba(17,24,39,.08);
+        transition: opacity .15s;
+    }
+    .ad-selfie-thumb-link:hover .ad-selfie-thumb { opacity: .85; }
+    .ad-selfie-thumb-label { font-size: .75rem; color: var(--text-light, #6b7280); margin-top: .3rem; font-weight: 600; }
 </style>
 @endpush
 
@@ -281,6 +375,29 @@
         }
         renderCountdowns();
         setInterval(renderCountdowns, 1000);
+    })();
+
+    // Lihat foto selfie ukuran penuh lewat modal (bukan tab baru)
+    (function () {
+        var modalEl = document.getElementById('selfieFotoModal');
+        if (!modalEl) return;
+        var modalImg = document.getElementById('selfieFotoModalImg');
+        var modalLabel = document.getElementById('selfieFotoModalLabel');
+        var modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+
+        document.querySelectorAll('[data-selfie-lihat]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                modalImg.src = btn.getAttribute('data-src');
+                modalLabel.textContent = btn.getAttribute('data-label') || 'Selfie Verifikasi';
+                modal.show();
+            });
+        });
+
+        // Bersihkan src saat modal ditutup supaya tidak kelihatan foto lama
+        // sekilas saat modal dibuka lagi untuk foto yang berbeda.
+        modalEl.addEventListener('hidden.bs.modal', function () {
+            modalImg.src = '';
+        });
     })();
 </script>
 @endpush
