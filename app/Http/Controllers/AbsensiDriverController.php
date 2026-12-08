@@ -261,9 +261,11 @@ class AbsensiDriverController extends Controller
      * @param  string  $dataUrl       Contoh: "data:image/jpeg;base64,/9j/4AAQ..."
      * @param  \Carbon\Carbon  $waktuAkurat  Waktu server yang dicatat di watermark.
      * @param  string  $idKodeDriver  Dipakai untuk cek duplikasi foto milik driver ini.
+     * @param  string|null  $lat  Latitude lokasi (kalau ada), ditampilkan di baris ke-3 watermark.
+     * @param  string|null  $lng  Longitude lokasi (kalau ada), ditampilkan di baris ke-3 watermark.
      * @return array{path: string, hash: string}
      */
-    private function simpanSelfieDenganWatermark(string $dataUrl, Carbon $waktuAkurat, string $idKodeDriver): array
+    private function simpanSelfieDenganWatermark(string $dataUrl, Carbon $waktuAkurat, string $idKodeDriver, ?string $lat = null, ?string $lng = null): array
     {
         if (strlen($dataUrl) > self::MAKS_PANJANG_SELFIE_DATA_URL) {
             throw new \RuntimeException('Ukuran foto selfie terlalu besar. Coba ambil ulang (pastikan memakai kamera, bukan file lain).');
@@ -307,45 +309,47 @@ class AbsensiDriverController extends Controller
             throw new \RuntimeException('Foto selfie ini terdeteksi sama dengan foto yang sudah pernah dipakai sebelumnya. Ambil foto selfie baru secara langsung dari kamera.');
         }
 
-        // ===== Watermark bergaya brand OREVA: pita gradasi biru gelap (senada
-        // dengan --primary-blue-dark di layout web) dengan sudut atas
-        // membulat, logo asli OREVA, dan jam akurat memakai font monospace
-        // seperti widget "Waktu Sekarang" di halaman absensi =====
-        $tinggiPita = max(96, (int) round($height * 0.18));
-        $yPita = $height - $tinggiPita;
-        $radius = max(14, (int) round($width * 0.035));
+        // ===== Watermark bergaya brand OREVA — versi lebih SOLID & KONTRAS
+        // (bukan efek "kaca buram"): pita biru gelap nyaris penuh warna,
+        // logo asli OREVA, teks besar dengan outline hitam supaya tetap
+        // terbaca jelas di atas foto latar apa pun (terang/gelap/ramai). =====
+        $ukuranAcuan = min($width, $height); // dipakai utk skala font/logo, konsisten baik di foto potret maupun lanskap (mis. webcam)
+        $adaKoordinat = $lat !== null && $lat !== "" && $lng !== null && $lng !== "";
+        $tinggiPita  = max($adaKoordinat ? 138 : 110, (int) round($height * ($adaKoordinat ? 0.27 : 0.22)));
+        $yPita       = $height - $tinggiPita;
+        $radius      = max(14, (int) round($ukuranAcuan * 0.045));
 
-        // Warna brand: biru gelap OREVA (sesuai --primary-blue-dark #1d4ed8 /
-        // --text-dark #1f2937 di layout web, dicampur supaya lebih gelap biar
-        // teks tetap kontras di atas foto apa pun).
-        $birTua = imagecolorallocatealpha($image, 15, 23, 42, 35);   // hampir opaque
-        $birTuaFade = imagecolorallocatealpha($image, 15, 23, 42, 90); // transisi atas, lebih transparan
-        $putih = imagecolorallocate($image, 255, 255, 255);
-        $kuning = imagecolorallocate($image, 250, 204, 21); // aksen kuning khas OREVA (sama dgn widget jam)
-        $plateBelakangLogo = imagecolorallocatealpha($image, 255, 255, 255, 25);
+        // Warna brand: biru gelap OREVA (senada --primary-blue-dark #1d4ed8
+        // / --text-dark #1f2937 di layout web). Alpha dibuat SANGAT kecil
+        // (nyaris 0 = nyaris opaque penuh) supaya pita benar2 solid & tegas,
+        // bukan transparan/buram.
+        $birTua  = imagecolorallocatealpha($image, 15, 23, 42, 8);
+        $putih   = imagecolorallocate($image, 255, 255, 255);
+        $hitam   = imagecolorallocate($image, 0, 0, 0);
+        $kuning  = imagecolorallocate($image, 250, 204, 21); // aksen kuning khas OREVA (sama dgn widget jam)
+        $plateLogo = imagecolorallocate($image, 255, 255, 255); // plat solid putih (bukan transparan), biar logo tegas
 
-        // Fade tipis di tepi atas pita, lalu badan pita penuh dengan sudut
-        // atas membulat (biar senada dgn kartu2 ber-border-radius di web).
-        imagefilledrectangle($image, 0, $yPita, $width, $yPita + (int) round($tinggiPita * 0.25), $birTuaFade);
+        // Pita solid penuh dengan sudut atas membulat (senada kartu2
+        // ber-border-radius di web) — TANPA gradasi/fade, biar tegas & jelas.
         imagefilledrectangle($image, 0, $yPita + $radius, $width, $height, $birTua);
         imagefilledrectangle($image, $radius, $yPita, $width - $radius, $yPita + $radius, $birTua);
         imagefilledarc($image, $radius, $yPita + $radius, $radius * 2, $radius * 2, 180, 270, $birTua, IMG_ARC_PIE);
         imagefilledarc($image, $width - $radius, $yPita + $radius, $radius * 2, $radius * 2, 270, 360, $birTua, IMG_ARC_PIE);
 
-        // ===== Logo OREVA (badge bulat kecil di kiri pita, dengan plat putih
-        // transparan di belakangnya supaya tetap kontras di foto apa pun) =====
+        // ===== Logo OREVA (plat bulat PUTIH SOLID di kiri pita, biar logo
+        // selalu tegas kelihatan apa pun warna fotonya) =====
         $logoPath = public_path('images/oreva-logo.png');
-        $logoSize = (int) round($tinggiPita * 0.56);
-        $logoX = max(16, (int) round($width * 0.035));
+        $logoSize = (int) round($tinggiPita * 0.6);
+        $logoX = max(18, (int) round($width * 0.035));
         $logoY = $yPita + (int) round(($tinggiPita - $logoSize) / 2);
 
         if (is_file($logoPath)) {
             $logoSrc = @imagecreatefrompng($logoPath);
             if ($logoSrc) {
-                $plateR = (int) round($logoSize * 0.58);
+                $plateR = (int) round($logoSize * 0.6);
                 $plateCx = $logoX + (int) round($logoSize / 2);
                 $plateCy = $logoY + (int) round($logoSize / 2);
-                imagefilledellipse($image, $plateCx, $plateCy, $plateR * 2, $plateR * 2, $plateBelakangLogo);
+                imagefilledellipse($image, $plateCx, $plateCy, $plateR * 2, $plateR * 2, $plateLogo);
 
                 imagealphablending($image, true);
                 imagesavealpha($image, true);
@@ -358,31 +362,90 @@ class AbsensiDriverController extends Controller
             }
         }
 
-        // ===== Teks: baris judul (kuning, bold) + baris jam akurat (putih,
-        // monospace — senada dgn widget jam server di halaman absensi) =====
-        $teksJudul = 'OREVA • Terverifikasi';
-        $teksWaktu = $waktuAkurat->translatedFormat('l, d-m-Y') . '  ' . $waktuAkurat->format('H:i:s') . ' WIB';
+        // ===== Teks: baris judul (kuning, bold, outline hitam) + baris jam
+        // akurat (putih, outline hitam, monospace — senada widget jam server
+        // di halaman absensi). Outline hitam dipakai supaya teks TETAP
+        // terbaca jelas walau latar foto terang/putih/ramai. Format tanggal
+        // sengaja dibuat ringkas (tanpa nama hari) supaya lebih muat. =====
+        $teksJudul = 'OREVA - Terverifikasi';
+        $teksWaktu = $waktuAkurat->format('d-m-Y') . '  ' . $waktuAkurat->format('H:i:s') . ' WIB';
+        $teksLokasi = $adaKoordinat
+            ? 'Lat ' . rtrim(rtrim(number_format((float) $lat, 6, '.', ''), '0'), '.') . ', Lng ' . rtrim(rtrim(number_format((float) $lng, 6, '.', ''), '0'), '.')
+            : null;
 
-        $xTeks = $logoX + $logoSize + max(10, (int) round($width * 0.03));
+        $xTeks = $logoX + $logoSize + max(14, (int) round($width * 0.035));
+        $marginKanan = max(14, (int) round($width * 0.035));
+        $lebarMaksTeks = $width - $xTeks - $marginKanan;
 
         $fontBold = base_path('vendor/dompdf/dompdf/lib/fonts/DejaVuSans-Bold.ttf');
-        $fontMono = base_path('vendor/dompdf/dompdf/lib/fonts/DejaVuSansMono.ttf');
+        $fontMono = base_path('vendor/dompdf/dompdf/lib/fonts/DejaVuSansMono-Bold.ttf');
+
+        // Gambar teks beberapa kali dengan offset tipis warna hitam (stroke/
+        // outline) SEBELUM warna aslinya di atas — trik standar supaya teks
+        // tetap terbaca jelas di atas latar apa pun, bukan cuma warna polos.
+        $gambarTeksOutline = function ($ukuran, $x, $y, $warna, $font, $teks) use ($image, $hitam) {
+            foreach ([[-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1], [0, 1], [-1, 0], [1, 0]] as $offset) {
+                imagettftext($image, $ukuran, 0, $x + $offset[0], $y + $offset[1], $hitam, $font, $teks);
+            }
+            imagettftext($image, $ukuran, 0, $x, $y, $warna, $font, $teks);
+        };
+
+        // Kecilkan ukuran font sampai LEBAR TEKS benar2 muat di sisa ruang
+        // (lebarMaksTeks) — supaya tidak pernah lagi ada teks yang terpotong
+        // di tepi foto, apa pun rasio lebar/tinggi fotonya (potret, lanskap,
+        // webcam lebar, dll).
+        $cariUkuranMuat = function ($teks, $font, $ukuranAwal, $ukuranMin) use ($lebarMaksTeks) {
+            $ukuran = $ukuranAwal;
+            while ($ukuran > $ukuranMin) {
+                $bbox = @imagettfbbox($ukuran, 0, $font, $teks);
+                if (!$bbox) {
+                    break;
+                }
+                $lebarTeks = abs($bbox[2] - $bbox[0]);
+                if ($lebarTeks <= $lebarMaksTeks) {
+                    break;
+                }
+                $ukuran--;
+            }
+            return $ukuran;
+        };
 
         if (function_exists('imagettftext') && is_file($fontBold) && is_file($fontMono)) {
-            $ukuranJudul = max(11, (int) round($width / 30));
-            $ukuranWaktu = max(10, (int) round($width / 36));
+            $ukuranJudulAwal = max(16, (int) round($ukuranAcuan / 16));
+            $ukuranWaktuAwal = max(13, (int) round($ukuranAcuan / 20));
 
-            $yJudul = $yPita + (int) round($tinggiPita * 0.42);
-            $yWaktu = $yPita + (int) round($tinggiPita * 0.74);
+            $ukuranJudul = $cariUkuranMuat($teksJudul, $fontBold, $ukuranJudulAwal, 9);
+            $ukuranWaktu = $cariUkuranMuat($teksWaktu, $fontMono, $ukuranWaktuAwal, 8);
 
-            imagettftext($image, $ukuranJudul, 0, $xTeks, $yJudul, $kuning, $fontBold, $teksJudul);
-            imagettftext($image, $ukuranWaktu, 0, $xTeks, $yWaktu, $putih, $fontMono, $teksWaktu);
+            if ($adaKoordinat) {
+                // 3 baris: Judul / Jam / Koordinat — proporsi disusun ulang
+                // supaya ketiganya muat rapi di dalam pita yang sudah
+                // dilebarkan ($tinggiPita di atas ikut disesuaikan).
+                $ukuranLokasi = $cariUkuranMuat($teksLokasi, $fontMono, $ukuranWaktuAwal, 8);
+
+                $yJudul  = $yPita + (int) round($tinggiPita * 0.32);
+                $yWaktu  = $yPita + (int) round($tinggiPita * 0.58);
+                $yLokasi = $yPita + (int) round($tinggiPita * 0.84);
+
+                $gambarTeksOutline($ukuranJudul, $xTeks, $yJudul, $kuning, $fontBold, $teksJudul);
+                $gambarTeksOutline($ukuranWaktu, $xTeks, $yWaktu, $putih, $fontMono, $teksWaktu);
+                $gambarTeksOutline($ukuranLokasi, $xTeks, $yLokasi, $putih, $fontMono, $teksLokasi);
+            } else {
+                $yJudul = $yPita + (int) round($tinggiPita * 0.42);
+                $yWaktu = $yPita + (int) round($tinggiPita * 0.76);
+
+                $gambarTeksOutline($ukuranJudul, $xTeks, $yJudul, $kuning, $fontBold, $teksJudul);
+                $gambarTeksOutline($ukuranWaktu, $xTeks, $yWaktu, $putih, $fontMono, $teksWaktu);
+            }
         } else {
             // Fallback tanpa freetype: pakai font bitmap bawaan GD (lebih
             // kecil, tapi tetap menempelkan watermark wajib walau server
             // tidak mendukung imagettftext).
-            imagestring($image, 5, $xTeks, $yPita + (int) round($tinggiPita * 0.28), $teksJudul, $kuning);
-            imagestring($image, 4, $xTeks, $yPita + (int) round($tinggiPita * 0.58), $teksWaktu, $putih);
+            imagestring($image, 5, $xTeks, $yPita + (int) round($tinggiPita * 0.22), $teksJudul, $kuning);
+            imagestring($image, 4, $xTeks, $yPita + (int) round($tinggiPita * 0.46), $teksWaktu, $putih);
+            if ($adaKoordinat) {
+                imagestring($image, 4, $xTeks, $yPita + (int) round($tinggiPita * 0.68), $teksLokasi, $putih);
+            }
         }
 
         // ===== Simpan sebagai JPEG ke disk "public" =====
@@ -474,7 +537,7 @@ class AbsensiDriverController extends Controller
         $waktuAkuratFoto = now();
 
         try {
-            $hasilSelfie = $this->simpanSelfieDenganWatermark($request->input('selfie_data'), $waktuAkuratFoto, $user->id_kode);
+            $hasilSelfie = $this->simpanSelfieDenganWatermark($request->input('selfie_data'), $waktuAkuratFoto, $user->id_kode, $request->input('lat'), $request->input('lng'));
         } catch (\Throwable $e) {
             return back()->with('error', $e->getMessage());
         }
@@ -543,7 +606,7 @@ class AbsensiDriverController extends Controller
         // Waktu stempel watermark foto = waktu server (lihat alasan yang sama
         // seperti pada store()/absen berangkat).
         try {
-            $hasilSelfiePulang = $this->simpanSelfieDenganWatermark($request->input('selfie_data'), now(), $user->id_kode);
+            $hasilSelfiePulang = $this->simpanSelfieDenganWatermark($request->input('selfie_data'), now(), $user->id_kode, $request->input('lat'), $request->input('lng'));
         } catch (\Throwable $e) {
             return back()->with('error', $e->getMessage());
         }
