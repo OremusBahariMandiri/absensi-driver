@@ -483,9 +483,8 @@
     /* Preview kamera depan dicerminkan (seperti kamera selfie HP pada
        umumnya) supaya nyaman dipakai framing diri sendiri — gerakan ke kanan
        di layar = gerakan tangan kanan asli. Foto HASIL (setelah "Ambil
-       Foto") SENGAJA TIDAK ikut dicerminkan (lihat JS ambilFoto(): canvas
-       menggambar frame video apa adanya), supaya file yang tersimpan & jadi
-       bukti verifikasi tetap orientasinya benar/asli, bukan terbalik. */
+       Foto") juga sengaja digambar mirrored (lihat JS ambilFoto()), supaya
+       hasilnya konsisten persis seperti yang dilihat driver di preview. */
     .ad-selfie-preview video {
         transform: scaleX(-1);
     }
@@ -719,7 +718,14 @@
             var h = video.videoHeight || 960;
             canvas.width = w;
             canvas.height = h;
-            canvas.getContext('2d').drawImage(video, 0, 0, w, h);
+
+            // Foto hasil digambar MIRRORED juga, biar sama persis dengan apa
+            // yang dilihat driver di preview kamera (CSS scaleX(-1) di atas)
+            // — bukan dibalik ke orientasi "asli" kamera.
+            var ctx = canvas.getContext('2d');
+            ctx.translate(w, 0);
+            ctx.scale(-1, 1);
+            ctx.drawImage(video, 0, 0, w, h);
 
             var dataUrl = canvas.toDataURL('image/jpeg', 0.85);
             input.value = dataUrl;
