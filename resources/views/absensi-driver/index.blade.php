@@ -274,7 +274,12 @@
                         $itemLaporan      = $absensi->laporanHarian;
                         $itemIsOwner      = $absensi->id_kode_a01 === auth()->user()->id_kode;
                         $itemIsAdmin      = in_array(auth()->user()->role, ['admin', 'superadmin']);
-                        $itemCanManageKeg = $itemIsOwner || $itemIsAdmin;
+                        // Role lain (bukan driver) yang memang diberi permission RBAC
+                        // "pekerjaan-driver" -> "tambah" juga boleh buka/kelola laporan
+                        // driver lain — tapi driver SENDIRI tetap hanya boleh lewat jalur
+                        // kepemilikan ($itemIsOwner), tidak lewat RBAC ini.
+                        $itemBolehRbac    = !auth()->user()->isDriver() && auth()->user()->hasAccess('pekerjaan-driver', 'tambah');
+                        $itemCanManageKeg = $itemIsOwner || $itemIsAdmin || $itemBolehRbac;
                         $itemTerlambatKeg = !$itemIsAdmin && $absensi->status_laporan === 'terlambat';
                     @endphp
                     <div class="ad-item-actions">
@@ -287,7 +292,7 @@
                                 <i class="fas fa-clipboard-list"></i>
                             </a>
                         @elseif($itemCanManageKeg && !$itemTerlambatKeg)
-                            <a href="{{ route('pekerjaan.create') }}" class="ad-icon-btn ad-icon-btn-success" title="Buka Laporan">
+                            <a href="{{ route('pekerjaan.create', $absensi->id) }}" class="ad-icon-btn ad-icon-btn-success" title="Buka Laporan">
                                 <i class="fas fa-clipboard-list"></i>
                             </a>
                         @endif
@@ -298,7 +303,7 @@
                         @endif
                         @if(in_array(auth()->user()->role, ['admin', 'superadmin']))
                             <form action="{{ route('absensi.destroy', $absensi->id) }}" method="POST"
-                                onsubmit="return confirm('Apakah Anda yakin ingin menghapus data absensi ini? Semua data pekerjaan terkait juga akan terhapus.')">
+                                onsubmit="event.preventDefault(); bukaModalKonfirmasiHapus(this, 'Apakah Anda yakin ingin menghapus data absensi ini? Semua data pekerjaan terkait juga akan terhapus.'); return false;">
                                 @csrf
                                 @method('DELETE')
                                 <button type="submit" class="ad-icon-btn ad-icon-btn-danger" title="Hapus">
@@ -330,6 +335,8 @@
         </a>
     @endif
 </div>
+
+@include('partials.modal-konfirmasi-hapus')
 @endsection
 
 @push('styles')

@@ -17,6 +17,12 @@
         $durMin     = ($mulKeg && $selKeg) ? $selKeg->diffInMinutes($mulKeg) : null;
         $durJ       = $durMin !== null ? floor($durMin / 60) : null;
         $durM       = $durMin !== null ? ($durMin % 60) : null;
+
+        $mulaiAbs   = $pekerjaan->absensiDriver->wktu_mul_abs;
+        $selesaiAbs = $pekerjaan->absensiDriver->wktu_sel_abs;
+        $durAbsMin  = ($mulaiAbs && $selesaiAbs) ? $selesaiAbs->diffInMinutes($mulaiAbs) : null;
+        $durAbsJ    = $durAbsMin !== null ? floor($durAbsMin / 60) : null;
+        $durAbsM    = $durAbsMin !== null ? ($durAbsMin % 60) : null;
     @endphp
 
     {{-- ===== Header ===== --}}
@@ -54,15 +60,6 @@
                         <i class="fas fa-lock me-1"></i>Lewat Tempo — Terkunci
                     </span>
                 @endif
-            @endif
-            @if($isAdmin)
-            <form action="{{ route('pekerjaan.destroy', $pekerjaan->id) }}" method="POST"
-                  onsubmit="return confirm('Hapus laporan ini beserta seluruh kegiatan dan datanya? Tindakan ini tidak bisa dibatalkan.');">
-                @csrf @method('DELETE')
-                <button type="submit" class="ad-icon-btn ad-icon-btn-danger" title="Hapus Laporan">
-                    <i class="fas fa-trash"></i>
-                </button>
-            </form>
             @endif
         </div>
     </div>
@@ -163,21 +160,43 @@
             </div>
         </div>
 
+        <div class="ad-stat-group-label"><i class="fas fa-fingerprint me-1"></i>Absensi</div>
         <div class="ad-stat-row">
             <div class="ad-stat-tile">
-                <div class="ad-stat-label"><i class="fas fa-sign-in-alt text-success me-1"></i>Mulai</div>
+                <div class="ad-stat-label"><i class="fas fa-sign-in-alt text-success me-1"></i>Masuk</div>
+                <div class="ad-stat-value">{{ $mulaiAbs?->format('H:i') ?? '-' }}</div>
+            </div>
+            <div class="ad-stat-tile">
+                <div class="ad-stat-label"><i class="fas fa-sign-out-alt text-danger me-1"></i>Pulang</div>
+                <div class="ad-stat-value {{ !$selesaiAbs ? 'text-muted' : '' }}">{{ $selesaiAbs ? $selesaiAbs->format('H:i') : '—' }}</div>
+            </div>
+            @if($durAbsMin !== null)
+            <div class="ad-stat-tile">
+                <div class="ad-stat-label"><i class="fas fa-hourglass-half text-primary me-1"></i>Durasi</div>
+                <div class="ad-stat-value">{{ $durAbsJ }}j {{ $durAbsM }}m</div>
+            </div>
+            @endif
+        </div>
+
+        <hr class="my-3">
+        <div class="ad-stat-group-label"><i class="fas fa-list-check me-1"></i>Kegiatan</div>
+        <div class="ad-stat-row">
+            <div class="ad-stat-tile">
+                <div class="ad-stat-label"><i class="fas fa-play text-success me-1"></i>Mulai</div>
                 <div class="ad-stat-value">{{ $mulKeg?->format('H:i') ?? '-' }}</div>
             </div>
             <div class="ad-stat-tile">
-                <div class="ad-stat-label"><i class="fas fa-sign-out-alt text-danger me-1"></i>Selesai</div>
+                <div class="ad-stat-label"><i class="fas fa-stop text-danger me-1"></i>Selesai</div>
                 <div class="ad-stat-value {{ $selesai ? '' : 'text-muted' }}">{{ $selesai ? $selKeg->format('H:i') : '—' }}</div>
             </div>
-            @if($durMin !== null)
             <div class="ad-stat-tile">
                 <div class="ad-stat-label"><i class="fas fa-hourglass-half text-primary me-1"></i>Durasi</div>
+                @if($durMin !== null)
                 <div class="ad-stat-value">{{ $durJ }}j {{ $durM }}m</div>
+                @else
+                <div class="ad-stat-value text-muted" style="font-size:.95rem;">Belum selesai</div>
+                @endif
             </div>
-            @endif
         </div>
 
         @if(!$isDriverViewer && ($pekerjaan->lok_mul_keg || $pekerjaan->lok_sel_keg))
@@ -509,7 +528,7 @@
                                 <i class="fas fa-pen"></i>
                             </button>
                             <form action="{{ route('pekerjaan.kegiatan.destroyGroup', [$pekerjaan->id, $idKendaraan]) }}"
-                                  method="POST" class="d-inline" onsubmit="return confirm('Hapus semua kegiatan kendaraan ini? Tindakan ini tidak bisa dibatalkan.')">
+                                  method="POST" class="d-inline" onsubmit="event.preventDefault(); bukaModalKonfirmasiHapus(this, 'Hapus semua kegiatan kendaraan ini? Tindakan ini tidak bisa dibatalkan.'); return false;">
                                 @csrf @method('DELETE')
                                 <button class="btn btn-outline-danger btn-sm py-0 px-1" title="Hapus">
                                     <i class="fas fa-trash"></i>
@@ -564,7 +583,7 @@
                         <i class="fas fa-pen me-1"></i> Edit
                     </button>
                     <form action="{{ route('pekerjaan.kegiatan.destroyGroup', [$pekerjaan->id, $idKendaraan]) }}"
-                          method="POST" class="d-inline" onsubmit="return confirm('Hapus semua kegiatan kendaraan ini? Tindakan ini tidak bisa dibatalkan.')">
+                          method="POST" class="d-inline" onsubmit="event.preventDefault(); bukaModalKonfirmasiHapus(this, 'Hapus semua kegiatan kendaraan ini? Tindakan ini tidak bisa dibatalkan.'); return false;">
                         @csrf @method('DELETE')
                         <button class="btn btn-outline-danger btn-sm">
                             <i class="fas fa-trash me-1"></i> Hapus
@@ -668,6 +687,7 @@
 @endforeach
 @endif
 
+@include('partials.modal-konfirmasi-hapus')
 @endsection
 
 @push('styles')
@@ -721,6 +741,10 @@
     .ad-stat-row { display: flex; gap: .6rem; flex-wrap: wrap; }
     .ad-stat-tile { flex: 1 1 100px; background: #f9fafb; border-radius: 14px; padding: .7rem .8rem; text-align: center; }
     .ad-stat-label { font-size: .72rem; color: var(--text-light, #6b7280); font-weight: 600; margin-bottom: .25rem; }
+    .ad-stat-group-label {
+        font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em;
+        color: var(--primary-blue, #2563eb); margin-bottom: .5rem;
+    }
     .ad-stat-value { font-size: 1.02rem; font-weight: 700; color: var(--text-dark, #1f2937); }
 
     .ad-link-btn {

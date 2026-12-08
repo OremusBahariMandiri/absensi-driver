@@ -13,6 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\DB;
+use Carbon\Carbon;
 
 class PekerjaanDriverController extends Controller
 {
@@ -76,15 +77,82 @@ class PekerjaanDriverController extends Controller
 
     // ─── CREATE ──────────────────────────────────────────────────────────────
 
-    public function create()
+    /**
+     * Resolve absensi mana yang mau dibuatkan laporannya.
+     *
+     * - Dipanggil TANPA $absensiId (link "Buka Laporan" versi driver sendiri,
+     *   mis. dari tombol cepat yang tidak tahu id spesifik): ambil absensi
+     *   milik driver yang sedang login yang laporannya masih perlu dilengkapi
+     *   (perilaku lama, dipertahankan untuk kompatibilitas).
+     * - Dipanggil DENGAN $absensiId (link dari halaman index/show yang sudah
+     *   tahu persis absensi driver mana yang dimaksud — ini jalur yang dipakai
+     *   admin/superadmin/role lain saat mengelola laporan driver lain): ambil
+     *   absensi tersebut langsung, apa pun siapa yang sedang login, supaya
+     *   admin tidak salah kena validasi "belum absen berangkat" milik
+     *   akunnya sendiri.
+     *
+     * Return array [$activeAbsensi, $errorResponse]. Kalau $errorResponse
+     * tidak null, caller harus langsung me-return itu.
+     */
+    /**
+     * Gabungkan TANGGAL dari absensi (wktu_mul_abs, tidak bisa diubah dari
+     * form) dengan JAM yang diinput user (field terpisah type="time") jadi
+     * 1 Carbon datetime. Tanggal kegiatan SENGAJA selalu dipaksa sama dengan
+     * tanggal absen berangkat (sesuai aturan: laporan hari itu harus
+     * tanggalnya sama dengan absensi hari itu) — jam yang boleh diatur bebas
+     * oleh driver, bukan tanggalnya. Ini dihitung di server, bukan cuma
+     * dikunci lewat UI, supaya tidak bisa diakali dengan mengirim request
+     * manual membawa tanggal lain.
+     */
+    private function gabungTanggalAbsensiDenganJam(Carbon $tanggalAbsensi, string $jam): Carbon
     {
-        $user = Auth::user();
+        return Carbon::parse($tanggalAbsensi->format('Y-m-d') . ' ' . $jam);
+    }
+
+    private function resolveAbsensiUntukLaporan($user, $absensiId)
+    {
+        if ($absensiId) {
+            $activeAbsensi = AbsensiDriver::find($absensiId);
+
+            if (!$activeAbsensi) {
+                abort(404);
+            }
+
+            // Driver hanya boleh mengelola laporan miliknya sendiri. Role lain
+            // sudah pasti admin/superadmin/punya permission 'tambah' (dijamin
+            // middleware constructor), jadi boleh mengelola laporan driver
+            // mana pun.
+            if ($user->role === 'driver' && $activeAbsensi->id_kode_a01 !== $user->id_kode) {
+                abort(403, 'Anda tidak memiliki akses ke laporan ini.');
+            }
+
+            return [$activeAbsensi, null];
+        }
 
         $activeAbsensi = AbsensiDriver::perluLaporan($user->id_kode);
 
         if (!$activeAbsensi) {
-            return redirect()->route('absensi.index')
-                ->with('error', 'Anda harus melakukan absensi berangkat terlebih dahulu.');
+            // Ini HANYA jalur self-service driver (tidak ada $absensiId
+            // dikirim) — kalau role lain (admin dkk) sampai ke sini berarti
+            // mereka buka link lama tanpa id, bukan kasus "driver belum bikin
+            // laporan", jadi pesannya disesuaikan supaya tidak menyesatkan.
+            $pesan = $user->role === 'driver'
+                ? 'Anda harus melakukan absensi berangkat terlebih dahulu.'
+                : 'Driver tersebut belum membuat laporan pekerjaan.';
+
+            return [null, redirect()->route('absensi.index')->with('error', $pesan)];
+        }
+
+        return [$activeAbsensi, null];
+    }
+
+    public function create($absensiId = null)
+    {
+        $user = Auth::user();
+
+        [$activeAbsensi, $error] = $this->resolveAbsensiUntukLaporan($user, $absensiId);
+        if ($error) {
+            return $error;
         }
 
         if ($activeAbsensi->status_laporan === 'terlambat' && $user->role === 'driver') {
@@ -105,11 +173,14 @@ class PekerjaanDriverController extends Controller
     {
         $user = Auth::user();
 
-        $activeAbsensi = AbsensiDriver::perluLaporan($user->id_kode);
-
-        if (!$activeAbsensi) {
-            return redirect()->route('absensi.index')
-                ->with('error', 'Anda harus melakukan absensi berangkat terlebih dahulu.');
+        // Form create (pekerjaan-driver/create.blade.php) mengirim id absensi
+        // lewat input hidden "absensi_id" supaya submit mengacu ke absensi
+        // yang sama persis dengan yang ditampilkan di halaman create — bukan
+        // menebak ulang lewat perluLaporan(user login), yang salah kalau
+        // yang submit adalah admin yang membuatkan laporan untuk driver lain.
+        [$activeAbsensi, $error] = $this->resolveAbsensiUntukLaporan($user, $request->input('absensi_id'));
+        if ($error) {
+            return $error;
         }
 
         if ($activeAbsensi->status_laporan === 'terlambat' && $user->role === 'driver') {
@@ -126,13 +197,17 @@ class PekerjaanDriverController extends Controller
         $idKode = $this->generateId('B02', 'b02_dm_pekerjaan_driver');
 
         $request->validate([
-            'wktu_mul_keg' => 'required|date',
-        ], ['wktu_mul_keg.required' => 'Waktu mulai harus diisi']);
+            'wktu_mul_keg_jam' => 'required|date_format:H:i',
+        ], ['wktu_mul_keg_jam.required' => 'Jam mulai kegiatan harus diisi']);
+
+        // Tanggal kegiatan SELALU ikut tanggal absen berangkat (tidak diambil
+        // dari input manapun di request) — hanya jamnya yang dipakai dari form.
+        $wktuMulKeg = $this->gabungTanggalAbsensiDenganJam($activeAbsensi->wktu_mul_abs, $request->wktu_mul_keg_jam);
 
         $pekerjaan = PekerjaanDriver::create([
             'id_kode'          => $idKode,
             'id_kode_b01'      => $activeAbsensi->id_kode,
-            'wktu_mul_keg'     => $request->wktu_mul_keg,
+            'wktu_mul_keg'     => $wktuMulKeg,
             'lok_mul_keg'      => $request->lok_mul_keg,
             'catatan_awal_keg' => $request->catatan_awal_keg,
             'created_by'       => $user->id_kode,
@@ -204,7 +279,16 @@ class PekerjaanDriverController extends Controller
                 ->with('error', 'Batas waktu mengubah laporan ini sudah lewat (lebih dari ' . \App\Models\AbsensiDriver::TEMPO_LAPORAN_HARI . ' hari sejak absen pulang). Hubungi admin.');
         }
 
+        $request->validate([
+            'wktu_mul_keg_jam' => 'required|date_format:H:i',
+        ], ['wktu_mul_keg_jam.required' => 'Jam mulai kegiatan harus diisi']);
+
+        // Tanggal kegiatan tetap ikut tanggal absen berangkat, tidak bisa
+        // diubah lewat form edit ini — hanya jamnya yang boleh dikoreksi.
+        $wktuMulKeg = $this->gabungTanggalAbsensiDenganJam($pekerjaan->absensiDriver->wktu_mul_abs, $request->wktu_mul_keg_jam);
+
         $pekerjaan->update([
+            'wktu_mul_keg'     => $wktuMulKeg,
             'lok_mul_keg'      => $request->lok_mul_keg,
             'catatan_awal_keg' => $request->catatan_awal_keg,
             'updated_by'       => $user->id_kode,
@@ -412,6 +496,12 @@ class PekerjaanDriverController extends Controller
 
         $pekerjaan->kegiatan()->where('id_kode_a03', $vehicleId)->delete();
 
+        // Kendaraan ini sudah tidak dipakai di kegiatan manapun pada laporan
+        // ini — data "Kondisi Kendaraan" (odometer, BBM, e-toll, foto, dst)
+        // jadi yatim dan harus ikut dihapus supaya tabel ringkasan tetap
+        // sinkron dengan daftar kegiatan yang sebenarnya.
+        $this->cleanupOrphanKondisiKendaraan($pekerjaan, $vehicleId);
+
         return $this->redirectToLaporan($pekerjaan->id)
             ->with('success', 'Kegiatan berhasil dihapus.');
     }
@@ -431,10 +521,49 @@ class PekerjaanDriverController extends Controller
                 ->with('error', 'Anda tidak memiliki akses untuk menghapus kegiatan. Gunakan fitur edit.');
         }
 
+        $vehicleId = $kegiatan->id_kode_a03;
         $kegiatan->delete();
+
+        // Sama seperti destroyKegiatanGroup: kalau kendaraan ini tidak lagi
+        // dipakai di kegiatan lain pada laporan ini, bersihkan juga data
+        // kondisi kendaraannya supaya tabel ringkasan match.
+        if ($vehicleId) {
+            $this->cleanupOrphanKondisiKendaraan($pekerjaan, $vehicleId);
+        }
 
         return $this->redirectToLaporan($pekerjaan->id)
             ->with('success', 'Kegiatan berhasil dihapus.');
+    }
+
+    /**
+     * Hapus record Kondisi Kendaraan (+ foto-fotonya) untuk 1 kendaraan pada
+     * 1 laporan, TAPI hanya kalau kendaraan tsb sudah tidak punya kegiatan
+     * lain yang aktif pada laporan yang sama. Dipanggil setelah kegiatan
+     * dihapus (destroyKegiatan / destroyKegiatanGroup) supaya tabel
+     * "Kondisi Kendaraan" selalu match dengan "Daftar Kegiatan".
+     */
+    private function cleanupOrphanKondisiKendaraan(PekerjaanDriver $pekerjaan, $vehicleId)
+    {
+        $masihDipakai = $pekerjaan->kegiatan()->where('id_kode_a03', $vehicleId)->exists();
+        if ($masihDipakai) {
+            return;
+        }
+
+        $kondisi = KondisiKendaraan::where('id_kode_b02', $pekerjaan->id_kode)
+            ->where('id_kode_a03', $vehicleId)
+            ->first();
+
+        if (!$kondisi) {
+            return;
+        }
+
+        foreach (['foto_msk_1', 'foto_msk_2', 'foto_msk_3', 'foto_plg_1', 'foto_plg_2', 'foto_plg_3'] as $field) {
+            if ($kondisi->{$field}) {
+                Storage::disk('public')->delete($kondisi->{$field});
+            }
+        }
+
+        $kondisi->delete();
     }
 
     // ─── COMPLETE VIEW ───────────────────────────────────────────────────────
@@ -585,8 +714,11 @@ class PekerjaanDriverController extends Controller
         }
 
         // Validasi data laporan umum
-        $rules['wktu_sel_keg']      = $isDraft ? 'nullable|date' : 'required|date';
+        $rules['wktu_mul_keg_jam']  = $isDraft ? 'nullable|date_format:H:i' : 'required|date_format:H:i';
+        $rules['lok_mul_keg']       = 'nullable|string|max:255';
+        $rules['wktu_sel_keg_jam']  = $isDraft ? 'nullable|date_format:H:i' : 'required|date_format:H:i';
         $rules['lok_sel_keg']       = 'nullable|string|max:255';
+        $rules['catatan_awal_keg']  = 'nullable|string';
         $rules['catatan_akhir_keg'] = 'nullable|string';
 
         // "Simpan Sementara": semua validasi field DIMATIKAN total — apa pun
@@ -661,12 +793,22 @@ class PekerjaanDriverController extends Controller
             // "belum selesai" dan driver bisa buka lagi halaman ini nanti untuk
             // melanjutkan/melengkapi data.
             $dataUpdate = [
+                'lok_mul_keg'       => $request->lok_mul_keg,
                 'lok_sel_keg'       => $request->lok_sel_keg,
+                'catatan_awal_keg'  => $request->catatan_awal_keg,
                 'catatan_akhir_keg' => $request->catatan_akhir_keg,
                 'updated_by'        => $user->id_kode,
             ];
+            // Tanggal kegiatan selalu ikut tanggal absen berangkat — hanya jam
+            // yang diambil dari input (lihat gabungTanggalAbsensiDenganJam()).
+            // Untuk draft, wktu_sel_keg SENGAJA tetap tidak disentuh sama
+            // sekali (perilaku lama dipertahankan persis).
+            $tanggalAbsensi = $pekerjaan->absensiDriver->wktu_mul_abs;
+            if ($request->filled('wktu_mul_keg_jam')) {
+                $dataUpdate['wktu_mul_keg'] = $this->gabungTanggalAbsensiDenganJam($tanggalAbsensi, $request->wktu_mul_keg_jam);
+            }
             if (!$isDraft) {
-                $dataUpdate['wktu_sel_keg'] = $request->wktu_sel_keg;
+                $dataUpdate['wktu_sel_keg'] = $this->gabungTanggalAbsensiDenganJam($tanggalAbsensi, $request->wktu_sel_keg_jam);
             }
             $pekerjaan->update($dataUpdate);
 

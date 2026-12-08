@@ -464,22 +464,42 @@
         <div class="cl-card">
             <div class="cl-card-head">
                 <div class="cl-icon"><i class="fas fa-clipboard"></i></div>
-                <h2>Data Laporan Umum</h2>
+                <h2>Data Laporan Kegiatan</h2>
             </div>
             <div class="cl-card-body">
                 <div class="row g-3">
-                    <div class="col-12 col-md-6">
-                        <label class="form-label">Waktu Selesai <span class="text-danger">*</span></label>
-                        <input type="datetime-local" class="form-control" name="wktu_sel_keg"
-                            value="{{ old('wktu_sel_keg', optional($pekerjaan->wktu_sel_keg)->format('Y-m-d\\TH:i') ?? now()->format('Y-m-d\\TH:i')) }}" required>
+                    <div class="col-12 col-md-4">
+                        <label class="form-label">Tanggal Kegiatan</label>
+                        <input type="text" class="form-control bg-light" readonly disabled
+                            value="{{ $pekerjaan->absensiDriver->wktu_mul_abs->translatedFormat('d F Y') }}">
+                        <div class="form-text"><i class="fas fa-lock me-1"></i>Mengikuti tanggal absensi berangkat.</div>
+                    </div>
+                    <div class="col-12 col-md-4">
+                        <label class="form-label">Jam Mulai Kegiatan <span class="text-danger">*</span></label>
+                        <input type="time" class="form-control" name="wktu_mul_keg_jam"
+                            value="{{ old('wktu_mul_keg_jam', optional($pekerjaan->wktu_mul_keg)->format('H:i')) }}" required>
+                    </div>
+                    <div class="col-12 col-md-4">
+                        <label class="form-label">Jam Selesai Kegiatan <span class="text-danger">*</span></label>
+                        <input type="time" class="form-control" name="wktu_sel_keg_jam"
+                            value="{{ old('wktu_sel_keg_jam', optional($pekerjaan->wktu_sel_keg)->format('H:i') ?? now()->format('H:i')) }}" required>
                     </div>
                     <div class="col-12 col-md-6">
-                        <label class="form-label">Lokasi Akhir <span class="opt">(opsional)</span></label>
+                        <label class="form-label">Lokasi Awal Kegiatan</label>
+                        <input type="text" class="form-control" name="lok_mul_keg"
+                            value="{{ old('lok_mul_keg', $pekerjaan->lok_mul_keg) }}" placeholder="Contoh: Kantor / Depo">
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label class="form-label">Lokasi Akhir Kegiatan</label>
                         <input type="text" class="form-control" name="lok_sel_keg"
                             value="{{ old('lok_sel_keg', $pekerjaan->lok_sel_keg) }}" placeholder="Contoh: Rumah Pak Albert">
                     </div>
                     <div class="col-12">
-                        <label class="form-label">Catatan Akhir <span class="opt">(opsional)</span></label>
+                        <label class="form-label">Catatan Awal Kegiatan</label>
+                        <textarea class="form-control" name="catatan_awal_keg" rows="2">{{ old('catatan_awal_keg', $pekerjaan->catatan_awal_keg) }}</textarea>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label">Catatan Akhir Kegiatan</label>
                         <textarea class="form-control" name="catatan_akhir_keg" rows="2">{{ old('catatan_akhir_keg', $pekerjaan->catatan_akhir_keg) }}</textarea>
                     </div>
                 </div>

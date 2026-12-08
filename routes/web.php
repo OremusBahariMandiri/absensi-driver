@@ -136,7 +136,7 @@ Route::middleware(['auth', 'force.password.change'])->group(function () {
     //PEKERJAAN DRIVER ROUTE
     // Laporan Harian Pekerjaan Driver
     Route::get('/pekerjaan', [PekerjaanDriverController::class, 'index'])->name('pekerjaan.index');
-    Route::get('/pekerjaan/create', [PekerjaanDriverController::class, 'create'])->name('pekerjaan.create');
+    Route::get('/pekerjaan/create/{absensiId?}', [PekerjaanDriverController::class, 'create'])->name('pekerjaan.create');
     Route::post('/pekerjaan', [PekerjaanDriverController::class, 'store'])->name('pekerjaan.store');
     Route::get('/pekerjaan/{id}', [PekerjaanDriverController::class, 'show'])->name('pekerjaan.show');
     Route::get('/pekerjaan/{id}/edit', [PekerjaanDriverController::class, 'edit'])->name('pekerjaan.edit');

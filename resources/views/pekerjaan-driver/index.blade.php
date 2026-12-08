@@ -236,7 +236,7 @@
                                         </a>
                                         @endif
                                         @if($isAdmin)
-                                        <form action="{{ route('pekerjaan.destroy', $pekerjaan->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Apakah Anda yakin ingin menghapus data ini?');">
+                                        <form action="{{ route('pekerjaan.destroy', $pekerjaan->id) }}" method="POST" class="d-inline" onsubmit="event.preventDefault(); bukaModalKonfirmasiHapus(this, 'Apakah Anda yakin ingin menghapus data ini?'); return false;">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="btn btn-danger btn-sm" title="Hapus">
@@ -355,6 +355,8 @@
     </div>
     @endif
 </div>
+
+@include('partials.modal-konfirmasi-hapus')
 @endsection
 
 @push('scripts')
@@ -449,13 +451,14 @@
         }
     });
 
-    // Confirm delete function (for mobile view)
+    // Confirm delete function (for mobile view) — sekarang pakai modal
+    // interaktif (bukaModalKonfirmasiHapusAksi), bukan confirm() bawaan browser.
     function confirmDelete(url) {
-        if(confirm('Apakah Anda yakin ingin menghapus data ini?')) {
+        bukaModalKonfirmasiHapusAksi('Apakah Anda yakin ingin menghapus data ini?', function () {
             const form = document.getElementById('deleteForm');
             form.action = url;
             form.submit();
-        }
+        });
     }
 </script>
 @endpush
