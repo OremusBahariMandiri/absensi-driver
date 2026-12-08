@@ -316,6 +316,7 @@
             @endforelse
         </div>
 
+
         <div class="text-center mt-3" id="loadMoreWrap">
             <button id="loadMore" class="ad-link-btn ad-link-btn-soft">Tampilkan Lebih Banyak</button>
         </div>
@@ -523,7 +524,7 @@
         var visibleCount = PAGE_SIZE;
 
         function applyFilters() {
-            var term = (searchInput.value || '').toLowerCase().trim();
+            var term = ((searchInput && searchInput.value) || '').toLowerCase().trim();
             var matched = items.filter(function (el) {
                 var matchesSearch = term === '' || el.getAttribute('data-search').indexOf(term) !== -1;
                 var matchesStatus = activeFilter === '' || el.getAttribute('data-status') === activeFilter;
@@ -533,8 +534,8 @@
             items.forEach(function (el) { el.style.display = 'none'; });
             matched.slice(0, visibleCount).forEach(function (el) { el.style.display = ''; });
 
-            loadMoreWrap.classList.toggle('d-none', matched.length <= visibleCount);
-            noResult.classList.toggle('d-none', matched.length !== 0);
+            loadMoreWrap?.classList.toggle('d-none', matched.length <= visibleCount);
+            noResult?.classList.toggle('d-none', matched.length !== 0);
         }
 
         searchInput?.addEventListener('keyup', function () {
