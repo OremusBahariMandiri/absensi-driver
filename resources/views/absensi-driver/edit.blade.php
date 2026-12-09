@@ -49,6 +49,16 @@
                     </div>
                 </div>
 
+                <div class="form-check form-switch mt-3">
+                    <input class="form-check-input" type="checkbox" role="switch"
+                        id="libur_nasional" name="is_hari_libur_nasional" value="1"
+                        {{ old('is_hari_libur_nasional', $absensi->is_hari_libur_nasional) ? 'checked' : '' }}>
+                    <label class="form-check-label" for="libur_nasional">
+                        <i class="fas fa-flag me-1 text-danger"></i> Hari ini Hari Libur Nasional
+                    </label>
+                    <div class="form-text">Mempengaruhi perhitungan jam lembur di laporan bulanan.</div>
+                </div>
+
                 <div class="d-flex flex-column-reverse flex-sm-row justify-content-between gap-2 mt-4 pt-2 border-top">
                     <a href="{{ route('absensi.show', $absensi->id) }}" class="btn btn-secondary w-100 w-sm-auto">
                         <i class="fas fa-arrow-left me-1"></i> Batal

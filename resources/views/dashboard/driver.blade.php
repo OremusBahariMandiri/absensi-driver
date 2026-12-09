@@ -156,6 +156,52 @@
         </div>
     </div>
 
+    {{-- ===== To Do List: Laporan Pekerjaan Belum Diselesaikan ===== --}}
+    @if($todoLaporan->count() > 0)
+    <div class="ad-section mb-3">
+        <div class="fw-semibold mb-2"><i class="fas fa-list-check me-1 text-danger"></i> To Do: Laporan Belum Diselesaikan</div>
+        @foreach($todoLaporan as $absensi)
+        @php
+            $laporan = $absensi->laporanHarian;
+            $batas = $absensi->batas_laporan;
+            $terlambat = $absensi->status_laporan === 'terlambat';
+
+            if ($laporan) {
+                $kendaraanList = $laporan->kegiatan->pluck('kendaraan.nopol_kend')->filter()->unique()->implode(', ');
+                $layananList = $laporan->kegiatan->pluck('layanan.nama_layanan')->filter()->unique()->implode(', ');
+                $judul = $kendaraanList ?: 'Tanpa kendaraan';
+                $sub = ($layananList ?: '-') . ' &middot; ' . $laporan->kegiatan->count() . ' kegiatan';
+                $href = route('pekerjaan.show', $laporan->id);
+            } else {
+                $judul = 'Laporan belum dibuat';
+                $sub = 'Absen pulang ' . $absensi->wktu_sel_abs->format('d/m/Y H:i');
+                $href = route('pekerjaan.create', $absensi->id);
+            }
+        @endphp
+        <a href="{{ $href }}" class="dd-job-row">
+            <div class="dd-job-icon" style="background:{{ $terlambat ? '#fee2e2' : '#fef3c7' }};color:{{ $terlambat ? '#b91c1c' : '#b45309' }};">
+                <i class="fas {{ $terlambat ? 'fa-triangle-exclamation' : 'fa-clipboard-list' }}"></i>
+            </div>
+            <div class="dd-job-body">
+                <div class="dd-job-title">{{ $judul }}</div>
+                <div class="dd-job-sub">{!! $sub !!}</div>
+                @if($batas)
+                <div class="dd-job-sub">
+                    <i class="fas fa-clock me-1"></i>
+                    Deadline {{ $batas->format('d/m/Y H:i') }}
+                </div>
+                @endif
+            </div>
+            <div class="dd-job-time">
+                <span class="chip {{ $terlambat ? 'chip-danger' : 'chip-warning' }}">
+                    {{ $terlambat ? 'Terlambat' : 'Belum Selesai' }}
+                </span>
+            </div>
+        </a>
+        @endforeach
+    </div>
+    @endif
+
     {{-- ===== Pekerjaan Sedang Berjalan ===== --}}
     @if($ongoingJobs->count() > 0)
     <div class="ad-section mb-3">
@@ -180,32 +226,6 @@
     </div>
     @endif
 
-    {{-- ===== Aktivitas Terakhir ===== --}}
-    <div class="ad-section">
-        <div class="d-flex justify-content-between align-items-center mb-2">
-            <div class="fw-semibold"><i class="fas fa-history me-1 text-muted"></i> Aktivitas Terakhir</div>
-            <a href="{{ route('pekerjaan.index') }}" class="small text-decoration-none">Lihat Semua <i class="fas fa-arrow-right ms-1"></i></a>
-        </div>
-
-        @forelse($recentJobs as $job)
-        @php
-            $kendaraanList = $job->kegiatan->pluck('kendaraan.nopol_kend')->filter()->unique()->implode(', ');
-            $layananList = $job->kegiatan->pluck('layanan.nama_layanan')->filter()->unique()->implode(', ');
-        @endphp
-        <a href="{{ route('pekerjaan.show', $job->id) }}" class="dd-job-row">
-            <div class="dd-job-icon" style="background:#dcfce7;color:#15803d;"><i class="fas fa-check"></i></div>
-            <div class="dd-job-body">
-                <div class="dd-job-title">{{ $kendaraanList ?: 'Tanpa kendaraan' }}</div>
-                <div class="dd-job-sub">{{ $layananList ?: '-' }} &middot; {{ $job->wktu_sel_keg->format('d/m/Y') }}</div>
-            </div>
-            <div class="dd-job-time">
-                <span class="chip chip-success">Selesai</span>
-            </div>
-        </a>
-        @empty
-        <p class="text-center text-muted mb-0 py-3">Belum ada aktivitas</p>
-        @endforelse
-    </div>
 </div>
 @endsection
 
@@ -257,6 +277,8 @@
         font-size: .75rem; font-weight: 600; white-space: nowrap;
     }
     .chip-success { background: #dcfce7; color: #15803d; }
+    .chip-danger  { background: #fee2e2; color: #b91c1c; }
+    .chip-warning { background: #fef3c7; color: #b45309; }
 
     /* ===== Greeting header ===== */
     .dd-greet {

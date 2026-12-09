@@ -323,7 +323,7 @@
                             @endif
                             @if($isAdmin)
                             <button type="button" class="btn btn-danger btn-sm ms-1"
-                                    onclick="confirmDelete('{{ route('pekerjaan.destroy', $pekerjaan->id) }}')">
+                                    onclick="confirmDelete('{{ route('pekerjaan.destroy', $pekerjaan->id) }}', this)">
                                 <i class="fas fa-trash"></i>
                             </button>
                             @endif
@@ -453,8 +453,9 @@
 
     // Confirm delete function (for mobile view) — sekarang pakai modal
     // interaktif (bukaModalKonfirmasiHapusAksi), bukan confirm() bawaan browser.
-    function confirmDelete(url) {
+    function confirmDelete(url, tombolDiklik) {
         bukaModalKonfirmasiHapusAksi('Apakah Anda yakin ingin menghapus data ini?', function () {
+            if (window.AppLoading && tombolDiklik) window.AppLoading.lock(tombolDiklik, 'Menghapus...');
             const form = document.getElementById('deleteForm');
             form.action = url;
             form.submit();

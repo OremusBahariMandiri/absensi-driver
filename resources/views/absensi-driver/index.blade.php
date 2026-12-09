@@ -296,7 +296,11 @@
                                 <i class="fas fa-clipboard-list"></i>
                             </a>
                         @endif
-                        @if(auth()->user()->id_kode === $absensi->id_kode_a01 || in_array(auth()->user()->role, ['admin', 'superadmin']))
+                        @php
+                            $itemBolehEditAbsensi = $itemIsAdmin
+                                || ($itemIsOwner && $absensi->boleh_edit_laporan && auth()->user()->hasAccess('absensi-driver', 'ubah'));
+                        @endphp
+                        @if($itemBolehEditAbsensi)
                             <a href="{{ route('absensi.edit', $absensi->id) }}" class="ad-icon-btn" title="Edit">
                                 <i class="fas fa-pen"></i>
                             </a>
