@@ -297,7 +297,13 @@
                             </a>
                         @endif
                         @php
+                            // Role lain (bukan driver/admin) yang diberi permission
+                            // RBAC pada menu "absensi-driver" juga boleh
+                            // mengelola data absensi driver manapun.
+                            $itemBolehRbacUbahAbsensi  = !auth()->user()->isDriver() && auth()->user()->hasAccess('absensi-driver', 'ubah');
+                            $itemBolehRbacHapusAbsensi = !auth()->user()->isDriver() && auth()->user()->hasAccess('absensi-driver', 'hapus');
                             $itemBolehEditAbsensi = $itemIsAdmin
+                                || $itemBolehRbacUbahAbsensi
                                 || ($itemIsOwner && $absensi->boleh_edit_laporan && auth()->user()->hasAccess('absensi-driver', 'ubah'));
                         @endphp
                         @if($itemBolehEditAbsensi)
@@ -305,7 +311,7 @@
                                 <i class="fas fa-pen"></i>
                             </a>
                         @endif
-                        @if(in_array(auth()->user()->role, ['admin', 'superadmin']))
+                        @if($itemIsAdmin || $itemBolehRbacHapusAbsensi)
                             <form action="{{ route('absensi.destroy', $absensi->id) }}" method="POST"
                                 onsubmit="event.preventDefault(); bukaModalKonfirmasiHapus(this, 'Apakah Anda yakin ingin menghapus data absensi ini? Semua data pekerjaan terkait juga akan terhapus.'); return false;">
                                 @csrf

@@ -49,6 +49,18 @@ class PekerjaanDriverController extends Controller
                 'edit' => 'ubah',
                 'update' => 'ubah',
                 'destroy' => 'hapus',
+                // Role lain (bukan driver/admin/superadmin) yang memang
+                // diberi permission RBAC pada menu "pekerjaan-driver" juga
+                // boleh mengelola per-kegiatan & menyelesaikan laporan —
+                // method-nya sendiri yang menentukan lebih detail (lihat
+                // pengecekan hasAccess() per method di atas).
+                'storeKegiatan' => 'tambah',
+                'updateKegiatan' => 'ubah',
+                'updateKegiatanGroup' => 'ubah',
+                'destroyKegiatan' => 'hapus',
+                'destroyKegiatanGroup' => 'hapus',
+                'complete_view' => 'ubah',
+                'complete' => 'ubah',
             ];
 
             $method = $request->route()?->getActionMethod();
@@ -57,9 +69,7 @@ class PekerjaanDriverController extends Controller
                     abort(403, 'Anda tidak memiliki akses ke halaman tersebut.');
                 }
             } else {
-                // Aksi lain (storeKegiatan, updateKegiatan, destroyKegiatan,
-                // complete, complete_view, dll) tidak relevan untuk role
-                // non-driver/non-admin, tolak saja.
+                // Aksi lain yang tidak dikenal: tolak saja.
                 abort(403, 'Anda tidak memiliki akses ke halaman tersebut.');
             }
 
@@ -257,15 +267,22 @@ class PekerjaanDriverController extends Controller
         $pekerjaan = PekerjaanDriver::with('absensiDriver')->findOrFail($id);
 
         $isAdmin = in_array($user->role, ['admin', 'superadmin']);
-        if (!$isAdmin && $pekerjaan->absensiDriver->id_kode_a01 !== $user->id_kode) {
+        $isOwner = $pekerjaan->absensiDriver->id_kode_a01 === $user->id_kode;
+        // Role lain (bukan driver, bukan admin) yang memang diberi permission
+        // RBAC 'ubah' pada menu "pekerjaan-driver" (mis. IT, monitoring) boleh
+        // mengelola laporan driver manapun — tidak dibatasi kepemilikan
+        // ataupun tempo 2 hari, karena bukan driver yang bersangkutan.
+        $bolehRbacUbah = !$user->isDriver() && $user->hasAccess('pekerjaan-driver', 'ubah');
+
+        if (!$isAdmin && !$isOwner && !$bolehRbacUbah) {
             return $this->redirectToLaporan($pekerjaan->id)
                 ->with('error', 'Anda tidak memiliki akses untuk mengubah data ini.');
         }
-        if (!$isAdmin && !$pekerjaan->absensiDriver->boleh_edit_laporan) {
+        if (!$isAdmin && $isOwner && !$pekerjaan->absensiDriver->boleh_edit_laporan) {
             return $this->redirectToLaporan($pekerjaan->id)
                 ->with('error', 'Batas waktu mengubah laporan ini sudah lewat (lebih dari ' . \App\Models\AbsensiDriver::TEMPO_LAPORAN_HARI . ' hari sejak absen pulang). Hubungi admin.');
         }
-        if (!$isAdmin && !$user->hasAccess('pekerjaan-driver', 'ubah')) {
+        if (!$isAdmin && $isOwner && !$user->hasAccess('pekerjaan-driver', 'ubah')) {
             return $this->redirectToLaporan($pekerjaan->id)
                 ->with('error', 'Anda tidak memiliki akses untuk mengubah laporan ini. Hubungi admin.');
         }
@@ -279,15 +296,18 @@ class PekerjaanDriverController extends Controller
         $pekerjaan = PekerjaanDriver::with('absensiDriver')->findOrFail($id);
 
         $isAdmin = in_array($user->role, ['admin', 'superadmin']);
-        if (!$isAdmin && $pekerjaan->absensiDriver->id_kode_a01 !== $user->id_kode) {
+        $isOwner = $pekerjaan->absensiDriver->id_kode_a01 === $user->id_kode;
+        $bolehRbacUbah = !$user->isDriver() && $user->hasAccess('pekerjaan-driver', 'ubah');
+
+        if (!$isAdmin && !$isOwner && !$bolehRbacUbah) {
             return $this->redirectToLaporan($pekerjaan->id)
                 ->with('error', 'Anda tidak memiliki akses.');
         }
-        if (!$isAdmin && !$pekerjaan->absensiDriver->boleh_edit_laporan) {
+        if (!$isAdmin && $isOwner && !$pekerjaan->absensiDriver->boleh_edit_laporan) {
             return $this->redirectToLaporan($pekerjaan->id)
                 ->with('error', 'Batas waktu mengubah laporan ini sudah lewat (lebih dari ' . \App\Models\AbsensiDriver::TEMPO_LAPORAN_HARI . ' hari sejak absen pulang). Hubungi admin.');
         }
-        if (!$isAdmin && !$user->hasAccess('pekerjaan-driver', 'ubah')) {
+        if (!$isAdmin && $isOwner && !$user->hasAccess('pekerjaan-driver', 'ubah')) {
             return $this->redirectToLaporan($pekerjaan->id)
                 ->with('error', 'Anda tidak memiliki akses untuk mengubah laporan ini. Hubungi admin.');
         }
@@ -318,12 +338,14 @@ class PekerjaanDriverController extends Controller
         $user = Auth::user();
         $pekerjaan = PekerjaanDriver::with('absensiDriver')->findOrFail($id);
         $isAdmin = in_array($user->role, ['admin', 'superadmin']);
+        $isOwner = $pekerjaan->absensiDriver->id_kode_a01 === $user->id_kode;
+        $bolehRbacTambah = !$user->isDriver() && $user->hasAccess('pekerjaan-driver', 'tambah');
 
-        if (!$isAdmin && $pekerjaan->absensiDriver->id_kode_a01 !== $user->id_kode) {
+        if (!$isAdmin && !$isOwner && !$bolehRbacTambah) {
             return $this->redirectToLaporan($pekerjaan->id)
                 ->with('error', 'Anda tidak memiliki akses.');
         }
-        if (!$isAdmin && !$pekerjaan->absensiDriver->boleh_edit_laporan) {
+        if (!$isAdmin && $isOwner && !$pekerjaan->absensiDriver->boleh_edit_laporan) {
             return $this->redirectToLaporan($pekerjaan->id)
                 ->with('error', 'Batas waktu mengubah laporan ini sudah lewat (lebih dari ' . \App\Models\AbsensiDriver::TEMPO_LAPORAN_HARI . ' hari sejak absen pulang). Hubungi admin.');
         }
@@ -383,16 +405,18 @@ class PekerjaanDriverController extends Controller
         $pekerjaan = PekerjaanDriver::with('absensiDriver')->findOrFail($id);
         $kegiatan  = KegiatanPekerjaan::findOrFail($kid);
         $isAdmin   = in_array($user->role, ['admin', 'superadmin']);
+        $isOwner   = $pekerjaan->absensiDriver->id_kode_a01 === $user->id_kode;
+        $bolehRbacUbah = !$user->isDriver() && $user->hasAccess('pekerjaan-driver', 'ubah');
 
-        if (!$isAdmin && $pekerjaan->absensiDriver->id_kode_a01 !== $user->id_kode) {
+        if (!$isAdmin && !$isOwner && !$bolehRbacUbah) {
             return $this->redirectToLaporan($pekerjaan->id)
                 ->with('error', 'Anda tidak memiliki akses.');
         }
-        if (!$isAdmin && !$pekerjaan->absensiDriver->boleh_edit_laporan) {
+        if (!$isAdmin && $isOwner && !$pekerjaan->absensiDriver->boleh_edit_laporan) {
             return $this->redirectToLaporan($pekerjaan->id)
                 ->with('error', 'Batas waktu mengubah laporan ini sudah lewat (lebih dari ' . \App\Models\AbsensiDriver::TEMPO_LAPORAN_HARI . ' hari sejak absen pulang). Hubungi admin.');
         }
-        if (!$isAdmin && !$user->hasAccess('pekerjaan-driver', 'ubah')) {
+        if (!$isAdmin && $isOwner && !$user->hasAccess('pekerjaan-driver', 'ubah')) {
             return $this->redirectToLaporan($pekerjaan->id)
                 ->with('error', 'Anda tidak memiliki akses untuk mengubah kegiatan ini. Hubungi admin.');
         }
@@ -432,16 +456,18 @@ class PekerjaanDriverController extends Controller
         $user = Auth::user();
         $pekerjaan = PekerjaanDriver::with('absensiDriver')->findOrFail($id);
         $isAdmin = in_array($user->role, ['admin', 'superadmin']);
+        $isOwner = $pekerjaan->absensiDriver->id_kode_a01 === $user->id_kode;
+        $bolehRbacUbah = !$user->isDriver() && $user->hasAccess('pekerjaan-driver', 'ubah');
 
-        if (!$isAdmin && $pekerjaan->absensiDriver->id_kode_a01 !== $user->id_kode) {
+        if (!$isAdmin && !$isOwner && !$bolehRbacUbah) {
             return $this->redirectToLaporan($pekerjaan->id)
                 ->with('error', 'Anda tidak memiliki akses.');
         }
-        if (!$isAdmin && !$pekerjaan->absensiDriver->boleh_edit_laporan) {
+        if (!$isAdmin && $isOwner && !$pekerjaan->absensiDriver->boleh_edit_laporan) {
             return $this->redirectToLaporan($pekerjaan->id)
                 ->with('error', 'Batas waktu mengubah laporan ini sudah lewat (lebih dari ' . \App\Models\AbsensiDriver::TEMPO_LAPORAN_HARI . ' hari sejak absen pulang). Hubungi admin.');
         }
-        if (!$isAdmin && !$user->hasAccess('pekerjaan-driver', 'ubah')) {
+        if (!$isAdmin && $isOwner && !$user->hasAccess('pekerjaan-driver', 'ubah')) {
             return $this->redirectToLaporan($pekerjaan->id)
                 ->with('error', 'Anda tidak memiliki akses untuk mengubah kegiatan ini. Hubungi admin.');
         }
@@ -499,16 +525,18 @@ class PekerjaanDriverController extends Controller
         $user = Auth::user();
         $pekerjaan = PekerjaanDriver::with('absensiDriver')->findOrFail($id);
         $isAdmin = in_array($user->role, ['admin', 'superadmin']);
+        $isOwner = $pekerjaan->absensiDriver->id_kode_a01 === $user->id_kode;
+        $bolehRbacHapus = !$user->isDriver() && $user->hasAccess('pekerjaan-driver', 'hapus');
 
-        if (!$isAdmin && $pekerjaan->absensiDriver->id_kode_a01 !== $user->id_kode) {
+        if (!$isAdmin && !$isOwner && !$bolehRbacHapus) {
             return $this->redirectToLaporan($pekerjaan->id)
                 ->with('error', 'Anda tidak memiliki akses.');
         }
-        if (!$isAdmin && !$pekerjaan->absensiDriver->boleh_edit_laporan) {
+        if (!$isAdmin && $isOwner && !$pekerjaan->absensiDriver->boleh_edit_laporan) {
             return $this->redirectToLaporan($pekerjaan->id)
                 ->with('error', 'Batas waktu mengubah laporan ini sudah lewat (lebih dari ' . \App\Models\AbsensiDriver::TEMPO_LAPORAN_HARI . ' hari sejak absen pulang). Hubungi admin.');
         }
-        if (!$isAdmin && !$user->hasAccess('pekerjaan-driver', 'hapus')) {
+        if (!$isAdmin && $isOwner && !$user->hasAccess('pekerjaan-driver', 'hapus')) {
             return $this->redirectToLaporan($pekerjaan->id)
                 ->with('error', 'Anda tidak memiliki akses untuk menghapus kegiatan ini. Hubungi admin.');
         }
@@ -541,7 +569,12 @@ class PekerjaanDriverController extends Controller
         $pekerjaan = PekerjaanDriver::with('absensiDriver')->findOrFail($id);
         $kegiatan  = KegiatanPekerjaan::findOrFail($kid);
 
-        if (!in_array($user->role, ['admin', 'superadmin'])) {
+        $isAdmin = in_array($user->role, ['admin', 'superadmin']);
+        // Driver tetap tidak diberi akses hapus (lihat komentar method ini),
+        // tapi role lain (IT, monitoring, dll) yang memang diberi permission
+        // RBAC 'hapus' pada menu "pekerjaan-driver" boleh.
+        $bolehRbacHapus = !$user->isDriver() && $user->hasAccess('pekerjaan-driver', 'hapus');
+        if (!$isAdmin && !$bolehRbacHapus) {
             return $this->redirectToLaporan($pekerjaan->id)
                 ->with('error', 'Anda tidak memiliki akses untuk menghapus kegiatan. Gunakan fitur edit.');
         }
@@ -604,11 +637,13 @@ class PekerjaanDriverController extends Controller
             ->findOrFail($id);
 
         $isAdmin = in_array($user->role, ['admin', 'superadmin']);
-        if (!$isAdmin && $pekerjaan->absensiDriver->id_kode_a01 !== $user->id_kode) {
+        $isOwner = $pekerjaan->absensiDriver->id_kode_a01 === $user->id_kode;
+        $bolehRbacUbah = !$user->isDriver() && $user->hasAccess('pekerjaan-driver', 'ubah');
+        if (!$isAdmin && !$isOwner && !$bolehRbacUbah) {
             return $this->redirectToLaporan($pekerjaan->id)
                 ->with('error', 'Anda tidak memiliki akses.');
         }
-        if (!$isAdmin && !$pekerjaan->absensiDriver->boleh_edit_laporan) {
+        if (!$isAdmin && $isOwner && !$pekerjaan->absensiDriver->boleh_edit_laporan) {
             return $this->redirectToLaporan($pekerjaan->id)
                 ->with('error', 'Batas waktu mengubah laporan ini sudah lewat (lebih dari ' . \App\Models\AbsensiDriver::TEMPO_LAPORAN_HARI . ' hari sejak absen pulang). Hubungi admin.');
         }
@@ -639,11 +674,13 @@ class PekerjaanDriverController extends Controller
             ->findOrFail($id);
 
         $isAdmin = in_array($user->role, ['admin', 'superadmin']);
-        if (!$isAdmin && $pekerjaan->absensiDriver->id_kode_a01 !== $user->id_kode) {
+        $isOwner = $pekerjaan->absensiDriver->id_kode_a01 === $user->id_kode;
+        $bolehRbacUbah = !$user->isDriver() && $user->hasAccess('pekerjaan-driver', 'ubah');
+        if (!$isAdmin && !$isOwner && !$bolehRbacUbah) {
             return $this->redirectToLaporan($pekerjaan->id)
                 ->with('error', 'Anda tidak memiliki akses.');
         }
-        if (!$isAdmin && !$pekerjaan->absensiDriver->boleh_edit_laporan) {
+        if (!$isAdmin && $isOwner && !$pekerjaan->absensiDriver->boleh_edit_laporan) {
             return $this->redirectToLaporan($pekerjaan->id)
                 ->with('error', 'Batas waktu mengubah laporan ini sudah lewat (lebih dari ' . \App\Models\AbsensiDriver::TEMPO_LAPORAN_HARI . ' hari sejak absen pulang). Hubungi admin.');
         }
@@ -887,7 +924,11 @@ class PekerjaanDriverController extends Controller
         $pekerjaan = PekerjaanDriver::with(['absensiDriver', 'kegiatan', 'kondisiKendaraan'])->findOrFail($id);
 
         $isAdmin = in_array($user->role, ['admin', 'superadmin']);
-        if (!$isAdmin) {
+        // Role lain (IT, monitoring, dll) yang diberi permission RBAC 'hapus'
+        // pada menu "pekerjaan-driver" juga boleh menghapus seluruh laporan
+        // ini (driver pemilik tetap tidak diberi akses hapus total).
+        $bolehRbacHapus = !$user->isDriver() && $user->hasAccess('pekerjaan-driver', 'hapus');
+        if (!$isAdmin && !$bolehRbacHapus) {
             return redirect()->route('absensi.index')
                 ->with('error', 'Anda tidak memiliki akses untuk menghapus laporan ini.');
         }
