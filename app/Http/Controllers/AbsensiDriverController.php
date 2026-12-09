@@ -1285,8 +1285,14 @@ class AbsensiDriverController extends Controller
         $user = Auth::user();
         $absensi = AbsensiDriver::with('pekerjaanDriver')->findOrFail($id);
         $isAdmin = in_array($user->role, ['admin', 'superadmin']);
+        $isOwner = $absensi->id_kode_a01 === $user->id_kode;
+        // Role lain (bukan driver/admin, mis. IT, monitoring) yang memang
+        // diberi permission RBAC 'ubah' pada menu "Absensi Driver" boleh
+        // mengubah data absensi driver manapun — tidak dibatasi kepemilikan
+        // ataupun tempo 2 hari, karena bukan driver yang bersangkutan.
+        $bolehRbacUbah = !$user->isDriver() && $user->hasAccess('absensi-driver', 'ubah');
 
-        if (!$isAdmin && $absensi->id_kode_a01 !== $user->id_kode) {
+        if (!$isAdmin && !$isOwner && !$bolehRbacUbah) {
             return redirect()->route('absensi.index')
                 ->with('error', 'Anda tidak memiliki akses untuk mengubah data ini.');
         }
@@ -1294,7 +1300,7 @@ class AbsensiDriverController extends Controller
         // Driver boleh mengubah waktu absensi (selesai atau belum) selama
         // masih dalam tempo 2 hari sejak absen pulang. Setelah tempo lewat,
         // terkunci total — hanya admin/superadmin yang masih bisa koreksi.
-        if (!$isAdmin && !$absensi->boleh_edit_laporan) {
+        if (!$isAdmin && $isOwner && !$absensi->boleh_edit_laporan) {
             return redirect()->route('absensi.show', $absensi->id)
                 ->with('error', 'Batas waktu mengubah data absensi ini sudah lewat (lebih dari ' . AbsensiDriver::TEMPO_LAPORAN_HARI . ' hari sejak absen pulang). Hubungi admin.');
         }
@@ -1302,7 +1308,7 @@ class AbsensiDriverController extends Controller
         // Role Driver bisa dicabut hak 'ubah'-nya lewat matriks Permission
         // (menu "Absensi Driver") kalau admin ingin driver tidak bisa
         // mengoreksi sendiri absensinya setelah dicatat.
-        if (!$isAdmin && !$user->hasAccess('absensi-driver', 'ubah')) {
+        if (!$isAdmin && $isOwner && !$user->hasAccess('absensi-driver', 'ubah')) {
             return redirect()->route('absensi.show', $absensi->id)
                 ->with('error', 'Anda tidak memiliki akses untuk mengubah data ini. Hubungi admin.');
         }
@@ -1315,18 +1321,20 @@ class AbsensiDriverController extends Controller
         $user = Auth::user();
         $absensi = AbsensiDriver::with('pekerjaanDriver')->findOrFail($id);
         $isAdmin = in_array($user->role, ['admin', 'superadmin']);
+        $isOwner = $absensi->id_kode_a01 === $user->id_kode;
+        $bolehRbacUbah = !$user->isDriver() && $user->hasAccess('absensi-driver', 'ubah');
 
-        if (!$isAdmin && $absensi->id_kode_a01 !== $user->id_kode) {
+        if (!$isAdmin && !$isOwner && !$bolehRbacUbah) {
             return redirect()->route('absensi.index')
                 ->with('error', 'Anda tidak memiliki akses untuk mengubah data ini.');
         }
 
-        if (!$isAdmin && !$absensi->boleh_edit_laporan) {
+        if (!$isAdmin && $isOwner && !$absensi->boleh_edit_laporan) {
             return redirect()->route('absensi.show', $absensi->id)
                 ->with('error', 'Batas waktu mengubah data absensi ini sudah lewat (lebih dari ' . AbsensiDriver::TEMPO_LAPORAN_HARI . ' hari sejak absen pulang). Hubungi admin.');
         }
 
-        if (!$isAdmin && !$user->hasAccess('absensi-driver', 'ubah')) {
+        if (!$isAdmin && $isOwner && !$user->hasAccess('absensi-driver', 'ubah')) {
             return redirect()->route('absensi.show', $absensi->id)
                 ->with('error', 'Anda tidak memiliki akses untuk mengubah data ini. Hubungi admin.');
         }
