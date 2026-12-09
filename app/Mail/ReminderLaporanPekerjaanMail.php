@@ -15,15 +15,25 @@ class ReminderLaporanPekerjaanMail extends Mailable
     public User $driver;
     public AbsensiDriver $absensi;
 
-    public function __construct(User $driver, AbsensiDriver $absensi)
+    /** Reminder ke berapa (1 atau 2) & jam-sebelum-deadline yang jadi pemicunya, dipakai untuk subjek & isi email. */
+    public int $reminderKe;
+    public int $jamSebelumDeadline;
+
+    public function __construct(User $driver, AbsensiDriver $absensi, int $reminderKe = 2, int $jamSebelumDeadline = 6)
     {
         $this->driver = $driver;
         $this->absensi = $absensi;
+        $this->reminderKe = $reminderKe;
+        $this->jamSebelumDeadline = $jamSebelumDeadline;
     }
 
     public function build()
     {
-        return $this->subject('Segera Lengkapi Laporan Pekerjaan — Batas Waktu Hampir Habis')
+        $subject = $this->reminderKe === 1
+            ? 'Pengingat: Lengkapi Laporan Pekerjaan (±' . $this->jamSebelumDeadline . ' Jam Lagi)'
+            : 'Segera Lengkapi Laporan Pekerjaan — Batas Waktu Hampir Habis (±' . $this->jamSebelumDeadline . ' Jam Lagi)';
+
+        return $this->subject($subject)
             ->view('emails.reminder-laporan');
     }
 }

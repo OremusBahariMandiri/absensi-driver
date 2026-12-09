@@ -59,6 +59,48 @@
             </div>
         </div>
 
+        <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="fas fa-clipboard-list me-1"></i> Notifikasi Laporan Pekerjaan Belum Selesai</span>
+                <div class="form-check form-switch mb-0">
+                    <input class="form-check-input" type="checkbox" role="switch" id="laporan_aktif" name="laporan_aktif" value="1"
+                        @checked(old('laporan_aktif', $pengaturan->laporan_aktif ?? true))>
+                    <label class="form-check-label" for="laporan_aktif">Aktif</label>
+                </div>
+            </div>
+            <div class="card-body">
+                <p class="text-muted">
+                    Dikirim ke driver yang sudah check-out tapi laporan kegiatannya belum selesai, dihitung mundur
+                    dari batas waktu melengkapi laporan (2 hari sejak check-out). Masing-masing peringatan hanya
+                    dikirim 1x.
+                </p>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Peringatan Pertama (jam sebelum batas waktu)</label>
+                        <div class="input-group">
+                            <input type="number" min="1" max="168" name="laporan_peringatan_1_jam"
+                                class="form-control @error('laporan_peringatan_1_jam') is-invalid @enderror"
+                                value="{{ old('laporan_peringatan_1_jam', $pengaturan->laporan_peringatan_1_jam ?? 24) }}">
+                            <span class="input-group-text">jam sebelum deadline</span>
+                            @error('laporan_peringatan_1_jam')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        </div>
+                        <div class="form-text">Default: 24 jam (H-24 jam).</div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Peringatan Kedua (jam sebelum batas waktu)</label>
+                        <div class="input-group">
+                            <input type="number" min="1" max="168" name="laporan_peringatan_2_jam"
+                                class="form-control @error('laporan_peringatan_2_jam') is-invalid @enderror"
+                                value="{{ old('laporan_peringatan_2_jam', $pengaturan->laporan_peringatan_2_jam ?? 6) }}">
+                            <span class="input-group-text">jam sebelum deadline</span>
+                            @error('laporan_peringatan_2_jam')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                        </div>
+                        <div class="form-text">Default: 6 jam (H-6 jam). Harus lebih kecil dari Peringatan Pertama.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <button type="submit" class="btn btn-primary"><i class="fas fa-save me-1"></i> Simpan Pengaturan</button>
     </form>
 </div>
