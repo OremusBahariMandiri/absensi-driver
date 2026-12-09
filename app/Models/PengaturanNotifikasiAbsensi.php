@@ -16,12 +16,16 @@ class PengaturanNotifikasiAbsensi extends Model
         'checkout_aktif',
         'checkout_peringatan_1',
         'checkout_peringatan_2',
+        'laporan_aktif',
+        'laporan_peringatan_1_jam',
+        'laporan_peringatan_2_jam',
         'created_by',
         'updated_by',
     ];
 
     protected $casts = [
         'checkout_aktif' => 'boolean',
+        'laporan_aktif'  => 'boolean',
     ];
 
     /**

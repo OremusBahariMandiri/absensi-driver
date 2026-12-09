@@ -28,6 +28,8 @@ class AbsensiDriver extends Model
         'is_tambahan',
         'is_hari_libur_nasional',
         'wktu_reminder_laporan_terkirim',
+        'wktu_reminder_laporan_1_terkirim',
+        'wktu_reminder_laporan_2_terkirim',
         'created_by',
         'updated_by',
     ];
@@ -38,6 +40,8 @@ class AbsensiDriver extends Model
         'is_tambahan'                     => 'boolean',
         'is_hari_libur_nasional'          => 'boolean',
         'wktu_reminder_laporan_terkirim'  => 'datetime',
+        'wktu_reminder_laporan_1_terkirim' => 'datetime',
+        'wktu_reminder_laporan_2_terkirim' => 'datetime',
     ];
 
     /**

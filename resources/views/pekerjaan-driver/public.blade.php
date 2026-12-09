@@ -291,9 +291,13 @@
         $durMin  = ($mulKeg && $selKeg) ? $selKeg->diffInMinutes($mulKeg) : null;
         $durJ    = $durMin !== null ? intdiv($durMin, 60) : null;
         $durM    = $durMin !== null ? ($durMin % 60) : null;
-        $totalKm    = $pekerjaan->kondisiKendaraan->sum(fn($k) => max(0, ($k->km_akhir ?? 0) - ($k->km_awal ?? 0)));
-        $totalBbm   = $pekerjaan->kondisiKendaraan->sum(fn($k) => max(0, ($k->bbm_awal ?? 0) - ($k->bbm_akhir ?? 0)));
-        $totalEtoll = $pekerjaan->kondisiKendaraan->sum(fn($k) => max(0, ($k->saldo_awal_etoll ?? 0) - ($k->saldo_akhir_etoll ?? 0)));
+        $totalKm      = $pekerjaan->kondisiKendaraan->sum(fn($k) => max(0, ($k->km_akhir ?? 0) - ($k->km_awal ?? 0)));
+        // BBM & E-Toll: hitung SELISIH bersih (akhir - awal), bukan cuma yang
+        // berkurang — supaya kalau BBM diisi ulang (akhir > awal) tetap
+        // kelihatan sebagai penambahan ("+X%"), bukan hilang jadi "—".
+        $totalBbmDiff   = $pekerjaan->kondisiKendaraan->sum(fn($k) => ($k->bbm_akhir ?? 0) - ($k->bbm_awal ?? 0));
+        $totalEtollDiff = $pekerjaan->kondisiKendaraan->sum(fn($k) => ($k->saldo_akhir_etoll ?? 0) - ($k->saldo_awal_etoll ?? 0));
+        $totalEtoll     = $totalEtollDiff < 0 ? abs($totalEtollDiff) : 0;
     @endphp
 
     {{-- Hero --}}
@@ -372,12 +376,16 @@
                 </div>
                 <div class="ug-item">
                     <i class="fas fa-gas-pump"></i>
-                    <div class="ug-value">{{ $totalBbm > 0 ? $totalBbm.'%' : '—' }}</div>
+                    <div class="ug-value">
+                        @if($totalBbmDiff > 0) +{{ $totalBbmDiff }}%
+                        @elseif($totalBbmDiff < 0) {{ abs($totalBbmDiff) }}%
+                        @else — @endif
+                    </div>
                     <div class="ug-label">BBM Terpakai</div>
                 </div>
                 <div class="ug-item">
                     <i class="fas fa-credit-card"></i>
-                    <div class="ug-value">{{ $totalEtoll > 0 ? 'Rp '.number_format($totalEtoll, 0, ',', '.') : '—' }}</div>
+                    <div class="ug-value">Rp {{ number_format($totalEtoll, 0, ',', '.') }}</div>
                     <div class="ug-label">E-Toll Terpakai</div>
                 </div>
             </div>
@@ -425,9 +433,10 @@
         <div class="pub-card-body">
             @foreach($pekerjaan->kondisiKendaraan as $kk)
             @php
-                $jarak    = max(0, ($kk->km_akhir ?? 0) - ($kk->km_awal ?? 0));
-                $bbmUsed  = max(0, ($kk->bbm_awal ?? 0) - ($kk->bbm_akhir ?? 0));
-                $etollUsed = max(0, ($kk->saldo_awal_etoll ?? 0) - ($kk->saldo_akhir_etoll ?? 0));
+                $jarak     = max(0, ($kk->km_akhir ?? 0) - ($kk->km_awal ?? 0));
+                $bbmDiff   = ($kk->bbm_akhir ?? 0) - ($kk->bbm_awal ?? 0);
+                $etollDiff = ($kk->saldo_akhir_etoll ?? 0) - ($kk->saldo_awal_etoll ?? 0);
+                $etollUsed = $etollDiff < 0 ? abs($etollDiff) : 0;
             @endphp
             <div class="veh-block">
                 <div class="veh-block-head">
@@ -460,13 +469,17 @@
                             <td class="dt-label"><i class="fas fa-gas-pump"></i> BBM</td>
                             <td>{{ $kk->bbm_awal ?? 0 }}%</td>
                             <td>{{ $kk->bbm_akhir ?? 0 }}%</td>
-                            <td class="dt-strong">{{ $bbmUsed > 0 ? '-'.$bbmUsed.'%' : '—' }}</td>
+                            <td class="dt-strong">
+                                @if($bbmDiff > 0) +{{ $bbmDiff }}%
+                                @elseif($bbmDiff < 0) -{{ abs($bbmDiff) }}%
+                                @else — @endif
+                            </td>
                         </tr>
                         <tr>
                             <td class="dt-label"><i class="fas fa-credit-card"></i> E-Toll</td>
                             <td>{{ number_format($kk->saldo_awal_etoll ?? 0, 0, ',', '.') }}</td>
                             <td>{{ number_format($kk->saldo_akhir_etoll ?? 0, 0, ',', '.') }}</td>
-                            <td class="dt-strong">{{ $etollUsed > 0 ? 'Rp '.number_format($etollUsed, 0, ',', '.') : '—' }}</td>
+                            <td class="dt-strong">Rp {{ number_format($etollUsed, 0, ',', '.') }}</td>
                         </tr>
                     </tbody>
                 </table>

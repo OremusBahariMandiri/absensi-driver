@@ -281,8 +281,9 @@
                     @foreach($pekerjaan->kondisiKendaraan as $kondisi)
                     @php
                         $kmSel      = max(0, ($kondisi->km_akhir ?? 0) - ($kondisi->km_awal ?? 0));
-                        $bbmSel     = max(0, ($kondisi->bbm_awal ?? 0) - ($kondisi->bbm_akhir ?? 0));
-                        $etollSel   = max(0, ($kondisi->saldo_awal_etoll ?? 0) - ($kondisi->saldo_akhir_etoll ?? 0));
+                        $bbmSelDiff = ($kondisi->bbm_akhir ?? 0) - ($kondisi->bbm_awal ?? 0);
+                        $etollSelDiff = ($kondisi->saldo_akhir_etoll ?? 0) - ($kondisi->saldo_awal_etoll ?? 0);
+                        $etollSel   = $etollSelDiff < 0 ? abs($etollSelDiff) : 0;
                         $kasAwal    = $kondisi->saldo_kas_awal ?? null;
                         $kasAkhir   = $kondisi->saldo_kas_akhir ?? null;
                         $kasSel     = ($kasAwal !== null && $kasAkhir !== null) ? max(0, $kasAwal - $kasAkhir) : null;
@@ -298,13 +299,15 @@
                         <td class="text-center small fw-bold text-primary" style="border-right:2px solid #dee2e6;">{{ number_format($kmSel, 1, ',', '.') }} km</td>
                         <td class="text-center small text-muted" style="border-right:1px solid #f0f0f0;">{{ $kondisi->bbm_awal ?? 0 }}%</td>
                         <td class="text-center small text-muted" style="border-right:1px solid #f0f0f0;">{{ $kondisi->bbm_akhir ?? 0 }}%</td>
-                        <td class="text-center small fw-bold" style="border-right:2px solid #dee2e6; color:{{ $bbmSel > 0 ? '#854d0e' : '#aaa' }};">
-                            {{ $bbmSel > 0 ? '-' . $bbmSel . '%' : '—' }}
+                        <td class="text-center small fw-bold" style="border-right:2px solid #dee2e6; color:{{ $bbmSelDiff != 0 ? '#854d0e' : '#aaa' }};">
+                            @if($bbmSelDiff > 0) +{{ $bbmSelDiff }}%
+                            @elseif($bbmSelDiff < 0) -{{ abs($bbmSelDiff) }}%
+                            @else — @endif
                         </td>
                         <td class="text-center small text-muted" style="border-right:1px solid #f0f0f0;">{{ number_format($kondisi->saldo_awal_etoll ?? 0, 0, ',', '.') }}</td>
                         <td class="text-center small text-muted" style="border-right:1px solid #f0f0f0;">{{ number_format($kondisi->saldo_akhir_etoll ?? 0, 0, ',', '.') }}</td>
                         <td class="text-center small fw-bold" style="border-right:{{ $hasKas ? '2px solid #dee2e6' : '0' }}; color:{{ $etollSel > 0 ? '#9f1239' : '#aaa' }};">
-                            {{ $etollSel > 0 ? 'Rp ' . number_format($etollSel, 0, ',', '.') : '—' }}
+                            Rp {{ number_format($etollSel, 0, ',', '.') }}
                         </td>
                         @if($hasKas)
                         <td class="text-center small text-muted" style="border-right:1px solid #f0f0f0;">{{ $kasAwal !== null ? number_format($kasAwal, 0, ',', '.') : '—' }}</td>
@@ -380,8 +383,9 @@
             @foreach($pekerjaan->kondisiKendaraan as $kondisi)
             @php
                 $kmSel2    = max(0, ($kondisi->km_akhir ?? 0) - ($kondisi->km_awal ?? 0));
-                $bbmSel2   = max(0, ($kondisi->bbm_awal ?? 0) - ($kondisi->bbm_akhir ?? 0));
-                $etollSel2 = max(0, ($kondisi->saldo_awal_etoll ?? 0) - ($kondisi->saldo_akhir_etoll ?? 0));
+                $bbmSel2Diff = ($kondisi->bbm_akhir ?? 0) - ($kondisi->bbm_awal ?? 0);
+                $etollSel2Diff = ($kondisi->saldo_akhir_etoll ?? 0) - ($kondisi->saldo_awal_etoll ?? 0);
+                $etollSel2 = $etollSel2Diff < 0 ? abs($etollSel2Diff) : 0;
             @endphp
             <div class="keg-card">
                 <div class="keg-card-kendaraan mb-2">
@@ -396,11 +400,15 @@
                     </div>
                     <div class="ad-stat-tile">
                         <div class="ad-stat-label">BBM Terpakai</div>
-                        <div class="ad-stat-value" style="font-size:.95rem;">{{ $bbmSel2 > 0 ? $bbmSel2 . '%' : '—' }}</div>
+                        <div class="ad-stat-value" style="font-size:.95rem;">
+                            @if($bbmSel2Diff > 0) +{{ $bbmSel2Diff }}%
+                            @elseif($bbmSel2Diff < 0) -{{ abs($bbmSel2Diff) }}%
+                            @else — @endif
+                        </div>
                     </div>
                     <div class="ad-stat-tile">
                         <div class="ad-stat-label">E-Toll</div>
-                        <div class="ad-stat-value" style="font-size:.95rem;">{{ $etollSel2 > 0 ? 'Rp ' . number_format($etollSel2, 0, ',', '.') : '—' }}</div>
+                        <div class="ad-stat-value" style="font-size:.95rem;">Rp {{ number_format($etollSel2, 0, ',', '.') }}</div>
                     </div>
                 </div>
                 @if($kondisi->kebersihan_akhir || $kondisi->catatan_akhir)

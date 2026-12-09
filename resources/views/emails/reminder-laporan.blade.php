@@ -26,8 +26,8 @@
                             <p>
                                 Batas waktu melengkapi laporan adalah
                                 <strong>{{ $absensi->batas_laporan->translatedFormat('d F Y, H:i') }}</strong>
-                                (kurang dari 6 jam lagi). Jika lewat dari batas waktu ini, laporan tidak bisa
-                                dilengkapi lagi.
+                                (kurang dari {{ $jamSebelumDeadline }} jam lagi). Jika lewat dari batas waktu ini,
+                                laporan tidak bisa dilengkapi lagi.
                             </p>
 
                             <p>Mohon segera lengkapi laporan pekerjaan melalui aplikasi OREVA.</p>
