@@ -72,7 +72,7 @@
         }
         .hero-stats {
             display: grid;
-            grid-template-columns: repeat(3, 1fr);
+            grid-template-columns: repeat(2, 1fr);
             gap: .5rem;
             margin-top: 1rem;
         }
@@ -84,6 +84,50 @@
         }
         .hero-stats .hs-value { font-weight: 700; font-size: .86rem; }
         .hero-stats .hs-label { font-size: .64rem; opacity: .8; margin-top: .1rem; }
+
+        /* ---- Waktu box (redesain, dulu ig-stack terlalu pudar) ---- */
+        .waktu-box {
+            background: #f8fafc;
+            border: 1px solid #edf0f3;
+            border-radius: 12px;
+            padding: .7rem .8rem;
+            height: 100%;
+        }
+        .waktu-box .wb-title {
+            font-size: .64rem;
+            font-weight: 700;
+            color: #9ca3af;
+            text-transform: uppercase;
+            letter-spacing: .04em;
+            margin-bottom: .45rem;
+        }
+        .waktu-box .wb-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: .4rem 0;
+            gap: .5rem;
+        }
+        .waktu-box .wb-row + .wb-row { border-top: 1px dashed #e2e5e9; }
+        .waktu-box .wb-row-label {
+            display: flex;
+            align-items: center;
+            gap: .4rem;
+            font-size: .72rem;
+            font-weight: 600;
+            color: #6b7280;
+        }
+        .waktu-box .wb-row-label i { font-size: .68rem; width: 1em; text-align: center; }
+        .waktu-box .wb-row.is-abs .wb-row-label i { color: #2563eb; }
+        .waktu-box .wb-row.is-keg .wb-row-label i { color: #059669; }
+        .waktu-box .wb-row-value {
+            font-size: 1.02rem;
+            font-weight: 800;
+            color: #111827;
+            font-variant-numeric: tabular-nums;
+        }
+        .waktu-box .wb-row.is-abs .wb-row-value { color: #2563eb; }
+        .waktu-box .wb-row.is-keg .wb-row-value { color: #059669; }
 
         /* ---- Card ---- */
         .pub-card {
@@ -342,6 +386,9 @@
         $durMin  = ($mulKeg && $selKeg) ? $selKeg->diffInMinutes($mulKeg) : null;
         $durJ    = $durMin !== null ? intdiv($durMin, 60) : null;
         $durM    = $durMin !== null ? ($durMin % 60) : null;
+        $durAbsMin = ($mulAbs && $selAbs) ? $selAbs->diffInMinutes($mulAbs) : null;
+        $durAbsJ   = $durAbsMin !== null ? intdiv($durAbsMin, 60) : null;
+        $durAbsM   = $durAbsMin !== null ? ($durAbsMin % 60) : null;
         $totalKm      = $pekerjaan->kondisiKendaraan->sum(fn($k) => max(0, ($k->km_akhir ?? 0) - ($k->km_awal ?? 0)));
         // BBM & E-Toll: hitung SELISIH bersih (akhir - awal), bukan cuma yang
         // berkurang — supaya kalau BBM diisi ulang (akhir > awal) tetap
@@ -359,16 +406,20 @@
 
         <div class="hero-stats">
             <div class="hs-item">
-                <div class="hs-value">{{ $durJ !== null ? $durJ.'j '.$durM.'m' : '-' }}</div>
-                <div class="hs-label">Durasi Kerja</div>
+                <div class="hs-value">{{ $durAbsJ !== null ? $durAbsJ.'j '.$durAbsM.'m' : '-' }}</div>
+                <div class="hs-label">Durasi Absensi</div>
             </div>
             <div class="hs-item">
-                <div class="hs-value">{{ $pekerjaan->kegiatan->count() }}</div>
-                <div class="hs-label">Kegiatan</div>
+                <div class="hs-value">{{ $durJ !== null ? $durJ.'j '.$durM.'m' : '-' }}</div>
+                <div class="hs-label">Durasi Kegiatan</div>
             </div>
             <div class="hs-item">
                 <div class="hs-value">{{ number_format($totalKm, 0) }} km</div>
                 <div class="hs-label">Jarak Tempuh</div>
+            </div>
+            <div class="hs-item">
+                <div class="hs-value">{{ $pekerjaan->kegiatan->count() }}</div>
+                <div class="hs-label">Kegiatan</div>
             </div>
         </div>
     </div>
@@ -381,29 +432,27 @@
         </div>
         <div class="pub-card-body">
             <div class="info-grid">
-                <div class="ig-item">
-                    <div class="ig-label">Jam Mulai</div>
-                    <div class="ig-stack">
-                        <div class="ig-row is-abs">
-                            <span class="ig-row-label">Absensi (Masuk)</span>
-                            <span class="ig-row-value">{{ $mulAbs ? $mulAbs->format('H:i') : '-' }}</span>
+                <div class="ig-item span-2" style="display:grid; grid-template-columns:1fr 1fr; gap:.6rem;">
+                    <div class="waktu-box">
+                        <div class="wb-title">Jam Mulai</div>
+                        <div class="wb-row is-abs">
+                            <span class="wb-row-label"><i class="fas fa-fingerprint"></i> Absensi (Masuk)</span>
+                            <span class="wb-row-value">{{ $mulAbs ? $mulAbs->format('H:i') : '-' }}</span>
                         </div>
-                        <div class="ig-row">
-                            <span class="ig-row-label">Kegiatan</span>
-                            <span class="ig-row-value">{{ $mulKeg ? $mulKeg->format('H:i') : '-' }}</span>
+                        <div class="wb-row is-keg">
+                            <span class="wb-row-label"><i class="fas fa-briefcase"></i> Kegiatan</span>
+                            <span class="wb-row-value">{{ $mulKeg ? $mulKeg->format('H:i') : '-' }}</span>
                         </div>
                     </div>
-                </div>
-                <div class="ig-item">
-                    <div class="ig-label">Jam Selesai</div>
-                    <div class="ig-stack">
-                        <div class="ig-row is-abs">
-                            <span class="ig-row-label">Absensi (Pulang)</span>
-                            <span class="ig-row-value">{{ $selAbs ? $selAbs->format('H:i') : '-' }}</span>
+                    <div class="waktu-box">
+                        <div class="wb-title">Jam Selesai</div>
+                        <div class="wb-row is-abs">
+                            <span class="wb-row-label"><i class="fas fa-fingerprint"></i> Absensi (Pulang)</span>
+                            <span class="wb-row-value">{{ $selAbs ? $selAbs->format('H:i') : '-' }}</span>
                         </div>
-                        <div class="ig-row">
-                            <span class="ig-row-label">Kegiatan</span>
-                            <span class="ig-row-value">{{ $selKeg ? $selKeg->format('H:i') : '-' }}</span>
+                        <div class="wb-row is-keg">
+                            <span class="wb-row-label"><i class="fas fa-briefcase"></i> Kegiatan</span>
+                            <span class="wb-row-value">{{ $selKeg ? $selKeg->format('H:i') : '-' }}</span>
                         </div>
                     </div>
                 </div>
