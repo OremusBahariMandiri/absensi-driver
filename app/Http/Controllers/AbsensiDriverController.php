@@ -1373,9 +1373,13 @@ class AbsensiDriverController extends Controller
         // Get current user
         $user = Auth::user();
         $isAdmin = in_array($user->role, ['admin', 'superadmin']);
+        // Role lain (IT, monitoring, dll) yang diberi permission RBAC 'hapus'
+        // pada menu "absensi-driver" juga boleh menghapus data absensi.
+        $bolehRbacHapus = !$isAdmin && !$user->isDriver() && $user->hasAccess('absensi-driver', 'hapus');
 
-        // Hanya admin/superadmin yang boleh menghapus data absensi
-        if (!$isAdmin) {
+        // Hanya admin/superadmin, atau role dengan permission RBAC 'hapus',
+        // yang boleh menghapus data absensi.
+        if (!$isAdmin && !$bolehRbacHapus) {
             return redirect()->route('absensi.index')
                 ->with('error', 'Anda tidak memiliki akses untuk menghapus data absensi.');
         }

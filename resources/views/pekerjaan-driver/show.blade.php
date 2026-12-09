@@ -6,23 +6,32 @@
     @php
         $isOwner    = $pekerjaan->absensiDriver->id_kode_a01 === auth()->user()->id_kode;
         $isAdmin    = in_array(auth()->user()->role, ['admin', 'superadmin']);
-        $canManage  = $isOwner || $isAdmin;
         $isDriverViewer = auth()->user()->isDriver();
+        // Role lain (bukan driver/admin) yang diberi permission RBAC pada
+        // menu "pekerjaan-driver" juga boleh mengelola laporan driver
+        // manapun — tidak dibatasi kepemilikan ataupun tempo 2 hari, karena
+        // bukan driver yang bersangkutan.
+        $bolehRbacUbah  = !$isDriverViewer && auth()->user()->hasAccess('pekerjaan-driver', 'ubah');
+        $bolehRbacHapus = !$isDriverViewer && auth()->user()->hasAccess('pekerjaan-driver', 'hapus');
+        $canManage  = $isOwner || $isAdmin || $bolehRbacUbah || $bolehRbacHapus;
         $selesai    = $pekerjaan->wktu_sel_keg !== null;
         // Laporan (selesai ataupun belum) masih boleh diubah selama dalam
         // tempo 2 hari sejak absen pulang, DAN role Driver memang diberi hak
         // akses 'ubah' pada menu "pekerjaan-driver" — menu ini SENGAJA
         // terpisah dari "absensi-driver" (Edit Absensi/jam masuk-pulang)
         // karena "Edit Laporan Pekerjaan" adalah fitur berbeda yang perlu
-        // bisa diatur independen. Admin selalu boleh kapan saja.
-        $canEditLaporan = $canManage && ($isAdmin || (
-            $pekerjaan->absensiDriver->boleh_edit_laporan
+        // bisa diatur independen. Admin & role RBAC lain (staff/IT dll)
+        // selalu boleh kapan saja, tidak dibatasi tempo.
+        $canEditLaporan = $isAdmin || $bolehRbacUbah || (
+            $isOwner
+            && $pekerjaan->absensiDriver->boleh_edit_laporan
             && auth()->user()->hasAccess('pekerjaan-driver', 'ubah')
-        ));
-        $canHapusKegiatan = $canManage && ($isAdmin || (
-            $pekerjaan->absensiDriver->boleh_edit_laporan
+        );
+        $canHapusKegiatan = $isAdmin || $bolehRbacHapus || (
+            $isOwner
+            && $pekerjaan->absensiDriver->boleh_edit_laporan
             && auth()->user()->hasAccess('pekerjaan-driver', 'hapus')
-        ));
+        );
         $mulKeg     = $pekerjaan->wktu_mul_keg;
         $selKeg     = $pekerjaan->wktu_sel_keg;
         $durMin     = ($mulKeg && $selKeg) ? $selKeg->diffInMinutes($mulKeg) : null;
@@ -59,7 +68,7 @@
             @else
                 <span class="chip chip-warning chip-lg">Berjalan</span>
             @endif
-            @if($canManage && !$isAdmin && $pekerjaan->absensiDriver->wktu_sel_abs)
+            @if($isOwner && !$isAdmin && $pekerjaan->absensiDriver->wktu_sel_abs)
                 @if($pekerjaan->absensiDriver->boleh_edit_laporan)
                     <span class="chip chip-warning chip-lg countdown-badge"
                           data-deadline="{{ $pekerjaan->absensiDriver->batas_laporan->toIso8601String() }}"
@@ -93,9 +102,9 @@
     {{-- ===== RINGKASAN (hanya setelah selesai) ===== --}}
     @if($selesai)
     @php
-        $totalKm    = $pekerjaan->kondisiKendaraan->sum(fn($k) => max(0, ($k->km_akhir ?? 0) - ($k->km_awal ?? 0)));
-        $etollUsed  = $pekerjaan->kondisiKendaraan->sum(fn($k) => max(0, ($k->saldo_awal_etoll ?? 0) - ($k->saldo_akhir_etoll ?? 0)));
-        $jumlahKend = $pekerjaan->kondisiKendaraan->count();
+        $totalKm       = $pekerjaan->kondisiKendaraan->sum(fn($k) => max(0, ($k->km_akhir ?? 0) - ($k->km_awal ?? 0)));
+        $etollHeroDiff = $pekerjaan->kondisiKendaraan->sum(fn($k) => ($k->saldo_akhir_etoll ?? 0) - ($k->saldo_awal_etoll ?? 0));
+        $jumlahKend    = $pekerjaan->kondisiKendaraan->count();
     @endphp
     <div class="ad-hero mb-3">
         <div class="ad-hero-grid">
@@ -111,7 +120,13 @@
             </div>
             <div class="ad-hero-tile">
                 <i class="fas fa-credit-card"></i>
-                <div class="ad-hero-value">Rp {{ number_format($etollUsed) }}</div>
+                <div class="ad-hero-value">
+                    @if($etollHeroDiff > 0)
+                        +Rp {{ number_format($etollHeroDiff) }}
+                    @else
+                        Rp {{ number_format(abs($etollHeroDiff)) }}
+                    @endif
+                </div>
                 <div class="ad-hero-label">E-Toll Terpakai</div>
             </div>
             <div class="ad-hero-tile">
@@ -283,7 +298,7 @@
                         $kmSel      = max(0, ($kondisi->km_akhir ?? 0) - ($kondisi->km_awal ?? 0));
                         $bbmSelDiff = ($kondisi->bbm_akhir ?? 0) - ($kondisi->bbm_awal ?? 0);
                         $etollSelDiff = ($kondisi->saldo_akhir_etoll ?? 0) - ($kondisi->saldo_awal_etoll ?? 0);
-                        $etollSel   = $etollSelDiff < 0 ? abs($etollSelDiff) : 0;
+                        $etollSel   = abs($etollSelDiff);
                         $kasAwal    = $kondisi->saldo_kas_awal ?? null;
                         $kasAkhir   = $kondisi->saldo_kas_akhir ?? null;
                         $kasSel     = ($kasAwal !== null && $kasAkhir !== null) ? max(0, $kasAwal - $kasAkhir) : null;
@@ -306,8 +321,10 @@
                         </td>
                         <td class="text-center small text-muted" style="border-right:1px solid #f0f0f0;">{{ number_format($kondisi->saldo_awal_etoll ?? 0, 0, ',', '.') }}</td>
                         <td class="text-center small text-muted" style="border-right:1px solid #f0f0f0;">{{ number_format($kondisi->saldo_akhir_etoll ?? 0, 0, ',', '.') }}</td>
-                        <td class="text-center small fw-bold" style="border-right:{{ $hasKas ? '2px solid #dee2e6' : '0' }}; color:{{ $etollSel > 0 ? '#9f1239' : '#aaa' }};">
-                            Rp {{ number_format($etollSel, 0, ',', '.') }}
+                        <td class="text-center small fw-bold" style="border-right:{{ $hasKas ? '2px solid #dee2e6' : '0' }}; color:{{ $etollSelDiff != 0 ? '#9f1239' : '#aaa' }};">
+                            @if($etollSelDiff > 0) +Rp {{ number_format($etollSel, 0, ',', '.') }}
+                            @else Rp {{ number_format($etollSel, 0, ',', '.') }}
+                            @endif
                         </td>
                         @if($hasKas)
                         <td class="text-center small text-muted" style="border-right:1px solid #f0f0f0;">{{ $kasAwal !== null ? number_format($kasAwal, 0, ',', '.') : '—' }}</td>
@@ -345,9 +362,9 @@
                                     <div class="d-flex gap-2 mt-1">
                                         @foreach($fotoAwal as $field => $label)
                                             @if(!empty($kondisi->{$field}))
-                                            <a href="{{ asset('storage/'.$kondisi->{$field}) }}" target="_blank" rel="noopener" title="{{ $label }}">
+                                            <a href="javascript:void(0)" onclick="bukaFotoPreview('{{ asset('storage/'.$kondisi->{$field}) }}', '{{ $label }}')" title="{{ $label }}">
                                                 <img src="{{ asset('storage/'.$kondisi->{$field}) }}" alt="{{ $label }}"
-                                                    style="width:56px;height:56px;object-fit:cover;border-radius:8px;border:1px solid #e5e7eb">
+                                                    style="width:56px;height:56px;object-fit:cover;border-radius:8px;border:1px solid #e5e7eb;cursor:zoom-in">
                                             </a>
                                             @endif
                                         @endforeach
@@ -360,9 +377,9 @@
                                     <div class="d-flex gap-2 mt-1">
                                         @foreach($fotoAkhir as $field => $label)
                                             @if(!empty($kondisi->{$field}))
-                                            <a href="{{ asset('storage/'.$kondisi->{$field}) }}" target="_blank" rel="noopener" title="{{ $label }}">
+                                            <a href="javascript:void(0)" onclick="bukaFotoPreview('{{ asset('storage/'.$kondisi->{$field}) }}', '{{ $label }}')" title="{{ $label }}">
                                                 <img src="{{ asset('storage/'.$kondisi->{$field}) }}" alt="{{ $label }}"
-                                                    style="width:56px;height:56px;object-fit:cover;border-radius:8px;border:1px solid #e5e7eb">
+                                                    style="width:56px;height:56px;object-fit:cover;border-radius:8px;border:1px solid #e5e7eb;cursor:zoom-in">
                                             </a>
                                             @endif
                                         @endforeach
@@ -385,7 +402,7 @@
                 $kmSel2    = max(0, ($kondisi->km_akhir ?? 0) - ($kondisi->km_awal ?? 0));
                 $bbmSel2Diff = ($kondisi->bbm_akhir ?? 0) - ($kondisi->bbm_awal ?? 0);
                 $etollSel2Diff = ($kondisi->saldo_akhir_etoll ?? 0) - ($kondisi->saldo_awal_etoll ?? 0);
-                $etollSel2 = $etollSel2Diff < 0 ? abs($etollSel2Diff) : 0;
+                $etollSel2 = abs($etollSel2Diff);
             @endphp
             <div class="keg-card">
                 <div class="keg-card-kendaraan mb-2">
@@ -408,7 +425,11 @@
                     </div>
                     <div class="ad-stat-tile">
                         <div class="ad-stat-label">E-Toll</div>
-                        <div class="ad-stat-value" style="font-size:.95rem;">Rp {{ number_format($etollSel2, 0, ',', '.') }}</div>
+                        <div class="ad-stat-value" style="font-size:.95rem;">
+                            @if($etollSel2Diff > 0) +Rp {{ number_format($etollSel2, 0, ',', '.') }}
+                            @else Rp {{ number_format($etollSel2, 0, ',', '.') }}
+                            @endif
+                        </div>
                     </div>
                 </div>
                 @if($kondisi->kebersihan_akhir || $kondisi->catatan_akhir)
@@ -715,6 +736,16 @@
 @endif
 
 @include('partials.modal-konfirmasi-hapus')
+
+{{-- Modal preview foto (dipakai oleh semua foto kondisi kendaraan di atas,
+     supaya buka foto tidak pindah ke tab baru) --}}
+<div class="foto-preview-overlay" id="fotoPreviewOverlay" onclick="tutupFotoPreview(event)"
+     style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.85); z-index:2000; align-items:center; justify-content:center; padding:1.5rem;">
+    <button type="button" class="foto-preview-close" onclick="tutupFotoPreview(event)"
+            style="position:absolute; top:1rem; right:1.2rem; color:#fff; font-size:1.6rem; line-height:1; background:rgba(255,255,255,.12); border:none; width:40px; height:40px; border-radius:50%; cursor:pointer;">&times;</button>
+    <img id="fotoPreviewImg" src="" alt="" style="max-width:100%; max-height:85vh; border-radius:10px; box-shadow:0 10px 40px rgba(0,0,0,.5);">
+    <div id="fotoPreviewCaption" style="position:absolute; bottom:1.5rem; left:0; right:0; text-align:center; color:#fff; font-size:.8rem; font-weight:600;"></div>
+</div>
 @endsection
 
 @push('styles')
@@ -839,6 +870,25 @@ function toggleFormTambahKegiatan() {
     if (!el) return;
     el.style.display = (el.style.display === 'none' || !el.style.display) ? 'block' : 'none';
 }
+
+// Modal preview foto kondisi kendaraan (buka di overlay, bukan tab baru)
+function bukaFotoPreview(src, label) {
+    var overlay = document.getElementById('fotoPreviewOverlay');
+    if (!overlay) return;
+    document.getElementById('fotoPreviewImg').src = src;
+    document.getElementById('fotoPreviewCaption').textContent = label || '';
+    overlay.style.display = 'flex';
+}
+function tutupFotoPreview(e) {
+    if (e && e.target && e.target.tagName === 'IMG') return;
+    var overlay = document.getElementById('fotoPreviewOverlay');
+    if (!overlay) return;
+    overlay.style.display = 'none';
+    document.getElementById('fotoPreviewImg').src = '';
+}
+document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') tutupFotoPreview();
+});
 
 // Countdown 2 hari batas edit laporan & data kendaraan (chip di header)
 (function () {

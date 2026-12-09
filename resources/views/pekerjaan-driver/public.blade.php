@@ -126,6 +126,11 @@
         .info-grid .ig-item .ig-label { font-size: .68rem; color: #9ca3af; font-weight: 600; margin-bottom: .1rem; }
         .info-grid .ig-item .ig-value { font-size: .84rem; font-weight: 600; color: #111827; }
         .info-grid .ig-item.span-2 { grid-column: span 2; }
+        .info-grid .ig-stack { display: flex; flex-direction: column; gap: .35rem; }
+        .info-grid .ig-stack .ig-row { display: flex; align-items: baseline; justify-content: space-between; gap: .4rem; }
+        .info-grid .ig-stack .ig-row-label { font-size: .62rem; color: #9ca3af; font-weight: 600; }
+        .info-grid .ig-stack .ig-row-value { font-size: .8rem; font-weight: 600; color: #111827; }
+        .info-grid .ig-stack .ig-row.is-abs .ig-row-value { color: #2563eb; }
 
         /* Kegiatan list */
         .keg-item { display: flex; gap: .65rem; padding: .6rem 0; }
@@ -270,6 +275,50 @@
             font-size: .8rem;
             padding: 1rem 0;
         }
+
+        /* ---- Foto preview modal ---- */
+        .foto-preview-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,.85);
+            z-index: 2000;
+            align-items: center;
+            justify-content: center;
+            padding: 1.5rem;
+        }
+        .foto-preview-overlay.is-open { display: flex; }
+        .foto-preview-overlay img {
+            max-width: 100%;
+            max-height: 85vh;
+            border-radius: 10px;
+            box-shadow: 0 10px 40px rgba(0,0,0,.5);
+        }
+        .foto-preview-caption {
+            position: absolute;
+            bottom: 1.5rem;
+            left: 0;
+            right: 0;
+            text-align: center;
+            color: #fff;
+            font-size: .8rem;
+            font-weight: 600;
+        }
+        .foto-preview-close {
+            position: absolute;
+            top: 1rem;
+            right: 1.2rem;
+            color: #fff;
+            font-size: 1.6rem;
+            line-height: 1;
+            background: rgba(255,255,255,.12);
+            border: none;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            cursor: pointer;
+        }
+        .photo-gallery img { cursor: zoom-in; }
     </style>
 </head>
 <body>
@@ -288,6 +337,8 @@
         $driver  = $pekerjaan->absensiDriver->user ?? null;
         $mulKeg  = $pekerjaan->wktu_mul_keg;
         $selKeg  = $pekerjaan->wktu_sel_keg;
+        $mulAbs  = $pekerjaan->absensiDriver->wktu_mul_abs ?? null;
+        $selAbs  = $pekerjaan->absensiDriver->wktu_sel_abs ?? null;
         $durMin  = ($mulKeg && $selKeg) ? $selKeg->diffInMinutes($mulKeg) : null;
         $durJ    = $durMin !== null ? intdiv($durMin, 60) : null;
         $durM    = $durMin !== null ? ($durMin % 60) : null;
@@ -297,7 +348,7 @@
         // kelihatan sebagai penambahan ("+X%"), bukan hilang jadi "—".
         $totalBbmDiff   = $pekerjaan->kondisiKendaraan->sum(fn($k) => ($k->bbm_akhir ?? 0) - ($k->bbm_awal ?? 0));
         $totalEtollDiff = $pekerjaan->kondisiKendaraan->sum(fn($k) => ($k->saldo_akhir_etoll ?? 0) - ($k->saldo_awal_etoll ?? 0));
-        $totalEtoll     = $totalEtollDiff < 0 ? abs($totalEtollDiff) : 0;
+        $totalEtoll     = abs($totalEtollDiff);
     @endphp
 
     {{-- Hero --}}
@@ -332,11 +383,29 @@
             <div class="info-grid">
                 <div class="ig-item">
                     <div class="ig-label">Jam Mulai</div>
-                    <div class="ig-value">{{ $mulKeg ? $mulKeg->format('H:i') : '-' }}</div>
+                    <div class="ig-stack">
+                        <div class="ig-row is-abs">
+                            <span class="ig-row-label">Absensi (Masuk)</span>
+                            <span class="ig-row-value">{{ $mulAbs ? $mulAbs->format('H:i') : '-' }}</span>
+                        </div>
+                        <div class="ig-row">
+                            <span class="ig-row-label">Kegiatan</span>
+                            <span class="ig-row-value">{{ $mulKeg ? $mulKeg->format('H:i') : '-' }}</span>
+                        </div>
+                    </div>
                 </div>
                 <div class="ig-item">
                     <div class="ig-label">Jam Selesai</div>
-                    <div class="ig-value">{{ $selKeg ? $selKeg->format('H:i') : '-' }}</div>
+                    <div class="ig-stack">
+                        <div class="ig-row is-abs">
+                            <span class="ig-row-label">Absensi (Pulang)</span>
+                            <span class="ig-row-value">{{ $selAbs ? $selAbs->format('H:i') : '-' }}</span>
+                        </div>
+                        <div class="ig-row">
+                            <span class="ig-row-label">Kegiatan</span>
+                            <span class="ig-row-value">{{ $selKeg ? $selKeg->format('H:i') : '-' }}</span>
+                        </div>
+                    </div>
                 </div>
                 @if($pekerjaan->lok_mul_keg)
                 <div class="ig-item span-2">
@@ -385,7 +454,11 @@
                 </div>
                 <div class="ug-item">
                     <i class="fas fa-credit-card"></i>
-                    <div class="ug-value">Rp {{ number_format($totalEtoll, 0, ',', '.') }}</div>
+                    <div class="ug-value">
+                        @if($totalEtollDiff > 0) +Rp {{ number_format($totalEtoll, 0, ',', '.') }}
+                        @else Rp {{ number_format($totalEtoll, 0, ',', '.') }}
+                        @endif
+                    </div>
                     <div class="ug-label">E-Toll Terpakai</div>
                 </div>
             </div>
@@ -436,7 +509,7 @@
                 $jarak     = max(0, ($kk->km_akhir ?? 0) - ($kk->km_awal ?? 0));
                 $bbmDiff   = ($kk->bbm_akhir ?? 0) - ($kk->bbm_awal ?? 0);
                 $etollDiff = ($kk->saldo_akhir_etoll ?? 0) - ($kk->saldo_awal_etoll ?? 0);
-                $etollUsed = $etollDiff < 0 ? abs($etollDiff) : 0;
+                $etollUsed = abs($etollDiff);
             @endphp
             <div class="veh-block">
                 <div class="veh-block-head">
@@ -479,7 +552,11 @@
                             <td class="dt-label"><i class="fas fa-credit-card"></i> E-Toll</td>
                             <td>{{ number_format($kk->saldo_awal_etoll ?? 0, 0, ',', '.') }}</td>
                             <td>{{ number_format($kk->saldo_akhir_etoll ?? 0, 0, ',', '.') }}</td>
-                            <td class="dt-strong">Rp {{ number_format($etollUsed, 0, ',', '.') }}</td>
+                            <td class="dt-strong">
+                                @if($etollDiff > 0) +Rp {{ number_format($etollUsed, 0, ',', '.') }}
+                                @else Rp {{ number_format($etollUsed, 0, ',', '.') }}
+                                @endif
+                            </td>
                         </tr>
                     </tbody>
                 </table>
@@ -519,7 +596,7 @@
                         <div class="pg-row">
                             @foreach($fotoAwal as $field => $label)
                                 @if(!empty($kk->{$field}))
-                                <a href="{{ asset('storage/'.$kk->{$field}) }}" target="_blank" rel="noopener">
+                                <a href="javascript:void(0)" onclick="bukaFotoPreview('{{ asset('storage/'.$kk->{$field}) }}', '{{ $label }}')">
                                     <img src="{{ asset('storage/'.$kk->{$field}) }}" alt="{{ $label }}" title="{{ $label }}">
                                 </a>
                                 @endif
@@ -533,7 +610,7 @@
                         <div class="pg-row">
                             @foreach($fotoAkhir as $field => $label)
                                 @if(!empty($kk->{$field}))
-                                <a href="{{ asset('storage/'.$kk->{$field}) }}" target="_blank" rel="noopener">
+                                <a href="javascript:void(0)" onclick="bukaFotoPreview('{{ asset('storage/'.$kk->{$field}) }}', '{{ $label }}')">
                                     <img src="{{ asset('storage/'.$kk->{$field}) }}" alt="{{ $label }}" title="{{ $label }}">
                                 </a>
                                 @endif
@@ -555,5 +632,29 @@
     </div>
 
 </div>
+
+{{-- Modal preview foto (dipakai oleh semua foto kondisi kendaraan di atas,
+     supaya buka foto tidak pindah ke tab baru) --}}
+<div class="foto-preview-overlay" id="fotoPreviewOverlay" onclick="tutupFotoPreview(event)">
+    <button type="button" class="foto-preview-close" onclick="tutupFotoPreview(event)">&times;</button>
+    <img id="fotoPreviewImg" src="" alt="">
+    <div class="foto-preview-caption" id="fotoPreviewCaption"></div>
+</div>
+<script>
+    function bukaFotoPreview(src, label) {
+        var overlay = document.getElementById('fotoPreviewOverlay');
+        document.getElementById('fotoPreviewImg').src = src;
+        document.getElementById('fotoPreviewCaption').textContent = label || '';
+        overlay.classList.add('is-open');
+    }
+    function tutupFotoPreview(e) {
+        if (e && e.target && e.target.tagName === 'IMG') return;
+        document.getElementById('fotoPreviewOverlay').classList.remove('is-open');
+        document.getElementById('fotoPreviewImg').src = '';
+    }
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') tutupFotoPreview();
+    });
+</script>
 </body>
 </html>
