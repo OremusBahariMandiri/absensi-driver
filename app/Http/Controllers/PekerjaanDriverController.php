@@ -24,11 +24,16 @@ class PekerjaanDriverController extends Controller
         $this->middleware('auth')->except('publicShow');
 
         // Laporan kegiatan driver dikelola lewat 2 jalur: (1) driver mengisi
-        // laporan miliknya sendiri (dibatasi lewat pengecekan kepemilikan data
-        // di tiap method, bukan lewat hak akses menu - driver memang sengaja
-        // tidak diberi permission menu "pekerjaan-driver"), dan (2) admin/
-        // superadmin/role lain yang diberi hak akses menu ini untuk memantau
-        // semua laporan. Role di luar itu wajib punya hak akses sesuai operasi.
+        // laporan miliknya sendiri — dibatasi lewat pengecekan kepemilikan
+        // data + tempo edit DI TIAP METHOD, dan juga lewat hak akses
+        // 'ubah'/'hapus' milik role Driver pada menu "pekerjaan-driver"
+        // (lihat pengecekan hasAccess() di edit/update/updateKegiatan/
+        // updateKegiatanGroup/destroyKegiatanGroup) — menu ini SENGAJA
+        // dipisah dari "absensi-driver" (Edit Absensi/jam masuk-pulang)
+        // karena "Edit Laporan Pekerjaan" adalah fitur berbeda yang perlu
+        // bisa diatur independen — dan (2) admin/superadmin/role lain yang
+        // diberi hak akses menu "pekerjaan-driver" untuk memantau semua
+        // laporan. Role di luar itu wajib punya hak akses sesuai operasi.
         $this->middleware(function ($request, $next) {
             $user = auth()->user();
 
@@ -260,6 +265,10 @@ class PekerjaanDriverController extends Controller
             return $this->redirectToLaporan($pekerjaan->id)
                 ->with('error', 'Batas waktu mengubah laporan ini sudah lewat (lebih dari ' . \App\Models\AbsensiDriver::TEMPO_LAPORAN_HARI . ' hari sejak absen pulang). Hubungi admin.');
         }
+        if (!$isAdmin && !$user->hasAccess('pekerjaan-driver', 'ubah')) {
+            return $this->redirectToLaporan($pekerjaan->id)
+                ->with('error', 'Anda tidak memiliki akses untuk mengubah laporan ini. Hubungi admin.');
+        }
 
         return view('pekerjaan-driver.edit', compact('pekerjaan'));
     }
@@ -277,6 +286,10 @@ class PekerjaanDriverController extends Controller
         if (!$isAdmin && !$pekerjaan->absensiDriver->boleh_edit_laporan) {
             return $this->redirectToLaporan($pekerjaan->id)
                 ->with('error', 'Batas waktu mengubah laporan ini sudah lewat (lebih dari ' . \App\Models\AbsensiDriver::TEMPO_LAPORAN_HARI . ' hari sejak absen pulang). Hubungi admin.');
+        }
+        if (!$isAdmin && !$user->hasAccess('pekerjaan-driver', 'ubah')) {
+            return $this->redirectToLaporan($pekerjaan->id)
+                ->with('error', 'Anda tidak memiliki akses untuk mengubah laporan ini. Hubungi admin.');
         }
 
         $request->validate([
@@ -379,6 +392,10 @@ class PekerjaanDriverController extends Controller
             return $this->redirectToLaporan($pekerjaan->id)
                 ->with('error', 'Batas waktu mengubah laporan ini sudah lewat (lebih dari ' . \App\Models\AbsensiDriver::TEMPO_LAPORAN_HARI . ' hari sejak absen pulang). Hubungi admin.');
         }
+        if (!$isAdmin && !$user->hasAccess('pekerjaan-driver', 'ubah')) {
+            return $this->redirectToLaporan($pekerjaan->id)
+                ->with('error', 'Anda tidak memiliki akses untuk mengubah kegiatan ini. Hubungi admin.');
+        }
 
         $request->validate([
             'id_kode_a03'  => 'required',
@@ -423,6 +440,10 @@ class PekerjaanDriverController extends Controller
         if (!$isAdmin && !$pekerjaan->absensiDriver->boleh_edit_laporan) {
             return $this->redirectToLaporan($pekerjaan->id)
                 ->with('error', 'Batas waktu mengubah laporan ini sudah lewat (lebih dari ' . \App\Models\AbsensiDriver::TEMPO_LAPORAN_HARI . ' hari sejak absen pulang). Hubungi admin.');
+        }
+        if (!$isAdmin && !$user->hasAccess('pekerjaan-driver', 'ubah')) {
+            return $this->redirectToLaporan($pekerjaan->id)
+                ->with('error', 'Anda tidak memiliki akses untuk mengubah kegiatan ini. Hubungi admin.');
         }
 
         $existingGroup = $pekerjaan->kegiatan()->where('id_kode_a03', $vehicleId)->get();
@@ -486,6 +507,10 @@ class PekerjaanDriverController extends Controller
         if (!$isAdmin && !$pekerjaan->absensiDriver->boleh_edit_laporan) {
             return $this->redirectToLaporan($pekerjaan->id)
                 ->with('error', 'Batas waktu mengubah laporan ini sudah lewat (lebih dari ' . \App\Models\AbsensiDriver::TEMPO_LAPORAN_HARI . ' hari sejak absen pulang). Hubungi admin.');
+        }
+        if (!$isAdmin && !$user->hasAccess('pekerjaan-driver', 'hapus')) {
+            return $this->redirectToLaporan($pekerjaan->id)
+                ->with('error', 'Anda tidak memiliki akses untuk menghapus kegiatan ini. Hubungi admin.');
         }
 
         $existingGroup = $pekerjaan->kegiatan()->where('id_kode_a03', $vehicleId)->get();

@@ -627,6 +627,35 @@
             font-weight: 700;
         }
     </style>
+
+    {{-- ===================================================================
+         Global: animasi loading pada tombol saat form/aksi sedang diproses
+         server, supaya user tidak bisa spam-klik (dipakai di semua modul,
+         termasuk absensi & pekerjaan). Lihat window.AppLoading di script
+         sebelum @stack('scripts') untuk cara pakainya.
+    =================================================================== --}}
+    <style>
+        .btn-loading-spinner {
+            display: inline-block;
+            width: 0.9em;
+            height: 0.9em;
+            margin-right: 0.5em;
+            vertical-align: -0.125em;
+            border: 2px solid currentColor;
+            border-right-color: transparent;
+            border-radius: 50%;
+            animation: btn-loading-spin 0.6s linear infinite;
+        }
+
+        @keyframes btn-loading-spin {
+            to { transform: rotate(360deg); }
+        }
+
+        button.disabled,
+        button:disabled {
+            cursor: not-allowed;
+        }
+    </style>
     @stack('styles')
 </head>
 
@@ -1128,6 +1157,77 @@
                 element.classList.add('open');
             }
         }
+    </script>
+
+    {{-- ===================================================================
+         Global: cegah user spam-klik tombol saat form sedang dikirim ke
+         server — tombol otomatis dikunci + menampilkan animasi loading
+         begitu form benar-benar submit (dipakai di semua modul, termasuk
+         absensi-driver & pekerjaan-driver).
+
+         Cara pakai:
+         - Form submit BIASA (tanpa validasi JS async) → otomatis tertangani,
+           tidak perlu kode tambahan apa pun.
+         - Form yang punya alur submit manual/async sendiri (mis. menunggu
+           geolocation dulu sebelum submit, seperti di absensi-driver/
+           create.blade.php) → beri atribut data-no-auto-loading di <form>,
+           lalu panggil AppLoading.lock(tombol) / AppLoading.unlock(tombol)
+           sendiri di titik yang tepat.
+         - Aksi lewat tombol biasa (bukan submit form langsung, mis. tombol
+           hapus yang buka modal konfirmasi dulu) → panggil
+           AppLoading.lock(tombol) sesaat sebelum aksi sesungguhnya dijalankan.
+    =================================================================== --}}
+    <script>
+        window.AppLoading = {
+            lock: function (btn, label) {
+                if (!btn || btn.dataset.loadingLocked === '1') return;
+                btn.dataset.loadingLocked = '1';
+                btn.dataset.loadingOriginalHtml = btn.innerHTML;
+                btn.dataset.loadingOriginalWidth = btn.offsetWidth;
+                btn.style.minWidth = btn.offsetWidth + 'px';
+                btn.disabled = true;
+                btn.classList.add('disabled');
+                btn.innerHTML = '<span class="btn-loading-spinner"></span>' + (label || 'Memproses...');
+            },
+            unlock: function (btn) {
+                if (!btn || btn.dataset.loadingLocked !== '1') return;
+                btn.disabled = false;
+                btn.classList.remove('disabled');
+                if (btn.dataset.loadingOriginalHtml !== undefined) {
+                    btn.innerHTML = btn.dataset.loadingOriginalHtml;
+                }
+                btn.style.minWidth = '';
+                delete btn.dataset.loadingLocked;
+                delete btn.dataset.loadingOriginalHtml;
+                delete btn.dataset.loadingOriginalWidth;
+            }
+        };
+
+        // Auto-wiring untuk form submit biasa (non-AJAX, tanpa alur
+        // validasi async sendiri): kunci tombol submit-nya begitu event
+        // "submit" benar-benar lolos (tidak dibatalkan oleh validasi JS
+        // lain di halaman, mis. cek odometer / modal konfirmasi hapus).
+        // Listener ini sengaja didaftarkan di document (bubble phase) agar
+        // selalu berjalan SETELAH semua handler submit lain di halaman,
+        // sehingga e.defaultPrevented sudah pasti final saat dicek di sini.
+        document.addEventListener('submit', function (e) {
+            var form = e.target;
+            if (!(form instanceof HTMLFormElement)) return;
+            if (form.hasAttribute('data-no-auto-loading')) return;
+            if (e.defaultPrevented) return;
+
+            var tombolSubmit = form.querySelectorAll('button[type="submit"], input[type="submit"]');
+            var tombolDiklik = e.submitter || tombolSubmit[0];
+
+            tombolSubmit.forEach(function (b) {
+                if (b === tombolDiklik) {
+                    window.AppLoading.lock(b);
+                } else {
+                    b.disabled = true;
+                    b.classList.add('disabled');
+                }
+            });
+        }, false);
     </script>
     @stack('scripts')
 

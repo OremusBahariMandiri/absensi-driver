@@ -10,8 +10,19 @@
         $isDriverViewer = auth()->user()->isDriver();
         $selesai    = $pekerjaan->wktu_sel_keg !== null;
         // Laporan (selesai ataupun belum) masih boleh diubah selama dalam
-        // tempo 2 hari sejak absen pulang — admin selalu boleh kapan saja.
-        $canEditLaporan = $canManage && ($isAdmin || $pekerjaan->absensiDriver->boleh_edit_laporan);
+        // tempo 2 hari sejak absen pulang, DAN role Driver memang diberi hak
+        // akses 'ubah' pada menu "pekerjaan-driver" — menu ini SENGAJA
+        // terpisah dari "absensi-driver" (Edit Absensi/jam masuk-pulang)
+        // karena "Edit Laporan Pekerjaan" adalah fitur berbeda yang perlu
+        // bisa diatur independen. Admin selalu boleh kapan saja.
+        $canEditLaporan = $canManage && ($isAdmin || (
+            $pekerjaan->absensiDriver->boleh_edit_laporan
+            && auth()->user()->hasAccess('pekerjaan-driver', 'ubah')
+        ));
+        $canHapusKegiatan = $canManage && ($isAdmin || (
+            $pekerjaan->absensiDriver->boleh_edit_laporan
+            && auth()->user()->hasAccess('pekerjaan-driver', 'hapus')
+        ));
         $mulKeg     = $pekerjaan->wktu_mul_keg;
         $selKeg     = $pekerjaan->wktu_sel_keg;
         $durMin     = ($mulKeg && $selKeg) ? $selKeg->diffInMinutes($mulKeg) : null;
@@ -520,13 +531,16 @@
                     @if($loop->first)
                     <td class="small text-muted py-3" style="white-space: pre-line;" rowspan="{{ $jumlahBarisGrup }}">{{ $keteranganGabungan }}</td>
                     @endif
-                    @if($canEditLaporan && $loop->first)
+                    @if(($canEditLaporan || $canHapusKegiatan) && $loop->first)
                     <td class="text-center pe-3 py-3 text-nowrap" rowspan="{{ $jumlahBarisGrup }}">
                         <div class="d-flex justify-content-center gap-1">
+                            @if($canEditLaporan)
                             <button type="button" class="btn btn-outline-primary btn-sm py-0 px-1"
                                 data-bs-toggle="modal" data-bs-target="#editKegiatanGroupModal{{ $idKendaraan }}" title="Edit">
                                 <i class="fas fa-pen"></i>
                             </button>
+                            @endif
+                            @if($canHapusKegiatan)
                             <form action="{{ route('pekerjaan.kegiatan.destroyGroup', [$pekerjaan->id, $idKendaraan]) }}"
                                   method="POST" class="d-inline" onsubmit="event.preventDefault(); bukaModalKonfirmasiHapus(this, 'Hapus semua kegiatan kendaraan ini? Tindakan ini tidak bisa dibatalkan.'); return false;">
                                 @csrf @method('DELETE')
@@ -534,6 +548,7 @@
                                     <i class="fas fa-trash"></i>
                                 </button>
                             </form>
+                            @endif
                         </div>
                     </td>
                     @endif
@@ -576,12 +591,15 @@
                     </div>
                 </div>
                 @endforeach
-                @if($canEditLaporan)
+                @if($canEditLaporan || $canHapusKegiatan)
                 <div class="keg-card-actions mt-2">
+                    @if($canEditLaporan)
                     <button type="button" class="btn btn-outline-primary btn-sm"
                         data-bs-toggle="modal" data-bs-target="#editKegiatanGroupModal{{ $idKendaraan }}">
                         <i class="fas fa-pen me-1"></i> Edit
                     </button>
+                    @endif
+                    @if($canHapusKegiatan)
                     <form action="{{ route('pekerjaan.kegiatan.destroyGroup', [$pekerjaan->id, $idKendaraan]) }}"
                           method="POST" class="d-inline" onsubmit="event.preventDefault(); bukaModalKonfirmasiHapus(this, 'Hapus semua kegiatan kendaraan ini? Tindakan ini tidak bisa dibatalkan.'); return false;">
                         @csrf @method('DELETE')
@@ -589,6 +607,7 @@
                             <i class="fas fa-trash me-1"></i> Hapus
                         </button>
                     </form>
+                    @endif
                 </div>
                 @endif
             </div>

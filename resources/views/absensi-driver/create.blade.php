@@ -65,7 +65,7 @@
                 maksimal <strong>2 hari</strong> ke depan melalui halaman detail absensi.
             </p>
 
-            <form action="{{ route('absensi.clockOut', $activeAbsensi->id) }}" method="POST" id="absensiForm">
+            <form action="{{ route('absensi.clockOut', $activeAbsensi->id) }}" method="POST" id="absensiForm" data-no-auto-loading>
                 @csrf
                 <input type="hidden" name="device_timestamp" id="device_timestamp">
                 <input type="hidden" name="lat" id="geo_lat">
@@ -154,7 +154,7 @@
                 </button>
             </div>
 
-            <form action="{{ route('absensi.store') }}" method="POST" id="tambahanForm" class="d-none mt-3">
+            <form action="{{ route('absensi.store') }}" method="POST" id="tambahanForm" class="d-none mt-3" data-no-auto-loading>
                 @csrf
                 <input type="hidden" name="id_kode" value="{{ $newId }}">
                 <input type="hidden" name="is_tambahan" value="1">
@@ -238,7 +238,7 @@
         </div>
 
         <div class="ad-section mb-3">
-            <form action="{{ route('absensi.store') }}" method="POST" id="absensiForm">
+            <form action="{{ route('absensi.store') }}" method="POST" id="absensiForm" data-no-auto-loading>
                 @csrf
                 <input type="hidden" name="id_kode" value="{{ $newId }}">
                 <input type="hidden" name="device_timestamp" id="device_timestamp">
@@ -874,11 +874,14 @@
         // (lihat data-bs-target di tombol "Konfirmasi Absen Pulang"). Submit
         // sesungguhnya terjadi saat tombol "Ya, Absen Pulang" di modal ditekan.
         $('#konfirmasiPulangSubmit').on('click', function() {
+            var tombolKonfirmasiPulang = this;
+            if (window.AppLoading) window.AppLoading.lock(tombolKonfirmasiPulang);
             if (!jamPerangkatValid()) {
                 // Tutup modal konfirmasi, modal peringatan jam akan tampil menggantikannya.
                 var konfirmasiModalEl = document.getElementById('konfirmasiPulangModal');
                 var konfirmasiModal = bootstrap.Modal.getInstance(konfirmasiModalEl);
                 if (konfirmasiModal) konfirmasiModal.hide();
+                if (window.AppLoading) window.AppLoading.unlock(tombolKonfirmasiPulang);
                 return;
             }
             if (!selfieWajibTerpenuhi(absensiForm)) {
@@ -886,6 +889,7 @@
                 var konfirmasiModalEl2 = document.getElementById('konfirmasiPulangModal');
                 var konfirmasiModal2 = bootstrap.Modal.getInstance(konfirmasiModalEl2);
                 if (konfirmasiModal2) konfirmasiModal2.hide();
+                if (window.AppLoading) window.AppLoading.unlock(tombolKonfirmasiPulang);
                 return;
             }
             tungguLokasiLaluJalankan(function () {

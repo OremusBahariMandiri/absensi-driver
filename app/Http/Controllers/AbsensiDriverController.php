@@ -55,7 +55,29 @@ class AbsensiDriverController extends Controller
                 abort(403, 'Anda tidak memiliki akses ke halaman tersebut.');
             }
 
-            if (!$user->isDriver() && !$user->isSuperAdmin() && !$user->isAdmin() && !$user->hasAccess('absensi-driver')) {
+            if ($user->isDriver() || $user->isSuperAdmin() || $user->isAdmin()) {
+                return $next($request);
+            }
+
+            // Role lain (custom role monitoring, dsb): wajib py hak akses
+            // menu "Absensi Driver" (sekarang menu gabungan Absensi +
+            // Pekerjaan Driver, karena halamannya sudah jadi 1 portal) SESUAI
+            // OPERASINYA — bukan cuma ada/tidaknya akses ke menu saja —
+            // supaya centang ubah/hapus di matriks Permission benar-benar
+            // berpengaruh, bukan cuma formalitas.
+            $operationByMethod = [
+                'index'   => null,
+                'create'  => 'tambah',
+                'store'   => 'tambah',
+                'show'    => 'detail',
+                'edit'    => 'ubah',
+                'update'  => 'ubah',
+                'destroy' => 'hapus',
+                'clockOut' => 'ubah',
+            ];
+            $operation = array_key_exists($method, $operationByMethod) ? $operationByMethod[$method] : null;
+
+            if (!$user->hasAccess('absensi-driver', $operation)) {
                 abort(403, 'Anda tidak memiliki akses ke halaman tersebut.');
             }
             return $next($request);
@@ -1277,6 +1299,14 @@ class AbsensiDriverController extends Controller
                 ->with('error', 'Batas waktu mengubah data absensi ini sudah lewat (lebih dari ' . AbsensiDriver::TEMPO_LAPORAN_HARI . ' hari sejak absen pulang). Hubungi admin.');
         }
 
+        // Role Driver bisa dicabut hak 'ubah'-nya lewat matriks Permission
+        // (menu "Absensi Driver") kalau admin ingin driver tidak bisa
+        // mengoreksi sendiri absensinya setelah dicatat.
+        if (!$isAdmin && !$user->hasAccess('absensi-driver', 'ubah')) {
+            return redirect()->route('absensi.show', $absensi->id)
+                ->with('error', 'Anda tidak memiliki akses untuk mengubah data ini. Hubungi admin.');
+        }
+
         return view('absensi-driver.edit', compact('absensi'));
     }
 
@@ -1296,6 +1326,11 @@ class AbsensiDriverController extends Controller
                 ->with('error', 'Batas waktu mengubah data absensi ini sudah lewat (lebih dari ' . AbsensiDriver::TEMPO_LAPORAN_HARI . ' hari sejak absen pulang). Hubungi admin.');
         }
 
+        if (!$isAdmin && !$user->hasAccess('absensi-driver', 'ubah')) {
+            return redirect()->route('absensi.show', $absensi->id)
+                ->with('error', 'Anda tidak memiliki akses untuk mengubah data ini. Hubungi admin.');
+        }
+
         $request->validate([
             'wktu_mul_abs' => 'required|date',
             'wktu_sel_abs' => 'nullable|date|after:wktu_mul_abs',
@@ -1312,9 +1347,10 @@ class AbsensiDriverController extends Controller
         // kosongkan kolomnya juga, supaya data tetap konsisten dengan status
         // "belum pulang".
         $dataUpdate = [
-            'wktu_mul_abs' => $request->wktu_mul_abs,
-            'wktu_sel_abs' => $wktuSelBaru,
-            'updated_by'   => $user->id_kode,
+            'wktu_mul_abs'           => $request->wktu_mul_abs,
+            'wktu_sel_abs'           => $wktuSelBaru,
+            'is_hari_libur_nasional' => $request->boolean('is_hari_libur_nasional'),
+            'updated_by'             => $user->id_kode,
         ];
 
         if ($wktuSelBaru === null && $absensi->wktu_sel_abs !== null) {

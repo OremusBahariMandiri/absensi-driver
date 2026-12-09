@@ -58,10 +58,14 @@
                 var modal = bootstrap.Modal.getInstance(modalEl);
                 if (modal) modal.hide();
 
+                if (window.AppLoading) window.AppLoading.lock(tombol, 'Menghapus...');
+
                 if (typeof aksiTertunda === 'function') {
                     var jalankan = aksiTertunda;
                     aksiTertunda = null;
                     jalankan();
+                } else if (window.AppLoading) {
+                    window.AppLoading.unlock(tombol);
                 }
             });
         }
@@ -75,6 +79,12 @@
             if (pesanEl) pesanEl.textContent = pesan || 'Apakah Anda yakin ingin menghapus data ini?';
             aksiTertunda = onConfirm;
 
+            // Jaga-jaga: tombol "Ya, Hapus" dipakai bersama oleh semua
+            // form/aksi hapus di halaman ini, pastikan tidak dalam kondisi
+            // terkunci/loading dari pemakaian sebelumnya sebelum ditampilkan lagi.
+            var tombolKonfirmasi = document.getElementById('modalKonfirmasiHapusTombol');
+            if (window.AppLoading && tombolKonfirmasi) window.AppLoading.unlock(tombolKonfirmasi);
+
             var modalEl = document.getElementById('modalKonfirmasiHapus');
             var modal = bootstrap.Modal.getOrCreateInstance(modalEl);
             modal.show();
@@ -86,6 +96,10 @@
         // jadi aman dari perulangan tak berujung.
         window.bukaModalKonfirmasiHapus = function (form, pesan) {
             window.bukaModalKonfirmasiHapusAksi(pesan, function () {
+                var tombolForm = form.querySelector('button[type="submit"]');
+                if (window.AppLoading && tombolForm) {
+                    window.AppLoading.lock(tombolForm, 'Menghapus...');
+                }
                 form.submit();
             });
         };
