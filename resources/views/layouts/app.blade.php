@@ -62,10 +62,23 @@
         }
 
         /* Custom scrollbar (sidebar & general) */
-        ::-webkit-scrollbar { width: 6px; height: 6px; }
-        ::-webkit-scrollbar-track { background: transparent; }
-        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
-        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 10px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
 
         /* ============ Navbar ============ */
         .modern-navbar {
@@ -177,8 +190,13 @@
         }
 
         @keyframes navbarRefreshSpin {
-            from { transform: rotate(0deg); }
-            to { transform: rotate(360deg); }
+            from {
+                transform: rotate(0deg);
+            }
+
+            to {
+                transform: rotate(360deg);
+            }
         }
 
         .user-dropdown {
@@ -267,8 +285,17 @@
             border-bottom: 1px solid var(--border-color);
         }
 
-        .dropdown-menu-header .u-name { font-weight: 700; font-size: .85rem; color: var(--text-dark); }
-        .dropdown-menu-header .u-role { font-size: .72rem; color: var(--text-light); text-transform: capitalize; }
+        .dropdown-menu-header .u-name {
+            font-weight: 700;
+            font-size: .85rem;
+            color: var(--text-dark);
+        }
+
+        .dropdown-menu-header .u-role {
+            font-size: .72rem;
+            color: var(--text-light);
+            text-transform: capitalize;
+        }
 
         .dropdown-item {
             display: block;
@@ -339,7 +366,9 @@
             box-shadow: 0 6px 14px -4px rgba(37, 99, 235, .45);
         }
 
-        .sidebar-menu-link.active:hover { transform: none; }
+        .sidebar-menu-link.active:hover {
+            transform: none;
+        }
 
         .sidebar-menu-link i {
             width: 32px;
@@ -431,7 +460,9 @@
             color: var(--primary-blue);
         }
 
-        .sidebar-submenu-link.active { font-weight: 600; }
+        .sidebar-submenu-link.active {
+            font-weight: 600;
+        }
 
         .sidebar-submenu-link i {
             width: 16px;
@@ -552,9 +583,17 @@
                 font-size: 1.05rem;
             }
 
-            .user-menu-text { display: none; }
-            .user-menu-btn .fa-chevron-down { display: none; }
-            .user-menu-btn { padding: .3rem; }
+            .user-menu-text {
+                display: none;
+            }
+
+            .user-menu-btn .fa-chevron-down {
+                display: none;
+            }
+
+            .user-menu-btn {
+                padding: .3rem;
+            }
 
             .sidebar {
                 width: min(82vw, 300px);
@@ -648,7 +687,9 @@
         }
 
         @keyframes btn-loading-spin {
-            to { transform: rotate(360deg); }
+            to {
+                transform: rotate(360deg);
+            }
         }
 
         button.disabled,
@@ -667,7 +708,8 @@
                 <i class="fas fa-bars"></i>
             </button>
             <a class="navbar-brand" href="#">
-                <span class="navbar-brand-icon"><img src="{{ asset('images/oreva-logo.png') }}" alt="OREVA" class="navbar-brand-logo"></span>
+                <span class="navbar-brand-icon"><img src="{{ asset('images/oreva-logo.png') }}" alt="OREVA"
+                        class="navbar-brand-logo"></span>
                 <span>OREVA</span>
             </a>
         </div>
@@ -814,35 +856,65 @@
                         </li>
                     @endif
 
-                    <!-- Absensi Driver (halaman tunggal, absensi + pekerjaan sudah digabung) -->
+                    <!-- Driver Dropdown: Absensi & Pekerjaan + Monitoring Driver -->
                     @if (auth()->user()->isSuperAdmin() ||
                             auth()->user()->hasAccess('absensi-driver') ||
-                            auth()->user()->hasAccess('pekerjaan-driver'))
-                        <li class="sidebar-menu-item" data-tooltip="Absensi Driver">
-                            <a href="{{ route('absensi.index') }}"
-                                class="sidebar-menu-link {{ request()->is('absensi-driver*') || request()->is('pekerjaan-driver*') ? 'open' : '' }}">
-                                <i class="fas fa-clipboard-list"></i>
-                                <span class="sidebar-menu-text">Absensi & Pekerjaan</span>
+                            auth()->user()->hasAccess('pekerjaan-driver') ||
+                            auth()->user()->hasAccess('monitoring-driver'))
+                        @php
+                            $driverActive = request()->is('absensi-driver*') || request()->is('pekerjaan-driver*') || request()->is('monitoring-driver*');
+                        @endphp
+                        <li class="sidebar-menu-item has-dropdown" data-tooltip="Driver">
+                            <a class="sidebar-menu-link {{ $driverActive ? 'open' : '' }}" onclick="toggleSubmenu(this)">
+                                <i class="fas fa-id-card-clip"></i>
+                                <span class="sidebar-menu-text">Driver</span>
+                                <i class="fas fa-chevron-down menu-dropdown-icon"></i>
                             </a>
+                            <ul class="sidebar-submenu {{ $driverActive ? 'open' : '' }}">
+                                @if (auth()->user()->isSuperAdmin() ||
+                                        auth()->user()->hasAccess('absensi-driver') ||
+                                        auth()->user()->hasAccess('pekerjaan-driver'))
+                                    <li class="sidebar-submenu-item">
+                                        <a href="{{ route('absensi.index') }}"
+                                            class="sidebar-submenu-link {{ request()->is('absensi-driver*') || request()->is('pekerjaan-driver*') ? 'active' : '' }}">
+                                            <i class="fas fa-clipboard-list"></i>
+                                            <span>Absensi & Pekerjaan</span>
+                                        </a>
+                                    </li>
+                                @endif
+
+                                @if (auth()->user()->isSuperAdmin() || auth()->user()->hasAccess('monitoring-driver'))
+                                    <li class="sidebar-submenu-item">
+                                        <a href="{{ route('monitoring-driver.index') }}"
+                                            class="sidebar-submenu-link {{ request()->is('monitoring-driver*') ? 'active' : '' }}">
+                                            <i class="fas fa-user-check"></i>
+                                            <span>Monitoring Driver</span>
+                                        </a>
+                                    </li>
+                                @endif
+                            </ul>
                         </li>
                     @endif
                 @endauth
 
-                <!-- Laporan Dropdown -->
+                <!-- Laporan & Approval Dropdown (rekap presensi/lembur + alur pengajuan approval) -->
                 @auth
+                    @php
+                        $laporanActive = request()->is('absensi-report*') || request()->is('absensi/report-bulanan*') || request()->is('absensi/presensi-bulanan*') || request()->is('approval*');
+                    @endphp
                     @if (auth()->user()->isSuperAdmin() ||
                             auth()->user()->hasAccess('absensi-report') ||
                             auth()->user()->hasAccess('presensi-bulanan') ||
-                            auth()->user()->hasAccess('upah-lembur'))
-                        <li class="sidebar-menu-item has-dropdown" data-tooltip="Laporan">
-                            <a class="sidebar-menu-link {{ request()->is('absensi-report*') || request()->is('absensi/report-bulanan*') || request()->is('absensi/presensi-bulanan*') ? 'open' : '' }}"
+                            auth()->user()->hasAccess('upah-lembur') ||
+                            auth()->user()->hasAccess('approval'))
+                        <li class="sidebar-menu-item has-dropdown" data-tooltip="Laporan & Approval">
+                            <a class="sidebar-menu-link {{ $laporanActive ? 'open' : '' }}"
                                 onclick="toggleSubmenu(this)">
                                 <i class="fas fa-chart-bar"></i>
-                                <span class="sidebar-menu-text">Laporan</span>
+                                <span class="sidebar-menu-text">Laporan & Approval</span>
                                 <i class="fas fa-chevron-down menu-dropdown-icon"></i>
                             </a>
-                            <ul
-                                class="sidebar-submenu {{ request()->is('absensi-report*') || request()->is('absensi/report-bulanan*') || request()->is('absensi/presensi-bulanan*') ? 'open' : '' }}">
+                            <ul class="sidebar-submenu {{ $laporanActive ? 'open' : '' }}">
                                 {{-- @if (auth()->user()->isSuperAdmin() || auth()->user()->hasAccess('absensi-report'))
                                     <li class="sidebar-submenu-item">
                                         <a href="{{ route('absensi.report') }}"
@@ -870,20 +942,16 @@
                                         </a>
                                     </li>
                                 @endif
+                                @if (auth()->user()->isSuperAdmin() || auth()->user()->hasAccess('approval'))
+                                    <li class="sidebar-submenu-item">
+                                        <a href="{{ route('approval.index') }}"
+                                            class="sidebar-submenu-link {{ request()->is('approval*') ? 'active' : '' }}">
+                                            <i class="fas fa-file-signature"></i>
+                                            <span>Pengajuan & Persetujuan</span>
+                                        </a>
+                                    </li>
+                                @endif
                             </ul>
-                        </li>
-                    @endif
-                @endauth
-
-                <!-- Pengajuan Approval -->
-                @auth
-                    @if (auth()->user()->isSuperAdmin() || auth()->user()->hasAccess('approval'))
-                        <li class="sidebar-menu-item" data-tooltip="Pengajuan Approval">
-                            <a href="{{ route('approval.index') }}"
-                                class="sidebar-menu-link {{ request()->is('approval*') ? 'active' : '' }}">
-                                <i class="fas fa-file-signature"></i>
-                                <span class="sidebar-menu-text">Pengajuan Approval</span>
-                            </a>
                         </li>
                     @endif
                 @endauth
@@ -894,7 +962,9 @@
                         auth()->user()->hasAccess('log-aktivitas'))
                     @php
                         $devActive =
-                            request()->is('pengaturan-smtp*') || request()->is('pengaturan-notifikasi-absensi*') || request()->is('log-aktivitas*');
+                            request()->is('pengaturan-smtp*') ||
+                            request()->is('pengaturan-notifikasi-absensi*') ||
+                            request()->is('log-aktivitas*');
                     @endphp
                     <li class="sidebar-menu-item has-dropdown" data-tooltip="Developer">
                         <a class="sidebar-menu-link {{ $devActive ? 'open' : '' }}" onclick="toggleSubmenu(this)">
@@ -1179,7 +1249,7 @@
     =================================================================== --}}
     <script>
         window.AppLoading = {
-            lock: function (btn, label) {
+            lock: function(btn, label) {
                 if (!btn || btn.dataset.loadingLocked === '1') return;
                 btn.dataset.loadingLocked = '1';
                 btn.dataset.loadingOriginalHtml = btn.innerHTML;
@@ -1189,7 +1259,7 @@
                 btn.classList.add('disabled');
                 btn.innerHTML = '<span class="btn-loading-spinner"></span>' + (label || 'Memproses...');
             },
-            unlock: function (btn) {
+            unlock: function(btn) {
                 if (!btn || btn.dataset.loadingLocked !== '1') return;
                 btn.disabled = false;
                 btn.classList.remove('disabled');
@@ -1210,7 +1280,7 @@
         // Listener ini sengaja didaftarkan di document (bubble phase) agar
         // selalu berjalan SETELAH semua handler submit lain di halaman,
         // sehingga e.defaultPrevented sudah pasti final saat dicek di sini.
-        document.addEventListener('submit', function (e) {
+        document.addEventListener('submit', function(e) {
             var form = e.target;
             if (!(form instanceof HTMLFormElement)) return;
             if (form.hasAttribute('data-no-auto-loading')) return;
@@ -1219,7 +1289,7 @@
             var tombolSubmit = form.querySelectorAll('button[type="submit"], input[type="submit"]');
             var tombolDiklik = e.submitter || tombolSubmit[0];
 
-            tombolSubmit.forEach(function (b) {
+            tombolSubmit.forEach(function(b) {
                 if (b === tombolDiklik) {
                     window.AppLoading.lock(b);
                 } else {
@@ -1243,72 +1313,85 @@
     </script>
 
     @auth
-    {{-- ===== Minta izin lokasi 1x di awal (setelah login pertama kali di
+        {{-- ===== Minta izin lokasi 1x di awal (setelah login pertama kali di
          device ini), supaya nanti pas check-in/check-out browser tidak lagi
          menampilkan prompt izin (sudah diingat browsernya). Transparan ke
          driver — dijelaskan dulu alasannya, bukan diam-diam. Hanya tampil
          sekali per device (ditandai lewat localStorage), tidak tiap login. ===== --}}
-    <div class="modal fade" id="izinLokasiModal" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title"><i class="fas fa-door-open me-2 text-primary"></i>Selamat Datang</h5>
-                </div>
-                <div class="modal-body">
-                    <p>Aplikasi ini di buat untuk melakukan <strong>Aktivitas Absensi Driver</strong> PT. Oremus Group.</p>
-                    <p class="text-muted mb-0">Jika mengalami kesulitan dalam penggunaan aplikasi atau menemukan error / bug dapat menghubungi Tim Kesekretariatan (Agil) / IT Support (Afandi).</p>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-primary w-100" id="btnIzinkanLokasi">
-                        <i class="fas fa-check me-1"></i> Mengerti
-                    </button>
+        <div class="modal fade" id="izinLokasiModal" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title"><i class="fas fa-door-open me-2 text-primary"></i>Selamat Datang</h5>
+                    </div>
+                    <div class="modal-body">
+                        <p>Aplikasi ini di buat untuk melakukan <strong>Aktivitas Absensi Driver</strong> PT. Oremus Group.
+                        </p>
+                        <p class="text-muted mb-0">Jika mengalami kesulitan dalam penggunaan aplikasi atau menemukan error
+                            / bug dapat menghubungi Tim Kesekretariatan (Agil) / IT Support (Afandi).</p>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-primary w-100" id="btnIzinkanLokasi">
+                            <i class="fas fa-check me-1"></i> Mengerti
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
-    </div>
-    <script>
-        (function () {
-            var KEY_IZIN_LOKASI = 'izin_lokasi_pernah_diminta_v1';
+        <script>
+            (function() {
+                var KEY_IZIN_LOKASI = 'izin_lokasi_pernah_diminta_v1';
 
-            if (!navigator.geolocation) return;
-            if (localStorage.getItem(KEY_IZIN_LOKASI)) return;
+                if (!navigator.geolocation) return;
+                if (localStorage.getItem(KEY_IZIN_LOKASI)) return;
 
-            // Kalau browser mendukung Permissions API, cek dulu statusnya —
-            // supaya tidak menampilkan modal ini kalau user sudah pernah
-            // mengizinkan/menolak dari sesi lain (mis. localStorage-nya ke-
-            // clear tapi browser-nya tetap ingat keputusan sebelumnya).
-            function tampilkanModalIzinLokasi() {
-                var modalEl = document.getElementById('izinLokasiModal');
-                if (!modalEl || typeof bootstrap === 'undefined') return;
-                var modal = bootstrap.Modal.getOrCreateInstance(modalEl);
-                modal.show();
+                // Kalau browser mendukung Permissions API, cek dulu statusnya —
+                // supaya tidak menampilkan modal ini kalau user sudah pernah
+                // mengizinkan/menolak dari sesi lain (mis. localStorage-nya ke-
+                // clear tapi browser-nya tetap ingat keputusan sebelumnya).
+                function tampilkanModalIzinLokasi() {
+                    var modalEl = document.getElementById('izinLokasiModal');
+                    if (!modalEl || typeof bootstrap === 'undefined') return;
+                    var modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+                    modal.show();
 
-                document.getElementById('btnIzinkanLokasi').addEventListener('click', function () {
-                    navigator.geolocation.getCurrentPosition(
-                        function () { localStorage.setItem(KEY_IZIN_LOKASI, '1'); },
-                        function () { localStorage.setItem(KEY_IZIN_LOKASI, '1'); },
-                        { enableHighAccuracy: true, timeout: 15000 }
-                    );
-                    modal.hide();
-                }, { once: true });
-            }
+                    document.getElementById('btnIzinkanLokasi').addEventListener('click', function() {
+                        navigator.geolocation.getCurrentPosition(
+                            function() {
+                                localStorage.setItem(KEY_IZIN_LOKASI, '1');
+                            },
+                            function() {
+                                localStorage.setItem(KEY_IZIN_LOKASI, '1');
+                            }, {
+                                enableHighAccuracy: true,
+                                timeout: 15000
+                            }
+                        );
+                        modal.hide();
+                    }, {
+                        once: true
+                    });
+                }
 
-            if (navigator.permissions && navigator.permissions.query) {
-                navigator.permissions.query({ name: 'geolocation' }).then(function (status) {
-                    if (status.state === 'granted' || status.state === 'denied') {
-                        // Sudah pernah diputuskan sebelumnya — tidak perlu modal lagi.
-                        localStorage.setItem(KEY_IZIN_LOKASI, '1');
-                        return;
-                    }
+                if (navigator.permissions && navigator.permissions.query) {
+                    navigator.permissions.query({
+                        name: 'geolocation'
+                    }).then(function(status) {
+                        if (status.state === 'granted' || status.state === 'denied') {
+                            // Sudah pernah diputuskan sebelumnya — tidak perlu modal lagi.
+                            localStorage.setItem(KEY_IZIN_LOKASI, '1');
+                            return;
+                        }
+                        tampilkanModalIzinLokasi();
+                    }).catch(function() {
+                        tampilkanModalIzinLokasi();
+                    });
+                } else {
                     tampilkanModalIzinLokasi();
-                }).catch(function () {
-                    tampilkanModalIzinLokasi();
-                });
-            } else {
-                tampilkanModalIzinLokasi();
-            }
-        })();
-    </script>
+                }
+            })
+            ();
+        </script>
     @endauth
 </body>
 

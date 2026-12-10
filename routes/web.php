@@ -162,6 +162,11 @@ Route::middleware(['auth', 'force.password.change'])->group(function () {
     Route::put('/pekerjaan/{id}/kendaraan/{vehicleId}/kegiatan', [PekerjaanDriverController::class, 'updateKegiatanGroup'])->name('pekerjaan.kegiatan.updateGroup');
     Route::delete('/pekerjaan/{id}/kendaraan/{vehicleId}/kegiatan', [PekerjaanDriverController::class, 'destroyKegiatanGroup'])->name('pekerjaan.kegiatan.destroyGroup');
 
+    //MONITORING DRIVER ROUTE (read-only, menu RBAC terpisah dari 'pengguna'
+    //dan 'absensi-driver' supaya management bisa diberi akses lihat saja)
+    Route::get('/monitoring-driver', [App\Http\Controllers\MonitoringDriverController::class, 'index'])->name('monitoring-driver.index');
+    Route::get('/monitoring-driver/{driver}', [App\Http\Controllers\MonitoringDriverController::class, 'show'])->name('monitoring-driver.show');
+
     //SETTING ROUTE
     Route::get('/setting', [App\Http\Controllers\SettingController::class, 'index'])->name('setting.index');
     Route::put('/setting/profile', [App\Http\Controllers\SettingController::class, 'updateProfile'])->name('setting.profile');
