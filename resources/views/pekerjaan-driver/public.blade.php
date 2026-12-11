@@ -177,8 +177,15 @@
         .info-grid .ig-stack .ig-row.is-abs .ig-row-value { color: #2563eb; }
 
         /* Kegiatan list */
-        .keg-item { display: flex; gap: .65rem; padding: .6rem 0; }
-        .keg-item + .keg-item { border-top: 1px solid #f3f4f6; }
+        .keg-group + .keg-group { border-top: 1px solid #f3f4f6; margin-top: .4rem; padding-top: .4rem; }
+        .keg-group-head {
+            display: flex; align-items: center; gap: .4rem;
+            font-size: .82rem; font-weight: 700; color: #111827;
+            margin-bottom: .3rem;
+        }
+        .keg-group-head i { color: #6b7280; font-size: .78rem; }
+        .keg-item { display: flex; gap: .65rem; padding: .45rem 0 .45rem 1.3rem; }
+        .keg-item + .keg-item { border-top: 1px dashed #f3f4f6; }
         .keg-num {
             width: 22px; height: 22px;
             border-radius: 50%;
@@ -202,6 +209,7 @@
         .keg-title .sep { color: #d1d5db; }
         .keg-title .layanan { color: #6b7280; font-weight: 500; }
         .keg-desc { font-size: .76rem; color: #6b7280; margin-top: .1rem; white-space: pre-line; }
+        .keg-desc-group { margin-top: .3rem; padding-left: 1.3rem; }
         .tag-dinas {
             display: inline-flex;
             align-items: center;
@@ -522,22 +530,37 @@
             <h2>Kegiatan Hari Ini</h2>
         </div>
         <div class="pub-card-body py-1">
-            @forelse($pekerjaan->kegiatan as $k)
-            <div class="keg-item">
-                <div class="keg-num">{{ $k->urutan }}</div>
-                <div class="flex-grow-1">
-                    <div class="keg-title">
-                        @if($k->kendaraan)<span>{{ $k->kendaraan->nopol_kend }}</span>@endif
-                        @if($k->kendaraan && $k->layanan)<span class="sep">&middot;</span>@endif
-                        @if($k->layanan)<span class="layanan">{{ $k->layanan->nama_layanan }}</span>@endif
-                        @if($k->is_jalan_dinas)
-                            <span class="tag-dinas"><i class="fas fa-road"></i> Jalan Dinas</span>
-                        @endif
-                    </div>
-                    @if($k->ket_kegiatan)
-                        <div class="keg-desc">{{ $k->ket_kegiatan }}</div>
-                    @endif
+            @php
+                $kegiatanByKendaraan = $pekerjaan->kegiatan
+                    ->sortBy('urutan')
+                    ->groupBy(fn($k) => $k->id_kode_a03 ?? 'no-vehicle');
+            @endphp
+            @forelse($kegiatanByKendaraan as $groupKey => $kegiatanGroup)
+            <div class="keg-group">
+                <div class="keg-group-head">
+                    <i class="fas fa-car"></i>
+                    @php $kendGroup = $kegiatanGroup->first()->kendaraan; @endphp
+                    <span>{{ $kendGroup->nopol_kend ?? 'Tanpa Kendaraan' }}</span>
                 </div>
+                @foreach($kegiatanGroup as $k)
+                <div class="keg-item">
+                    <div class="keg-num">{{ $k->urutan }}</div>
+                    <div class="flex-grow-1">
+                        <div class="keg-title">
+                            @if($k->layanan)<span class="layanan">{{ $k->layanan->nama_layanan }}</span>@endif
+                            @if($k->is_jalan_dinas)
+                                <span class="tag-dinas"><i class="fas fa-road"></i> Jalan Dinas</span>
+                            @endif
+                        </div>
+                    </div>
+                </div>
+                @endforeach
+                @php
+                    $catatanGroup = $kegiatanGroup->pluck('ket_kegiatan')->filter()->unique()->values();
+                @endphp
+                @if($catatanGroup->isNotEmpty())
+                <div class="keg-desc keg-desc-group">{{ $catatanGroup->implode("\n") }}</div>
+                @endif
             </div>
             @empty
             <div class="empty-state">Tidak ada kegiatan tercatat.</div>
