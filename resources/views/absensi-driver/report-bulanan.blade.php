@@ -672,6 +672,18 @@
                         $absTotalMenit = $row['absensi_efektif_menit'] + $row['absensi_lembur_menit'];
                         $absTotalJam   = $fmtJam($absTotalMenit);
 
+                        // Baris "Keg Tambahan" (basis: wktu_mul_keg/wktu_sel_keg milik
+                        // sesi absensi tambahan saja)
+                        $kegTEfektifJam = $fmtJam($row['keg_tambahan_efektif_menit']);
+                        $kegTLemburJam  = $fmtJam($row['keg_tambahan_lembur_menit']);
+                        $kegTTotalMenit = $row['keg_tambahan_efektif_menit'] + $row['keg_tambahan_lembur_menit'];
+
+                        // Baris "Abs Tambahan" (basis: wktu_mul_abs/wktu_sel_abs milik
+                        // sesi absensi tambahan saja)
+                        $absTEfektifJam = $fmtJam($row['abs_tambahan_efektif_menit']);
+                        $absTLemburJam  = $fmtJam($row['abs_tambahan_lembur_menit']);
+                        $absTTotalMenit = $row['abs_tambahan_efektif_menit'] + $row['abs_tambahan_lembur_menit'];
+
                         // Row styling
                         $rowClass = '';
                         if (!empty($row['is_hari_libur_nasional'])) {
@@ -686,17 +698,21 @@
                             $rowClass = 'row-kosong';
                         }
 
-                        // Kalau ada absensi, hari itu di-split jadi 2 baris: "Absensi"
-                        // (check-in/out) & "Kegiatan" (mulai/selesai kerja). Upah
-                        // Lembur/Dinas & Keterangan tetap 1 nilai per hari (rowspan).
-                        $splitBaris = $row['has_absensi'];
+                        // Kalau ada absensi, hari itu di-split jadi beberapa baris:
+                        // "Absensi" (check-in/out) & "Kegiatan" (mulai/selesai
+                        // kerja), ditambah "Abs Tambahan" & "Keg Tambahan" kalau
+                        // hari itu ada sesi absensi tambahan. Upah Lembur/Dinas &
+                        // Keterangan tetap 1 nilai per hari (rowspan).
+                        $splitBaris  = $row['has_absensi'];
+                        $adaTambahan = $row['has_absensi_tambahan'];
+                        $jumlahBaris = $splitBaris ? ($adaTambahan ? 4 : 2) : 1;
                     @endphp
                     <tr class="{{ $rowClass }}">
-                        <td rowspan="{{ $splitBaris ? 2 : 1 }}">{{ $i + 1 }}</td>
-                        <td rowspan="{{ $splitBaris ? 2 : 1 }}">{{ $row['tanggal'] }}</td>
-                        <td rowspan="{{ $splitBaris ? 2 : 1 }}">{{ $row['hari'] }}</td>
+                        <td rowspan="{{ $jumlahBaris }}">{{ $i + 1 }}</td>
+                        <td rowspan="{{ $jumlahBaris }}">{{ $row['tanggal'] }}</td>
+                        <td rowspan="{{ $jumlahBaris }}">{{ $row['hari'] }}</td>
 
-                        {{-- Baris pertama: Absensi (check-in / check-out) --}}
+                        {{-- Baris 1: Absensi (check-in / check-out) --}}
                         <td style="color:#1648c0;font-weight:600">{{ $splitBaris ? 'Absensi' : '—' }}</td>
                         <td class="col-efektif">{{ $row['absensi_masuk'] ?? '00.00' }}</td>
                         <td class="col-efektif">{{ $row['absensi_pulang'] ?? ($splitBaris ? '...' : '00.00') }}</td>
@@ -707,11 +723,22 @@
                         <td class="col-lembur">{{ $row['absensi_lembur_selesai'] ?? '00.00' }}</td>
                         <td class="col-lembur fw-semibold">{{ $absLemburJam }}</td>
 
-                        {{-- Total Jam (basis Absensi) --}}
-                        <td class="fw-semibold">{{ $absTotalJam }}</td>
+                        {{-- Total Jam (basis Absensi). Kalau ada Abs Tambahan, sel
+                             ini digabung (rowspan 2) dgn baris Abs Tambahan &
+                             dijumlahkan (Absensi + Abs Tambahan). --}}
+                        <td class="fw-semibold" rowspan="{{ $adaTambahan ? 2 : 1 }}">
+                            @if($adaTambahan)
+                                {{ $fmtJam($absTotalMenit + $absTTotalMenit) }}
+                                <div class="fw-normal" style="font-size:.68rem;color:#6b7280">{{ $absTotalJam }} + {{ $fmtJam($absTTotalMenit) }}</div>
+                            @else
+                                {{ $absTotalJam }}
+                            @endif
+                        </td>
 
-                        {{-- Upah Lembur (basis Absensi) --}}
-                        <td>
+                        {{-- Upah Lembur (basis Absensi) — sudah dihitung gabungan
+                             (normal + tambahan) dari 1 master lembur yang sama,
+                             jadi sel ini digabung (rowspan 2) dgn Abs Tambahan. --}}
+                        <td rowspan="{{ $adaTambahan ? 2 : 1 }}">
                             @if($row['absensi_upah_lembur'] > 0)
                                 Rp {{ number_format($row['absensi_upah_lembur'], 0, ',', '.') }}
                             @else
@@ -720,7 +747,7 @@
                         </td>
 
                         {{-- Upah Dinas (1 nilai per hari) --}}
-                        <td rowspan="{{ $splitBaris ? 2 : 1 }}">
+                        <td rowspan="{{ $jumlahBaris }}">
                             @if($row['upah_dinas'] > 0)
                                 <span style="color:#7c3aed;font-weight:600">
                                     Rp {{ number_format($row['upah_dinas'], 0, ',', '.') }}
@@ -731,7 +758,7 @@
                         </td>
 
                         {{-- Keterangan (1 nilai per hari) --}}
-                        <td class="text-left-cell" style="color:#374151" rowspan="{{ $splitBaris ? 2 : 1 }}">
+                        <td class="text-left-cell" style="color:#374151" rowspan="{{ $jumlahBaris }}">
                             @if(!$row['has_absensi'] && $row['is_izin'])
                                 <span style="color:#c2410c;font-weight:600">Izin</span>
                                 &nbsp;· {{ $row['izin_alasan'] }}
@@ -743,10 +770,28 @@
                             @else
                                 {{ $row['keterangan'] ?: ($row['has_absensi'] ? '' : '—') }}
                             @endif
+                            @if($adaTambahan && $row['keterangan_tambahan'])
+                                <br><span style="color:#0f766e;font-weight:600">Tambahan</span>
+                                &nbsp;· {{ $row['keterangan_tambahan'] }}
+                            @endif
                         </td>
                     </tr>
+                    @if($adaTambahan)
+                    {{-- Baris 2: Abs Tambahan (check-in / check-out sesi tambahan) --}}
+                    <tr class="{{ $rowClass }}">
+                        <td style="color:#0f766e;font-weight:600">Abs Tambahan</td>
+                        <td class="col-efektif">{{ $row['abs_tambahan_masuk'] ?? '00.00' }}</td>
+                        <td class="col-efektif">{{ $row['abs_tambahan_pulang'] ?? '...' }}</td>
+                        <td class="col-efektif fw-semibold">{{ $absTEfektifJam }}</td>
+
+                        <td class="col-lembur">{{ $row['abs_tambahan_lembur_mulai'] ?? '00.00' }}</td>
+                        <td class="col-lembur">{{ $row['abs_tambahan_lembur_selesai'] ?? '00.00' }}</td>
+                        <td class="col-lembur fw-semibold">{{ $absTLemburJam }}</td>
+                        {{-- Total Jam & Upah Lembur digabung ke baris Absensi di atas --}}
+                    </tr>
+                    @endif
                     @if($splitBaris)
-                    {{-- Baris kedua: Kegiatan (mulai / selesai kerja) --}}
+                    {{-- Baris 3: Kegiatan (mulai / selesai kerja) --}}
                     <tr class="{{ $rowClass }}">
                         <td style="color:#92400e;font-weight:600">Kegiatan</td>
                         <td class="col-efektif">{{ $row['kegiatan_mulai'] ?? '00.00' }}</td>
@@ -758,17 +803,43 @@
                         <td class="col-lembur">{{ $row['lembur_selesai'] ?? '00.00' }}</td>
                         <td class="col-lembur fw-semibold">{{ $lemburJam }}</td>
 
-                        {{-- Total Jam (basis Kegiatan) --}}
-                        <td class="fw-semibold">{{ $totalJam }}</td>
+                        {{-- Total Jam (basis Kegiatan). Kalau ada Keg Tambahan,
+                             sel ini digabung (rowspan 2) & dijumlahkan (Kegiatan
+                             + Keg Tambahan). --}}
+                        <td class="fw-semibold" rowspan="{{ $adaTambahan ? 2 : 1 }}">
+                            @if($adaTambahan)
+                                {{ $fmtJam($totalMenit + $kegTTotalMenit) }}
+                                <div class="fw-normal" style="font-size:.68rem;color:#6b7280">{{ $totalJam }} + {{ $fmtJam($kegTTotalMenit) }}</div>
+                            @else
+                                {{ $totalJam }}
+                            @endif
+                        </td>
 
-                        {{-- Upah Lembur (basis Kegiatan) --}}
-                        <td>
+                        {{-- Upah Lembur (basis Kegiatan, RESMI) — sudah dihitung
+                             gabungan (normal + tambahan) dari 1 master lembur yg
+                             sama, jadi sel ini digabung (rowspan 2) dgn Keg
+                             Tambahan supaya tidak terlihat seolah dobel. --}}
+                        <td rowspan="{{ $adaTambahan ? 2 : 1 }}">
                             @if($row['upah_lembur'] > 0)
                                 Rp {{ number_format($row['upah_lembur'], 0, ',', '.') }}
                             @else
                                 Rp 0
                             @endif
                         </td>
+                    </tr>
+                    @endif
+                    @if($adaTambahan)
+                    {{-- Baris 4: Keg Tambahan (mulai / selesai kerja sesi tambahan) --}}
+                    <tr class="{{ $rowClass }}">
+                        <td style="color:#0f766e;font-weight:600">Keg Tambahan</td>
+                        <td class="col-efektif">{{ $row['keg_tambahan_mulai'] ?? '00.00' }}</td>
+                        <td class="col-efektif">{{ $row['keg_tambahan_selesai'] ?? '...' }}</td>
+                        <td class="col-efektif fw-semibold">{{ $kegTEfektifJam }}</td>
+
+                        <td class="col-lembur">{{ $row['keg_tambahan_lembur_mulai'] ?? '00.00' }}</td>
+                        <td class="col-lembur">{{ $row['keg_tambahan_lembur_selesai'] ?? '00.00' }}</td>
+                        <td class="col-lembur fw-semibold">{{ $kegTLemburJam }}</td>
+                        {{-- Total Jam & Upah Lembur digabung ke baris Kegiatan di atas --}}
                     </tr>
                     @endif
                     @endforeach

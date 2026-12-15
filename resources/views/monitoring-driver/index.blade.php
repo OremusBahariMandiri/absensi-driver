@@ -41,6 +41,11 @@
             <div class="hd-kpi-value">{{ $ringkasan['belum_checkin'] }}</div>
             <div class="hd-kpi-label">Belum Check In</div>
         </div>
+        <div class="hd-kpi-card" style="--c1:#c2410c;--c2:#9a3412;">
+            <i class="fas fa-file-shield hd-kpi-icon"></i>
+            <div class="hd-kpi-value">{{ $ringkasan['izin_hari_ini'] }}</div>
+            <div class="hd-kpi-label">Izin Hari Ini</div>
+        </div>
         <div class="hd-kpi-card" style="--c1:#d97706;--c2:#b45309;">
             <i class="fas fa-right-from-bracket hd-kpi-icon"></i>
             <div class="hd-kpi-value">{{ $ringkasan['belum_checkout'] }}</div>
@@ -83,6 +88,7 @@
                     <select name="status" class="form-select form-select-sm hd-input">
                         <option value="">Semua Status</option>
                         <option value="belum_checkin" @selected($filterStatus === 'belum_checkin')>Belum Check In</option>
+                        <option value="izin" @selected($filterStatus === 'izin')>Izin Hari Ini</option>
                         <option value="belum_checkout" @selected($filterStatus === 'belum_checkout')>Belum Check Out</option>
                         <option value="laporan_kurang" @selected($filterStatus === 'laporan_kurang')>Laporan Masih Kurang</option>
                     </select>
@@ -136,6 +142,8 @@
                             <td class="text-center">
                                 @if($d->sudah_checkin)
                                     <span class="hd-pill hd-pill-success"><i class="fas fa-check-circle me-1"></i>{{ $d->jam_masuk->format('H:i') }}</span>
+                                @elseif($d->izin_hari_ini)
+                                    <span class="hd-pill hd-pill-izin" title="{{ $d->izin_alasan }}"><i class="fas fa-file-shield me-1"></i>Izin</span>
                                 @else
                                     <span class="hd-pill hd-pill-danger"><i class="fas fa-xmark-circle me-1"></i>Belum Masuk</span>
                                 @endif
@@ -146,7 +154,12 @@
                                 @elseif($d->sudah_checkout)
                                     <span class="hd-pill hd-pill-info"><i class="fas fa-check-circle me-1"></i>{{ $d->jam_pulang->format('H:i') }}</span>
                                 @else
+                                    @php
+                                        $menitBerjalan  = $d->jam_masuk->diffInMinutes(now());
+                                        $durasiBerjalan = sprintf('%dj %02dm', intdiv($menitBerjalan, 60), $menitBerjalan % 60);
+                                    @endphp
                                     <span class="hd-pill hd-pill-warning"><i class="fas fa-hourglass-half me-1"></i>Masih Bertugas</span>
+                                    <div class="hd-durasi-berjalan">{{ $durasiBerjalan }}</div>
                                 @endif
                             </td>
                             <td class="text-center">
@@ -293,6 +306,13 @@
     .hd-pill-warning { background: #fffbeb; color: #b45309; }
     .hd-pill-info    { background: #ecfeff; color: #0e7490; }
     .hd-pill-muted   { background: #f3f4f6; color: #6b7280; }
+    .hd-pill-izin    { background: #fff7ed; color: #c2410c; }
+    .hd-durasi-berjalan {
+        margin-top: 3px;
+        font-size: .72rem;
+        color: #b45309;
+        font-weight: 600;
+    }
 
     .hd-empty { text-align: center; padding: 2.5rem 1rem; color: var(--text-light, #6b7280); }
     .hd-empty i { font-size: 1.8rem; margin-bottom: .6rem; display: block; opacity: .5; }

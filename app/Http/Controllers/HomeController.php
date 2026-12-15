@@ -101,6 +101,15 @@ class HomeController extends Controller
             ->get()
             ->groupBy('id_kode_a01');
 
+        // "Total Hari Kerja" di kartu KPI dihitung dari TANGGAL UNIK gabungan
+        // semua driver — kalau di tanggal yang sama ada 4 driver yang sama-sama
+        // masuk, tanggal itu dihitung 1 hari saja (bukan 4), supaya angkanya
+        // mencerminkan jumlah hari operasional, bukan akumulasi per driver.
+        $totalHariKerjaUnik = $absensiRange->flatten(1)
+            ->map(fn ($a) => $a->wktu_mul_abs->toDateString())
+            ->unique()
+            ->count();
+
         // --- Pekerjaan (laporan harian) SELESAI dalam rentang (utk KM/BBM/e-Toll) ---
         $pekerjaanRange = PekerjaanDriver::with(['kondisiKendaraan', 'absensiDriver'])
             ->whereNotNull('wktu_sel_keg')
@@ -112,8 +121,12 @@ class HomeController extends Controller
         $grandTotalKm = 0;
         $grandTotalBbm = 0;
         $grandTotalEtoll = 0;
-        $grandTotalHariKerja = 0;
         $grandTotalDurasiMenit = 0;
+        // Jumlah hari-kerja per driver (BUKAN tanggal unik) — dipakai khusus
+        // sebagai pembagi "Rata-rata Jam Kerja/Hari" supaya artinya tetap
+        // rata-rata jam kerja PER DRIVER PER HARI dia masuk, bukan per hari
+        // operasional gabungan.
+        $sumHariKerjaPerDriver = 0;
 
         foreach ($drivers as $driver) {
             $absensiDriverIni = $absensiRange->get($driver->id_kode, collect());
@@ -154,8 +167,8 @@ class HomeController extends Controller
             $grandTotalKm += $totalKm;
             $grandTotalBbm += $totalBbm;
             $grandTotalEtoll += $totalEtoll;
-            $grandTotalHariKerja += $hariKerja;
             $grandTotalDurasiMenit += $durasiMenit;
+            $sumHariKerjaPerDriver += $hariKerja;
         }
 
         // Urutkan dari jam kerja terbanyak, batasi 15 driver teratas supaya chart tetap enak dibaca
@@ -164,12 +177,19 @@ class HomeController extends Controller
 
         $ringkasanDriver = [
             'total_driver_aktif' => $perDriver->count(),
-            'total_hari_kerja' => $grandTotalHariKerja,
+            // Jumlah TANGGAL UNIK ada aktivitas absensi (gabungan semua
+            // driver) — tanggal yang sama dihitung 1 hari walau beberapa
+            // driver sama-sama masuk di tanggal itu.
+            'total_hari_kerja' => $totalHariKerjaUnik,
             'total_km' => $grandTotalKm,
             'total_bbm_persen' => $grandTotalBbm,
             'total_etoll' => $grandTotalEtoll,
-            'rata_jam_kerja_per_hari' => $grandTotalHariKerja > 0
-                ? round(($grandTotalDurasiMenit / 60) / $grandTotalHariKerja, 1)
+            // Rata-rata jam kerja PER DRIVER PER HARI dia masuk — pembaginya
+            // sengaja tetap jumlah hari-kerja per driver (dijumlahkan lintas
+            // driver), BUKAN tanggal unik di atas, supaya artinya tetap
+            // "rata-rata jam kerja seorang driver di hari dia masuk".
+            'rata_jam_kerja_per_hari' => $sumHariKerjaPerDriver > 0
+                ? round(($grandTotalDurasiMenit / 60) / $sumHariKerjaPerDriver, 1)
                 : 0,
         ];
 
