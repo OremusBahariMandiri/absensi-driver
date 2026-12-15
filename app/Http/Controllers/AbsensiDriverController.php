@@ -852,6 +852,104 @@ class AbsensiDriverController extends Controller
     }
 
     /**
+     * Alokasikan durasi sesi "tambahan" (absensi/kegiatan tambahan yang
+     * terjadi setelah sesi normal checkout) ke Jam Efektif / Jam Lembur,
+     * MENYAMBUNG dari sisa kuota jam efektif sesi normal — bukan dihitung
+     * ulang dari nol seolah mulai shift baru. Artinya: kalau sesi normal
+     * SUDAH masuk Jam Lembur (kuota jam efektifnya habis), maka seluruh
+     * durasi tambahan otomatis ikut masuk Jam Lembur juga.
+     *
+     * Biaya/upah TIDAK dihitung di sini — lihat cariUpahLembur(), yang
+     * dipanggil terpisah dengan total menit lembur (normal + tambahan)
+     * supaya bracket master data Lembur yang dipakai sesuai total jam
+     * lembur hari itu, bukan dicari 2x terpisah per sesi.
+     */
+    private function alokasikanTambahan(
+        ?Carbon $mulaiTambahan,
+        ?Carbon $selesaiTambahan,
+        int $efektifNormalMenit,
+        bool $isHariKerja,
+        int $jamKerjaMenit
+    ): array {
+        $hasil = [
+            'efektif_menit'  => 0,
+            'lembur_mulai'   => null,
+            'lembur_selesai' => null,
+            'lembur_menit'   => 0,
+        ];
+
+        if (!$mulaiTambahan || !$selesaiTambahan) {
+            return $hasil;
+        }
+
+        $menitTambahan = $mulaiTambahan->diffInMinutes($selesaiTambahan);
+
+        if ($isHariKerja) {
+            // Sisa kuota jam efektif normal (0 kalau normal sudah lembur/penuh
+            // kuota) — tambahan hanya boleh mengisi sisa kuota ini dulu,
+            // lebihnya otomatis jadi Jam Lembur.
+            $sisaKuota       = max($jamKerjaMenit - $efektifNormalMenit, 0);
+            $efektifTambahan = min($menitTambahan, $sisaKuota);
+            $lemburTambahan  = $menitTambahan - $efektifTambahan;
+
+            $hasil['efektif_menit'] = $efektifTambahan;
+
+            if ($lemburTambahan > 0) {
+                $hasil['lembur_mulai']   = $mulaiTambahan->copy()->addMinutes($efektifTambahan)->format('H:i');
+                $hasil['lembur_selesai'] = $selesaiTambahan->format('H:i');
+                $hasil['lembur_menit']   = $lemburTambahan;
+            }
+        } else {
+            // Hari libur: sama seperti sesi normal, seluruh durasi tambahan
+            // otomatis jadi Jam Lembur (tidak ada Jam Efektif di hari libur).
+            $hasil['lembur_mulai']   = $mulaiTambahan->format('H:i');
+            $hasil['lembur_selesai'] = $selesaiTambahan->format('H:i');
+            $hasil['lembur_menit']   = $menitTambahan;
+        }
+
+        return $hasil;
+    }
+
+    /**
+     * Cari 1 master data Lembur Per Jam / Lembur Hari Libur yang cocok untuk
+     * TOTAL menit lembur hari itu (dipakai SATU KALI per hari, menggabungkan
+     * lembur sesi normal + sesi tambahan kalau ada) supaya bracket
+     * durasi_dari/durasi_sampai yang kepakai mencerminkan total jam lembur
+     * hari itu, dan supaya tidak dobel pakai master data (sekali per hari).
+     */
+    private function cariUpahLembur(
+        int $lemburMenit,
+        bool $isHariKerja,
+        string $hariNama,
+        $jamLemburPerJam,
+        $jamLemburHariLibur,
+        bool $isLiburNasional
+    ): array {
+        if ($lemburMenit <= 0) {
+            return ['nominal' => 0, 'id' => null];
+        }
+
+        if ($isHariKerja) {
+            $rec = $jamLemburPerJam
+                ->filter(fn ($jl) =>
+                    in_array($hariNama, $jl->hari_berlaku ?? []) &&
+                    $jl->durasi_dari  <= $lemburMenit &&
+                    $jl->durasi_sampai >= $lemburMenit
+                )
+                ->first();
+        } else {
+            $rec = $jamLemburHariLibur
+                ->filter(fn ($jl) =>
+                    in_array($hariNama, $jl->hari_berlaku ?? []) ||
+                    ($isLiburNasional && in_array('libur', $jl->hari_berlaku ?? []))
+                )
+                ->first();
+        }
+
+        return ['nominal' => $rec?->nominal ?? 0, 'id' => $rec?->id_kode];
+    }
+
+    /**
      * Dibuat public supaya bisa dipakai ulang dari ApprovalController saat
      * membuat snapshot data pengajuan approval.
      */
@@ -937,28 +1035,59 @@ class AbsensiDriverController extends Controller
                 ->get()
                 ->groupBy(fn ($a) => Carbon::parse($a->wktu_mul_abs)->format('Y-m-d'))
                 ->map(function ($sesiHariItu) {
-                    // Urutkan sesi dari yang paling awal mulai, lalu gabungkan
-                    // jadi satu representasi "absensi hari itu": wktu_mul_abs
-                    // dipakai yang paling awal, wktu_sel_abs dipakai yang
-                    // paling akhir (null kalau ada sesi yang masih aktif),
-                    // dan seluruh pekerjaanDriver dari semua sesi digabung.
+                    // Gabungkan sekumpulan sesi (bisa 0/1/banyak) jadi satu
+                    // representasi: wktu_mul_abs dipakai yang paling awal,
+                    // wktu_sel_abs dipakai yang paling akhir (null kalau ada
+                    // sesi yang masih aktif), dan seluruh pekerjaanDriver dari
+                    // sesi-sesi itu digabung. Dipakai terpisah untuk sesi
+                    // normal & sesi tambahan supaya waktu/kegiatan keduanya
+                    // TIDAK tercampur satu sama lain.
+                    $gabungSesi = function ($sesi) {
+                        $sesi = $sesi->values();
+                        if ($sesi->isEmpty()) {
+                            return null;
+                        }
+
+                        $utama = $sesi->first();
+
+                        if ($sesi->count() > 1) {
+                            $adaSesiAktif = $sesi->contains(fn ($a) => $a->wktu_sel_abs === null);
+
+                            $utama->wktu_sel_abs = $adaSesiAktif
+                                ? null
+                                : $sesi->pluck('wktu_sel_abs')->filter()->max();
+
+                            $utama->setRelation(
+                                'pekerjaanDriver',
+                                $sesi->flatMap->pekerjaanDriver->values()
+                            );
+                        }
+
+                        return $utama;
+                    };
+
+                    // Urutkan sesi dari yang paling awal mulai, lalu pisahkan
+                    // sesi normal (is_tambahan = false) dari sesi tambahan
+                    // (is_tambahan = true, muncul kalau driver absen lagi
+                    // setelah checkout karena ada orderan pekerjaan tambahan).
                     $sesiHariItu = $sesiHariItu->sortBy('wktu_mul_abs')->values();
-                    $utama = $sesiHariItu->first();
+                    [$sesiTambahan, $sesiNormal] = $sesiHariItu->partition(fn ($a) => (bool) $a->is_tambahan);
 
-                    if ($sesiHariItu->count() > 1) {
-                        $adaSesiAktif = $sesiHariItu->contains(fn ($a) => $a->wktu_sel_abs === null);
-
-                        $utama->wktu_sel_abs = $adaSesiAktif
-                            ? null
-                            : $sesiHariItu->pluck('wktu_sel_abs')->filter()->max();
-
-                        $utama->setRelation(
-                            'pekerjaanDriver',
-                            $sesiHariItu->flatMap->pekerjaanDriver->values()
-                        );
+                    // Anomali: kalau karena suatu hal SEMUA sesi hari itu
+                    // malah ditandai tambahan (seharusnya tidak mungkin lewat
+                    // alur normal), perlakukan sesi paling awal sebagai sesi
+                    // normal supaya hari itu tetap punya baris "Absensi".
+                    if ($sesiNormal->isEmpty() && $sesiTambahan->isNotEmpty()) {
+                        $sesiTambahan = $sesiTambahan->values();
+                        $sesiNormal   = collect([$sesiTambahan->first()]);
+                        $sesiTambahan = $sesiTambahan->slice(1)->values();
                     }
 
-                    return $utama;
+                    return [
+                        'semua'    => $gabungSesi($sesiHariItu),
+                        'normal'   => $gabungSesi($sesiNormal),
+                        'tambahan' => $gabungSesi($sesiTambahan),
+                    ];
                 });
 
             // Load all JamLembur records grouped by type
@@ -986,7 +1115,10 @@ class AbsensiDriverController extends Controller
                 $hariNama  = $hariMap[$current->dayOfWeek];
                 $hariIdx   = $hariOrder[$hariNama];
                 $isHariKerja = ($hariIdx >= $hariKerjaDariIdx && $hariIdx <= $hariKerjaSampaiIdx);
-                $absensi   = $absensiMap->get($dateStr);
+                $grupAbsensi     = $absensiMap->get($dateStr);
+                $absensi         = $grupAbsensi['semua'] ?? null;
+                $absensiNormal   = $grupAbsensi['normal'] ?? null;
+                $absensiTambahan = $grupAbsensi['tambahan'] ?? null;
 
                 // Hari Libur Nasional yang dicentang driver saat absen (mis.
                 // tanggal merah yang jatuh di hari kerja biasa) tetap dihitung
@@ -1029,15 +1161,46 @@ class AbsensiDriverController extends Controller
                     'absensi_lembur_selesai' => null,
                     'absensi_lembur_menit'   => 0,
                     'absensi_upah_lembur'    => 0,
+
+                    // --- Absensi Tambahan & Kegiatan Tambahan (lihat catatan di
+                    //     $absensiTambahan di bawah) — hanya terisi kalau driver
+                    //     punya sesi absensi tambahan di hari ini (ada orderan
+                    //     pekerjaan tambahan setelah checkout absensi utama).
+                    //     Waktu & jam di sini TIDAK pernah tercampur ke
+                    //     field "Absensi"/"Kegiatan" non-tambahan di atas. ---
+                    'has_absensi_tambahan'       => false,
+                    'abs_tambahan_masuk'         => null,
+                    'abs_tambahan_pulang'        => null,
+                    'abs_tambahan_efektif_menit' => 0,
+                    'abs_tambahan_lembur_mulai'   => null,
+                    'abs_tambahan_lembur_selesai' => null,
+                    'abs_tambahan_lembur_menit'   => 0,
+                    'abs_tambahan_upah_lembur'    => 0,
+
+                    'keg_tambahan_mulai'         => null,
+                    'keg_tambahan_selesai'       => null,
+                    'keg_tambahan_efektif_menit' => 0,
+                    'keg_tambahan_lembur_mulai'   => null,
+                    'keg_tambahan_lembur_selesai' => null,
+                    'keg_tambahan_lembur_menit'   => 0,
+                    'keg_tambahan_upah_lembur'    => 0,
+                    'keterangan_tambahan'         => '',
                 ];
 
                 if ($absensi) {
                     $row['has_absensi'] = true;
                     $row['is_hari_libur_nasional'] = $isLiburNasional;
-                    $mulAbs = Carbon::parse($absensi->wktu_mul_abs);
-                    $selAbs = $absensi->wktu_sel_abs ? Carbon::parse($absensi->wktu_sel_abs) : null;
 
-                    // Collect keterangan & check jalan dinas across all kegiatan.
+                    // Basis "Absensi" & "Kegiatan" (non-tambahan) HANYA dari sesi
+                    // normal ($absensiNormal) — sengaja tidak memakai $absensi
+                    // (gabungan semua sesi) supaya waktu/jam sesi tambahan tidak
+                    // ikut tercampur/bocor ke baris "Absensi"/"Kegiatan" biasa.
+                    $mulAbs = Carbon::parse($absensiNormal->wktu_mul_abs);
+                    $selAbs = $absensiNormal->wktu_sel_abs ? Carbon::parse($absensiNormal->wktu_sel_abs) : null;
+
+                    // Collect keterangan & check jalan dinas across all kegiatan
+                    // (gabungan sesi normal + tambahan — ini catatan level hari,
+                    // bukan basis perhitungan waktu, jadi boleh digabung).
                     // Digabung PER KENDARAAN dulu (bukan per baris layanan) —
                     // 1 kegiatan bisa punya beberapa layanan sekaligus yang
                     // semuanya berbagi keterangan yang sama persis, jadi kalau
@@ -1052,15 +1215,17 @@ class AbsensiDriverController extends Controller
                     $row['keterangan'] = $ketPerKendaraan->implode(' | ');
                     $hasDinas = $semuaKegiatan->where('is_jalan_dinas', true)->isNotEmpty();
 
-                    // Ambil jam masuk/pulang aktual dari data pekerjaan driver
-                    // (wktu_mul_keg = mulai kegiatan, wktu_sel_keg = selesai kegiatan)
-                    $pekerjaanMulai = $absensi->pekerjaanDriver
+                    // Ambil jam masuk/pulang aktual dari data pekerjaan driver sesi
+                    // NORMAL saja (wktu_mul_keg = mulai kegiatan, wktu_sel_keg =
+                    // selesai kegiatan) — pekerjaan dari sesi tambahan ditangani
+                    // terpisah di bawah (blok $absensiTambahan).
+                    $pekerjaanMulai = $absensiNormal->pekerjaanDriver
                         ->pluck('wktu_mul_keg')
                         ->filter()
                         ->map(fn ($t) => Carbon::parse($t))
                         ->sort()
                         ->first();
-                    $pekerjaanSelesai = $absensi->pekerjaanDriver
+                    $pekerjaanSelesai = $absensiNormal->pekerjaanDriver
                         ->pluck('wktu_sel_keg')
                         ->filter()
                         ->map(fn ($t) => Carbon::parse($t))
@@ -1084,6 +1249,12 @@ class AbsensiDriverController extends Controller
                     $row['efektif_masuk']  = $isHariKerja ? $kegiatanMulai->format('H:i') : null;
                     $row['efektif_pulang'] = ($isHariKerja && $kegiatanSelesai) ? $kegiatanSelesai->format('H:i') : null;
 
+                    // Catatan: upah_lembur BELUM di-assign & BELUM di-tally di
+                    // sini — itu dihitung ULANG & SEKALI SAJA di akhir blok
+                    // $absensi (setelah tahu apakah hari ini ada sesi tambahan
+                    // atau tidak), dari TOTAL menit lembur hari itu (normal +
+                    // tambahan), supaya bracket master data Lembur yang kepakai
+                    // sesuai total jam lembur hari itu dan tidak dobel pakai.
                     $hasilKegiatan = $this->hitungEfektifLembur(
                         $kegiatanMulai, $kegiatanSelesai, $isHariKerja, $jamKerjaMenit,
                         $hariNama, $jamLemburPerJam, $jamLemburHariLibur, $isLiburNasional
@@ -1092,25 +1263,12 @@ class AbsensiDriverController extends Controller
                     $row['lembur_mulai']   = $hasilKegiatan['lembur_mulai'];
                     $row['lembur_selesai'] = $hasilKegiatan['lembur_selesai'];
                     $row['lembur_menit']   = $hasilKegiatan['lembur_menit'];
-                    $row['upah_lembur']    = $hasilKegiatan['upah_lembur'];
-
-                    // Tally pemakaian master data lembur hari ini (basis Kegiatan,
-                    // resmi) — untuk section "Perhitungan Lembur".
-                    if ($hasilKegiatan['upah_lembur_id']) {
-                        if ($isHariKerja) {
-                            $pakaiLemburPerJam[$hasilKegiatan['upah_lembur_id']]
-                                = ($pakaiLemburPerJam[$hasilKegiatan['upah_lembur_id']] ?? 0) + 1;
-                        } else {
-                            $pakaiLemburHariLibur[$hasilKegiatan['upah_lembur_id']]
-                                = ($pakaiLemburHariLibur[$hasilKegiatan['upah_lembur_id']] ?? 0) + 1;
-                        }
-                    }
 
                     // --- Basis "Absensi" (wktu_mul_abs/wktu_sel_abs apa adanya, TANPA
                     //     fallback ke kegiatan) — dipakai khusus untuk baris "Absensi"
                     //     di laporan presensi bulanan, supaya tidak lagi memakai angka
                     //     lembur milik baris "Kegiatan". Tidak memengaruhi total/rekap
-                    //     upah lembur bulanan (itu tetap dari basis Kegiatan di atas). ---
+                    //     upah lembur bulanan (itu tetap dari basis Kegiatan). ---
                     $hasilAbsensi = $this->hitungEfektifLembur(
                         $mulAbs, $selAbs, $isHariKerja, $jamKerjaMenit,
                         $hariNama, $jamLemburPerJam, $jamLemburHariLibur, $isLiburNasional
@@ -1119,9 +1277,11 @@ class AbsensiDriverController extends Controller
                     $row['absensi_lembur_mulai']   = $hasilAbsensi['lembur_mulai'];
                     $row['absensi_lembur_selesai'] = $hasilAbsensi['lembur_selesai'];
                     $row['absensi_lembur_menit']   = $hasilAbsensi['lembur_menit'];
-                    // Catatan: upah_lembur RESMI (dipakai untuk total/rekap bulanan)
-                    // tetap dari basis Kegiatan ($row['upah_lembur']) supaya tidak
-                    // dobel hitung. Ini cuma untuk ditampilkan di baris "Absensi".
+                    // Catatan: upah_lembur basis Absensi di bawah ini hanya untuk
+                    // ditampilkan (cosmetic) di baris "Absensi"/"Abs Tambahan" —
+                    // TIDAK dobel dihitung ke total/rekap bulanan (itu tetap dari
+                    // basis Kegiatan). Dihitung ulang (digabung dgn tambahan) di
+                    // bawah juga, sama seperti basis Kegiatan.
                     $row['absensi_upah_lembur']    = $hasilAbsensi['upah_lembur'];
 
                     // --- Upah Jalan Dinas ---
@@ -1141,6 +1301,117 @@ class AbsensiDriverController extends Controller
                                 = ($pakaiJalanDinas[$dinasRec->id_kode] ?? 0) + 1;
                         }
                     }
+
+                    // --- Absensi Tambahan & Kegiatan Tambahan ---
+                    // Hanya ada kalau driver absen lagi hari ini karena ada
+                    // orderan pekerjaan tambahan setelah checkout absensi utama
+                    // (lihat is_tambahan di AbsensiDriverController@store). Waktu
+                    // & jam di sini dihitung TERPISAH dari sesi normal di atas,
+                    // supaya tidak bocor ke baris "Absensi"/"Kegiatan" biasa, tapi
+                    // tetap ikut ditambahkan ke total/rekap upah lembur bulanan
+                    // supaya jam kerja tambahan ini tidak hilang dari rekap.
+                    if ($absensiTambahan) {
+                        $row['has_absensi_tambahan'] = true;
+
+                        $mulAbsT = Carbon::parse($absensiTambahan->wktu_mul_abs);
+                        $selAbsT = $absensiTambahan->wktu_sel_abs ? Carbon::parse($absensiTambahan->wktu_sel_abs) : null;
+
+                        $row['abs_tambahan_masuk']  = $mulAbsT->format('H:i');
+                        $row['abs_tambahan_pulang'] = $selAbsT ? $selAbsT->format('H:i') : null;
+
+                        $kegT = $absensiTambahan->pekerjaanDriver->flatMap->kegiatan;
+                        $row['keterangan_tambahan'] = $kegT->groupBy('id_kode_a03')
+                            ->map(fn ($kegGrup) => $kegGrup->pluck('ket_kegiatan')->filter()->unique()->implode(', '))
+                            ->filter()
+                            ->values()
+                            ->implode(' | ');
+
+                        $pekerjaanMulaiT = $absensiTambahan->pekerjaanDriver
+                            ->pluck('wktu_mul_keg')
+                            ->filter()
+                            ->map(fn ($t) => Carbon::parse($t))
+                            ->sort()
+                            ->first();
+                        $pekerjaanSelesaiT = $absensiTambahan->pekerjaanDriver
+                            ->pluck('wktu_sel_keg')
+                            ->filter()
+                            ->map(fn ($t) => Carbon::parse($t))
+                            ->sort()
+                            ->last();
+
+                        $row['keg_tambahan_mulai']   = $pekerjaanMulaiT ? $pekerjaanMulaiT->format('H:i') : null;
+                        $row['keg_tambahan_selesai'] = $pekerjaanSelesaiT ? $pekerjaanSelesaiT->format('H:i') : null;
+
+                        // Basis "Kegiatan Tambahan" (resmi, ikut ditotal bulanan).
+                        // Penempatan Jam Efektif/Jam Lembur-nya MENYAMBUNG dari
+                        // sisa kuota kegiatan normal ($hasilKegiatan di atas) —
+                        // kalau kegiatan normal SUDAH masuk Jam Lembur, seluruh
+                        // durasi kegiatan tambahan otomatis ikut Jam Lembur juga.
+                        $kegiatanMulaiT   = $pekerjaanMulaiT ?? $mulAbsT;
+                        $kegiatanSelesaiT = $pekerjaanSelesaiT ?? $selAbsT;
+
+                        $hasilKegT = $this->alokasikanTambahan(
+                            $kegiatanMulaiT, $kegiatanSelesaiT,
+                            $hasilKegiatan['efektif_menit'], $isHariKerja, $jamKerjaMenit
+                        );
+                        $row['keg_tambahan_efektif_menit']  = $hasilKegT['efektif_menit'];
+                        $row['keg_tambahan_lembur_mulai']   = $hasilKegT['lembur_mulai'];
+                        $row['keg_tambahan_lembur_selesai'] = $hasilKegT['lembur_selesai'];
+                        $row['keg_tambahan_lembur_menit']   = $hasilKegT['lembur_menit'];
+                        // upah_lembur (basis Kegiatan, resmi) dihitung ULANG &
+                        // SEKALI SAJA di akhir blok $absensi, dari TOTAL menit
+                        // lembur hari itu (normal + tambahan) — lihat di bawah.
+
+                        // Basis "Absensi Tambahan" apa adanya — dipakai khusus
+                        // untuk baris "Abs Tambahan", penempatannya juga
+                        // menyambung dari sisa kuota Absensi normal
+                        // ($hasilAbsensi), sama seperti Kegiatan Tambahan.
+                        $hasilAbsT = $this->alokasikanTambahan(
+                            $mulAbsT, $selAbsT,
+                            $hasilAbsensi['efektif_menit'], $isHariKerja, $jamKerjaMenit
+                        );
+                        $row['abs_tambahan_efektif_menit']  = $hasilAbsT['efektif_menit'];
+                        $row['abs_tambahan_lembur_mulai']   = $hasilAbsT['lembur_mulai'];
+                        $row['abs_tambahan_lembur_selesai'] = $hasilAbsT['lembur_selesai'];
+                        $row['abs_tambahan_lembur_menit']   = $hasilAbsT['lembur_menit'];
+                        // abs_tambahan_upah_lembur: cosmetic saja (lihat bawah).
+                    }
+
+                    // --- Biaya/upah lembur: dihitung SEKALI per hari dari TOTAL
+                    //     menit lembur (basis Kegiatan normal + Kegiatan
+                    //     Tambahan kalau ada), supaya bracket master data Lembur
+                    //     Per Jam/Hari Libur yang kepakai sesuai TOTAL jam
+                    //     lembur hari itu, dan supaya tidak dobel pakai master
+                    //     data walau harinya punya 2 sesi (normal + tambahan). ---
+                    $totalLemburMenitHariIni = $row['lembur_menit'] + $row['keg_tambahan_lembur_menit'];
+                    $upahHariIni = $this->cariUpahLembur(
+                        $totalLemburMenitHariIni, $isHariKerja, $hariNama,
+                        $jamLemburPerJam, $jamLemburHariLibur, $isLiburNasional
+                    );
+                    $row['upah_lembur']             = $upahHariIni['nominal'];
+                    $row['keg_tambahan_upah_lembur'] = 0; // sudah termasuk di $row['upah_lembur'] gabungan
+
+                    if ($upahHariIni['id']) {
+                        if ($isHariKerja) {
+                            $pakaiLemburPerJam[$upahHariIni['id']]
+                                = ($pakaiLemburPerJam[$upahHariIni['id']] ?? 0) + 1;
+                        } else {
+                            $pakaiLemburHariLibur[$upahHariIni['id']]
+                                = ($pakaiLemburHariLibur[$upahHariIni['id']] ?? 0) + 1;
+                        }
+                    }
+
+                    // Basis "Absensi" (cosmetic, untuk baris "Absensi"/"Abs
+                    // Tambahan" saja) — digabung dgn pola yang sama, tapi TIDAK
+                    // ditally ke pakaiLemburPerJam/HariLibur (itu khusus basis
+                    // Kegiatan di atas, supaya tidak dobel pakai master data).
+                    $totalAbsLemburMenitHariIni = $row['absensi_lembur_menit'] + $row['abs_tambahan_lembur_menit'];
+                    $upahAbsHariIni = $this->cariUpahLembur(
+                        $totalAbsLemburMenitHariIni, $isHariKerja, $hariNama,
+                        $jamLemburPerJam, $jamLemburHariLibur, $isLiburNasional
+                    );
+                    $row['absensi_upah_lembur']      = $upahAbsHariIni['nominal'];
+                    $row['abs_tambahan_upah_lembur']  = 0; // sudah termasuk di absensi_upah_lembur gabungan
                 } else {
                     // Hari tanpa absensi: keterangan dibiarkan kosong (tidak lagi
                     // otomatis diisi nama hari seperti "Minggu"/"Sabtu") — KECUALI
@@ -1153,9 +1424,13 @@ class AbsensiDriverController extends Controller
                     }
                 }
 
-                $totalEfektifMenit += $row['efektif_menit'];
-                $totalLemburMenit  += $row['lembur_menit'];
-                $totalUpahLembur   += $row['upah_lembur'];
+                // Total/rekap bulanan menjumlahkan basis Kegiatan normal +
+                // basis Kegiatan Tambahan, supaya jam kerja tambahan tetap
+                // ikut ke rekap/upah lembur bulanan walau ditampilkan di
+                // baris terpisah ("Keg Tambahan").
+                $totalEfektifMenit += $row['efektif_menit'] + $row['keg_tambahan_efektif_menit'];
+                $totalLemburMenit  += $row['lembur_menit'] + $row['keg_tambahan_lembur_menit'];
+                $totalUpahLembur   += $row['upah_lembur'] + $row['keg_tambahan_upah_lembur'];
                 $totalUpahDinas    += $row['upah_dinas'];
 
                 $rows[] = $row;
