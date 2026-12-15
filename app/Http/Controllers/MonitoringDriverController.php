@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\AbsensiDriver;
+use App\Models\IzinDriver;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -72,14 +73,28 @@ class MonitoringDriverController extends Controller
             ->get()
             ->groupBy('id_kode_a01');
 
+        // Pengajuan izin tidak masuk HARI INI per driver — dipakai supaya
+        // driver yang sudah mengajukan izin tapi belum absen tidak tampil
+        // sebagai "Belum Masuk" (sinkron dengan logika yang sama di laporan
+        // Presensi Bulanan / Upah Presensi Bulanan, lihat $izinMap di
+        // AbsensiDriverController@buildLaporanBulananData).
+        $izinHariIni = IzinDriver::whereIn('id_kode_a01', $driverIds)
+            ->whereDate('tgl_izin', $today)
+            ->get()
+            ->keyBy('id_kode_a01');
+
         $statusFilter = $request->input('status');
 
-        $daftarDriver = $drivers->map(function ($driver) use ($absensiHariIni, $perluLaporan) {
+        $daftarDriver = $drivers->map(function ($driver) use ($absensiHariIni, $perluLaporan, $izinHariIni) {
             $absensi = $absensiHariIni->get($driver->id_kode);
             $pending = $perluLaporan->get($driver->id_kode, collect());
+            $izin    = $izinHariIni->get($driver->id_kode);
 
             $sudahCheckin = $absensi !== null;
             $sudahCheckout = $sudahCheckin && $absensi->wktu_sel_abs !== null;
+            // Izin hanya relevan selama driver belum absen masuk hari ini —
+            // begitu sudah checkin, statusnya mengikuti absensi seperti biasa.
+            $izinHariIniTanpaAbsen = !$sudahCheckin && $izin !== null;
 
             return (object) [
                 'driver'          => $driver,
@@ -88,6 +103,8 @@ class MonitoringDriverController extends Controller
                 'sudah_checkout'  => $sudahCheckout,
                 'jam_masuk'       => $sudahCheckin ? $absensi->wktu_mul_abs : null,
                 'jam_pulang'      => $sudahCheckout ? $absensi->wktu_sel_abs : null,
+                'izin_hari_ini'   => $izinHariIniTanpaAbsen,
+                'izin_alasan'     => $izinHariIniTanpaAbsen ? $izin->alasan : null,
                 'laporan_kurang'  => $pending->count(),
                 'laporan_terlambat' => $pending->where('status_laporan', 'terlambat')->count(),
             ];
@@ -96,7 +113,12 @@ class MonitoringDriverController extends Controller
         // Filter status ditampilkan setelah dihitung (bukan di query SQL)
         // karena statusnya hasil kombinasi beberapa tabel/accessor.
         if ($statusFilter === 'belum_checkin') {
-            $daftarDriver = $daftarDriver->where('sudah_checkin', false);
+            // "Belum Check In" sengaja TIDAK memasukkan driver yang sudah
+            // mengajukan izin hari ini — mereka punya status tersendiri
+            // ("Izin"), bukan dianggap belum masuk tanpa keterangan.
+            $daftarDriver = $daftarDriver->filter(fn($d) => !$d->sudah_checkin && !$d->izin_hari_ini);
+        } elseif ($statusFilter === 'izin') {
+            $daftarDriver = $daftarDriver->where('izin_hari_ini', true);
         } elseif ($statusFilter === 'belum_checkout') {
             $daftarDriver = $daftarDriver->filter(fn($d) => $d->sudah_checkin && !$d->sudah_checkout);
         } elseif ($statusFilter === 'laporan_kurang') {
@@ -106,13 +128,15 @@ class MonitoringDriverController extends Controller
         // Ringkasan untuk kartu info di atas tabel (dihitung dari SEMUA driver
         // yang sesuai pencarian/filter wilker, sebelum filter status, supaya
         // kartu ringkasan tetap menggambarkan kondisi keseluruhan).
-        $semuaUntukRingkasan = $drivers->map(function ($driver) use ($absensiHariIni, $perluLaporan) {
+        $semuaUntukRingkasan = $drivers->map(function ($driver) use ($absensiHariIni, $perluLaporan, $izinHariIni) {
             $absensi = $absensiHariIni->get($driver->id_kode);
             $pending = $perluLaporan->get($driver->id_kode, collect());
+            $sudahCheckin = $absensi !== null;
 
             return [
-                'sudah_checkin'  => $absensi !== null,
-                'sudah_checkout' => $absensi !== null && $absensi->wktu_sel_abs !== null,
+                'sudah_checkin'  => $sudahCheckin,
+                'sudah_checkout' => $sudahCheckin && $absensi->wktu_sel_abs !== null,
+                'izin_hari_ini'  => !$sudahCheckin && $izinHariIni->get($driver->id_kode) !== null,
                 'laporan_kurang' => $pending->count(),
                 'terlambat'      => $pending->where('status_laporan', 'terlambat')->count(),
             ];
@@ -121,7 +145,11 @@ class MonitoringDriverController extends Controller
         $ringkasan = [
             'total_driver'    => $drivers->count(),
             'sudah_checkin'   => $semuaUntukRingkasan->where('sudah_checkin', true)->count(),
-            'belum_checkin'   => $semuaUntukRingkasan->where('sudah_checkin', false)->count(),
+            // "Belum Check In" tidak lagi menghitung driver yang sudah izin
+            // hari ini — ditampilkan terpisah lewat KPI "Izin" di bawah,
+            // supaya tidak terlihat seolah belum masuk tanpa keterangan.
+            'belum_checkin'   => $semuaUntukRingkasan->filter(fn($d) => !$d['sudah_checkin'] && !$d['izin_hari_ini'])->count(),
+            'izin_hari_ini'   => $semuaUntukRingkasan->where('izin_hari_ini', true)->count(),
             'sudah_checkout'  => $semuaUntukRingkasan->where('sudah_checkout', true)->count(),
             'belum_checkout'  => $semuaUntukRingkasan->filter(fn($d) => $d['sudah_checkin'] && !$d['sudah_checkout'])->count(),
             'total_laporan_kurang' => $semuaUntukRingkasan->sum('laporan_kurang'),

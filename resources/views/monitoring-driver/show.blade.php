@@ -111,7 +111,12 @@
                                 @if($absensi->wktu_sel_abs)
                                     <i class="fas fa-right-from-bracket me-1"></i>{{ $absensi->wktu_sel_abs->format('H:i') }}
                                 @else
+                                    @php
+                                        $menitBerjalanRiwayat  = $absensi->wktu_mul_abs->diffInMinutes(now());
+                                        $durasiBerjalanRiwayat = sprintf('%dj %02dm', intdiv($menitBerjalanRiwayat, 60), $menitBerjalanRiwayat % 60);
+                                    @endphp
                                     <span class="text-muted">belum check out</span>
+                                    <span class="text-warning fw-semibold ms-1">&middot; sudah {{ $durasiBerjalanRiwayat }}</span>
                                 @endif
                             </div>
                         </div>
