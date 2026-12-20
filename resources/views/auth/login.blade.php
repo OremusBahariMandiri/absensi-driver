@@ -240,6 +240,22 @@
         }
         .btn-login:hover::after { transform: translateX(100%); }
 
+        .btn-sso {
+            display: block;
+            margin-top: .85rem;
+            padding: .8rem 1rem;
+            border: 1.5px solid #d6e4ff;
+            border-radius: 13px;
+            font-size: .9rem;
+            font-weight: 600;
+            text-align: center;
+            text-decoration: none;
+            color: var(--primary-blue-dark);
+            transition: background .2s ease;
+        }
+
+        .btn-sso:hover { background: var(--light-blue); }
+
         .login-footer-note {
             text-align: center;
             font-size: .74rem;
@@ -312,6 +328,12 @@
                         <i class="fas fa-arrow-right-to-bracket me-1"></i> Masuk
                     </button>
                 </form>
+
+                @if ($ssoUrl = \App\Services\SsoService::portalLoginUrl())
+                    <a href="{{ $ssoUrl }}" class="btn-sso">
+                        <i class="fas fa-building-user"></i> Masuk lewat Portal SSO
+                    </a>
+                @endif
             </div>
         </div>
 
