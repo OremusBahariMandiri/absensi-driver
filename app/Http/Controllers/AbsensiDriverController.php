@@ -1219,7 +1219,10 @@ class AbsensiDriverController extends Controller
                     'keterangan'     => '',
                     // Checklist basis perhitungan resmi (Absensi vs Kegiatan)
                     // untuk hari ini — lihat blok $absensi di bawah.
-                    'basis_perhitungan'   => 'kegiatan',
+                    // 'basis_perhitungan'      dipakai utk KALKULASI (fallback 'kegiatan' jika belum dipilih).
+                    // 'basis_perhitungan_asli' dipakai utk TAMPILAN radio (null jika admin belum memilih apapun).
+                    'basis_perhitungan'      => 'kegiatan',
+                    'basis_perhitungan_asli' => null,
                     'absensi_id'          => null,
                     'efektif_resmi_menit' => 0,
                     'lembur_resmi_menit'  => 0,
@@ -1510,8 +1513,9 @@ class AbsensiDriverController extends Controller
                     $basisPilihan      = $absensiNormal->basis_perhitungan ?: 'kegiatan';
                     $pakaiBasisAbsensi = ($basisPilihan === 'absensi');
 
-                    $row['basis_perhitungan'] = $basisPilihan;
-                    $row['absensi_id']        = $absensiNormal->id;
+                    $row['basis_perhitungan']      = $basisPilihan;
+                    $row['basis_perhitungan_asli'] = $absensiNormal->basis_perhitungan; // null jika belum dipilih
+                    $row['absensi_id']             = $absensiNormal->id;
 
                     $efektifResmiMenit = $pakaiBasisAbsensi
                         ? ($row['absensi_efektif_menit'] + $row['abs_tambahan_efektif_menit'])
@@ -1795,8 +1799,14 @@ class AbsensiDriverController extends Controller
         $user = Auth::user();
 
         if (!$user->isSuperAdmin() && !$user->hasAccess('presensi-bulanan', 'pilih_jenis')) {
+            if ($request->wantsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Anda tidak memiliki akses "Pemilihan Jenis" untuk mengubah verifikasi presensi.',
+                ], 403);
+            }
             return redirect()->route('absensi.presensi.bulanan')
-                ->with('error', 'Anda tidak memiliki akses "Pemilihan Jenis" untuk mengubah basis perhitungan presensi.');
+                ->with('error', 'Anda tidak memiliki akses "Pemilihan Jenis" untuk mengubah verifikasi presensi.');
         }
 
         $request->validate([
@@ -1809,8 +1819,16 @@ class AbsensiDriverController extends Controller
             'updated_by'        => $user->id_kode,
         ]);
 
+        if ($request->wantsJson()) {
+            return response()->json([
+                'success'            => true,
+                'message'            => 'Verifikasi presensi berhasil diperbarui.',
+                'basis_perhitungan'  => $absensi->basis_perhitungan,
+            ]);
+        }
+
         return redirect()->back()
-            ->with('success', 'Basis perhitungan presensi berhasil diperbarui.');
+            ->with('success', 'Verifikasi presensi berhasil diperbarui.');
     }
 
     public function destroy($id)

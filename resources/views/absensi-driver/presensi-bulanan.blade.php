@@ -130,6 +130,18 @@
        No/Tanggal/Hari sengaja tidak terkena. */
     .basis-redup { opacity: .4; }
     .basis-sorot { background: rgba(37,99,235,.07); font-weight: 600; }
+    /* Hilangkan "jejak" ring/outline/halo bawaan browser pada radio
+       Absensi/Kegiatan — di SEMUA state (default/focus/focus-visible/active),
+       bukan cuma :focus, supaya tidak ada lingkaran samar yang menempel
+       setelah radio diklik/berpindah pilihan. */
+    .tbl-presensi input[type="radio"].form-check-input,
+    .tbl-presensi input[type="radio"].form-check-input:focus,
+    .tbl-presensi input[type="radio"].form-check-input:focus-visible,
+    .tbl-presensi input[type="radio"].form-check-input:active {
+        outline: none !important;
+        box-shadow: none !important;
+        -webkit-tap-highlight-color: transparent;
+    }
 
     /* Total row */
     .tbl-presensi tfoot td {
@@ -395,7 +407,7 @@
                         <th rowspan="2" style="width:32px">No</th>
                         <th rowspan="2" style="width:80px">Tanggal</th>
                         <th rowspan="2" style="width:68px">Hari</th>
-                        <th rowspan="2" style="width:64px">Basis</th>
+                        <th rowspan="2" style="width:64px">Verifikasi</th>
                         <th rowspan="2" style="width:80px">Jenis</th>
                         <th colspan="3" style="background:#1648c0">Jam Efektif</th>
                         <th colspan="3" style="background:#b45309">Jam Lembur</th>
@@ -470,8 +482,11 @@
 
                         // Kelas highlight/dim basis perhitungan (dipakai di sel kolom
                         // "Jenis" s.d. "Keterangan" saja, No/Tanggal/Hari tidak kena).
-                        $kelasBasisAbsensi  = $row['basis_perhitungan'] === 'absensi'  ? 'basis-sorot' : 'basis-redup';
-                        $kelasBasisKegiatan = $row['basis_perhitungan'] === 'kegiatan' ? 'basis-sorot' : 'basis-redup';
+                        // Highlight/dim HANYA berdasarkan pilihan ASLI. Kalau belum pernah
+                        // dipilih sama sekali (null), JANGAN redupkan keduanya (biar tidak
+                        // samar/susah dibaca) — tampilkan normal sampai admin benar2 memilih.
+                        $kelasBasisAbsensi  = $row['basis_perhitungan_asli'] === null ? '' : ($row['basis_perhitungan_asli'] === 'absensi'  ? 'basis-sorot' : 'basis-redup');
+                        $kelasBasisKegiatan = $row['basis_perhitungan_asli'] === null ? '' : ($row['basis_perhitungan_asli'] === 'kegiatan' ? 'basis-sorot' : 'basis-redup');
                     @endphp
                     <tr class="{{ $rowClass }}">
                         <td rowspan="{{ $jumlahBaris }}">{{ $i + 1 }}</td>
@@ -479,34 +494,34 @@
                         <td rowspan="{{ $jumlahBaris }}">{{ $row['hari'] }}</td>
 
                         {{-- Baris 1: Absensi (check-in / check-out) --}}
-                        <td class="{{ $splitBaris ? $kelasBasisAbsensi : '' }}">
+                        <td data-basis-row="{{ $row['absensi_id'] }}" data-basis-type="absensi" class="{{ $splitBaris ? $kelasBasisAbsensi : '' }}">
                             @if($splitBaris)
-                            <form method="POST" action="{{ route('absensi.basisPerhitungan', $row['absensi_id']) }}" class="d-inline">
+                            <form method="POST" action="{{ route('absensi.basisPerhitungan', $row['absensi_id']) }}" class="d-inline basis-switch-form">
                                 @csrf
                                 <input type="hidden" name="basis_perhitungan" value="absensi">
-                                <input type="radio" class="form-check-input" name="basis_tampil_{{ $row['absensi_id'] }}"
-                                    @checked($row['basis_perhitungan'] === 'absensi')
+                                <input type="radio" class="form-check-input" name="basis_tampil_{{ $row['absensi_id'] }}" value="absensi"
+                                    @checked($row['basis_perhitungan_asli'] === 'absensi')
                                     {{ $bolehUbahBasisPerhitungan ? '' : 'disabled' }}
-                                    onchange="this.form.submit()" title="Pakai Absensi sebagai basis perhitungan hari ini">
+                                    onchange="pilihBasisAjax(this)" title="Pakai Absensi sebagai verifikasi perhitungan hari ini">
                             </form>
                             @endif
                         </td>
-                        <td style="color:#1648c0;font-weight:600" class="{{ $splitBaris ? $kelasBasisAbsensi : '' }}">{{ $splitBaris ? 'Absensi' : '—' }}</td>
-                        <td class="col-efektif {{ $splitBaris ? $kelasBasisAbsensi : '' }}">{{ $row['absensi_masuk'] ?? '00.00' }}</td>
-                        <td class="col-efektif {{ $splitBaris ? $kelasBasisAbsensi : '' }}">{{ $row['absensi_pulang'] ?? ($splitBaris ? '...' : '00.00') }}</td>
+                        <td data-basis-row="{{ $row['absensi_id'] }}" data-basis-type="absensi" style="color:#1648c0;font-weight:600" class="{{ $splitBaris ? $kelasBasisAbsensi : '' }}">{{ $splitBaris ? 'Absensi' : '—' }}</td>
+                        <td data-basis-row="{{ $row['absensi_id'] }}" data-basis-type="absensi" class="col-efektif {{ $splitBaris ? $kelasBasisAbsensi : '' }}">{{ $row['absensi_masuk'] ?? '00.00' }}</td>
+                        <td data-basis-row="{{ $row['absensi_id'] }}" data-basis-type="absensi" class="col-efektif {{ $splitBaris ? $kelasBasisAbsensi : '' }}">{{ $row['absensi_pulang'] ?? ($splitBaris ? '...' : '00.00') }}</td>
 
-                        <td class="col-efektif fw-semibold {{ $splitBaris ? $kelasBasisAbsensi : '' }}">
+                        <td data-basis-row="{{ $row['absensi_id'] }}" data-basis-type="absensi" class="col-efektif fw-semibold {{ $splitBaris ? $kelasBasisAbsensi : '' }}">
                             {{ $absEfektifJam }}
                         </td>
 
                         {{-- Jam Lembur (basis Absensi) --}}
-                        <td class="col-lembur {{ $splitBaris ? $kelasBasisAbsensi : '' }}">
+                        <td data-basis-row="{{ $row['absensi_id'] }}" data-basis-type="absensi" class="col-lembur {{ $splitBaris ? $kelasBasisAbsensi : '' }}">
                             {{ $row['absensi_lembur_mulai'] ?? '00.00' }}
                         </td>
-                        <td class="col-lembur {{ $splitBaris ? $kelasBasisAbsensi : '' }}">
+                        <td data-basis-row="{{ $row['absensi_id'] }}" data-basis-type="absensi" class="col-lembur {{ $splitBaris ? $kelasBasisAbsensi : '' }}">
                             {{ $row['absensi_lembur_selesai'] ?? '00.00' }}
                         </td>
-                        <td class="col-lembur fw-semibold {{ $splitBaris ? $kelasBasisAbsensi : '' }}">
+                        <td data-basis-row="{{ $row['absensi_id'] }}" data-basis-type="absensi" class="col-lembur fw-semibold {{ $splitBaris ? $kelasBasisAbsensi : '' }}">
                             {{ $absLemburJam }}
                         </td>
 
@@ -514,7 +529,7 @@
                              sel ini digabung (rowspan 2) dengan baris Abs
                              Tambahan di bawah dan nilainya dijumlahkan
                              (Absensi + Abs Tambahan) jadi 1 Total Jam saja. --}}
-                        <td class="fw-semibold {{ $splitBaris ? $kelasBasisAbsensi : '' }}" rowspan="{{ $adaTambahan ? 2 : 1 }}">
+                        <td data-basis-row="{{ $row['absensi_id'] }}" data-basis-type="absensi" class="fw-semibold {{ $splitBaris ? $kelasBasisAbsensi : '' }}" rowspan="{{ $adaTambahan ? 2 : 1 }}">
                             @if($adaTambahan)
                                 {{ $fmtJam($absTotalMenit + $absTTotalMenit) }}
                                 <div class="fw-normal" style="font-size:.68rem;color:#6b7280">{{ $absTotalJam }} + {{ $absTTotalJam }}</div>
@@ -542,45 +557,45 @@
                     {{-- Baris 2: Abs Tambahan (check-in / check-out sesi tambahan) --}}
                     <tr class="{{ $rowClass }}">
                         <td></td>
-                        <td style="color:#0f766e;font-weight:600" class="{{ $kelasBasisAbsensi }}">Abs Tambahan</td>
-                        <td class="col-efektif {{ $kelasBasisAbsensi }}">{{ $row['abs_tambahan_masuk'] ?? '00.00' }}</td>
-                        <td class="col-efektif {{ $kelasBasisAbsensi }}">{{ $row['abs_tambahan_pulang'] ?? '...' }}</td>
-                        <td class="col-efektif fw-semibold {{ $kelasBasisAbsensi }}">{{ $absTEfektifJam }}</td>
+                        <td data-basis-row="{{ $row['absensi_id'] }}" data-basis-type="absensi" style="color:#0f766e;font-weight:600" class="{{ $kelasBasisAbsensi }}">Abs Tambahan</td>
+                        <td data-basis-row="{{ $row['absensi_id'] }}" data-basis-type="absensi" class="col-efektif {{ $kelasBasisAbsensi }}">{{ $row['abs_tambahan_masuk'] ?? '00.00' }}</td>
+                        <td data-basis-row="{{ $row['absensi_id'] }}" data-basis-type="absensi" class="col-efektif {{ $kelasBasisAbsensi }}">{{ $row['abs_tambahan_pulang'] ?? '...' }}</td>
+                        <td data-basis-row="{{ $row['absensi_id'] }}" data-basis-type="absensi" class="col-efektif fw-semibold {{ $kelasBasisAbsensi }}">{{ $absTEfektifJam }}</td>
 
-                        <td class="col-lembur {{ $kelasBasisAbsensi }}">{{ $row['abs_tambahan_lembur_mulai'] ?? '00.00' }}</td>
-                        <td class="col-lembur {{ $kelasBasisAbsensi }}">{{ $row['abs_tambahan_lembur_selesai'] ?? '00.00' }}</td>
-                        <td class="col-lembur fw-semibold {{ $kelasBasisAbsensi }}">{{ $absTLemburJam }}</td>
+                        <td data-basis-row="{{ $row['absensi_id'] }}" data-basis-type="absensi" class="col-lembur {{ $kelasBasisAbsensi }}">{{ $row['abs_tambahan_lembur_mulai'] ?? '00.00' }}</td>
+                        <td data-basis-row="{{ $row['absensi_id'] }}" data-basis-type="absensi" class="col-lembur {{ $kelasBasisAbsensi }}">{{ $row['abs_tambahan_lembur_selesai'] ?? '00.00' }}</td>
+                        <td data-basis-row="{{ $row['absensi_id'] }}" data-basis-type="absensi" class="col-lembur fw-semibold {{ $kelasBasisAbsensi }}">{{ $absTLemburJam }}</td>
                         {{-- Total Jam digabung ke baris Absensi di atas --}}
                     </tr>
                     @endif
                     @if($splitBaris)
                     {{-- Baris 3: Kegiatan (mulai / selesai kerja) --}}
                     <tr class="{{ $rowClass }}">
-                        <td class="{{ $kelasBasisKegiatan }}">
-                            <form method="POST" action="{{ route('absensi.basisPerhitungan', $row['absensi_id']) }}" class="d-inline">
+                        <td data-basis-row="{{ $row['absensi_id'] }}" data-basis-type="kegiatan" class="{{ $kelasBasisKegiatan }}">
+                            <form method="POST" action="{{ route('absensi.basisPerhitungan', $row['absensi_id']) }}" class="d-inline basis-switch-form">
                                 @csrf
                                 <input type="hidden" name="basis_perhitungan" value="kegiatan">
-                                <input type="radio" class="form-check-input" name="basis_tampil_{{ $row['absensi_id'] }}"
-                                    @checked($row['basis_perhitungan'] === 'kegiatan')
+                                <input type="radio" class="form-check-input" name="basis_tampil_{{ $row['absensi_id'] }}" value="kegiatan"
+                                    @checked($row['basis_perhitungan_asli'] === 'kegiatan')
                                     {{ $bolehUbahBasisPerhitungan ? '' : 'disabled' }}
-                                    onchange="this.form.submit()" title="Pakai Kegiatan sebagai basis perhitungan hari ini">
+                                    onchange="pilihBasisAjax(this)" title="Pakai Kegiatan sebagai verifikasi perhitungan hari ini">
                             </form>
                         </td>
-                        <td style="color:#92400e;font-weight:600" class="{{ $kelasBasisKegiatan }}">Kegiatan</td>
-                        <td class="col-efektif {{ $kelasBasisKegiatan }}">{{ $row['kegiatan_mulai'] ?? '00.00' }}</td>
-                        <td class="col-efektif {{ $kelasBasisKegiatan }}">{{ $row['kegiatan_selesai'] ?? '...' }}</td>
-                        <td class="col-efektif fw-semibold {{ $kelasBasisKegiatan }}">{{ $efektifJam }}</td>
+                        <td data-basis-row="{{ $row['absensi_id'] }}" data-basis-type="kegiatan" style="color:#92400e;font-weight:600" class="{{ $kelasBasisKegiatan }}">Kegiatan</td>
+                        <td data-basis-row="{{ $row['absensi_id'] }}" data-basis-type="kegiatan" class="col-efektif {{ $kelasBasisKegiatan }}">{{ $row['kegiatan_mulai'] ?? '00.00' }}</td>
+                        <td data-basis-row="{{ $row['absensi_id'] }}" data-basis-type="kegiatan" class="col-efektif {{ $kelasBasisKegiatan }}">{{ $row['kegiatan_selesai'] ?? '...' }}</td>
+                        <td data-basis-row="{{ $row['absensi_id'] }}" data-basis-type="kegiatan" class="col-efektif fw-semibold {{ $kelasBasisKegiatan }}">{{ $efektifJam }}</td>
 
                         {{-- Jam Lembur (basis Kegiatan) --}}
-                        <td class="col-lembur {{ $kelasBasisKegiatan }}">{{ $row['lembur_mulai'] ?? '00.00' }}</td>
-                        <td class="col-lembur {{ $kelasBasisKegiatan }}">{{ $row['lembur_selesai'] ?? '00.00' }}</td>
-                        <td class="col-lembur fw-semibold {{ $kelasBasisKegiatan }}">{{ $lemburJam }}</td>
+                        <td data-basis-row="{{ $row['absensi_id'] }}" data-basis-type="kegiatan" class="col-lembur {{ $kelasBasisKegiatan }}">{{ $row['lembur_mulai'] ?? '00.00' }}</td>
+                        <td data-basis-row="{{ $row['absensi_id'] }}" data-basis-type="kegiatan" class="col-lembur {{ $kelasBasisKegiatan }}">{{ $row['lembur_selesai'] ?? '00.00' }}</td>
+                        <td data-basis-row="{{ $row['absensi_id'] }}" data-basis-type="kegiatan" class="col-lembur fw-semibold {{ $kelasBasisKegiatan }}">{{ $lemburJam }}</td>
 
                         {{-- Total Jam (basis Kegiatan). Kalau ada Keg Tambahan,
                              sel ini digabung (rowspan 2) dengan baris Keg
                              Tambahan di bawah dan nilainya dijumlahkan
                              (Kegiatan + Keg Tambahan) jadi 1 Total Jam saja. --}}
-                        <td class="fw-semibold {{ $kelasBasisKegiatan }}" rowspan="{{ $adaTambahan ? 2 : 1 }}">
+                        <td data-basis-row="{{ $row['absensi_id'] }}" data-basis-type="kegiatan" class="fw-semibold {{ $kelasBasisKegiatan }}" rowspan="{{ $adaTambahan ? 2 : 1 }}">
                             @if($adaTambahan)
                                 {{ $fmtJam($totalMenit + $kegTTotalMenit) }}
                                 <div class="fw-normal" style="font-size:.68rem;color:#6b7280">{{ $totalJam }} + {{ $kegTTotalJam }}</div>
@@ -594,14 +609,14 @@
                     {{-- Baris 4: Keg Tambahan (mulai / selesai kerja sesi tambahan) --}}
                     <tr class="{{ $rowClass }}">
                         <td></td>
-                        <td style="color:#0f766e;font-weight:600" class="{{ $kelasBasisKegiatan }}">Keg Tambahan</td>
-                        <td class="col-efektif {{ $kelasBasisKegiatan }}">{{ $row['keg_tambahan_mulai'] ?? '00.00' }}</td>
-                        <td class="col-efektif {{ $kelasBasisKegiatan }}">{{ $row['keg_tambahan_selesai'] ?? '...' }}</td>
-                        <td class="col-efektif fw-semibold {{ $kelasBasisKegiatan }}">{{ $kegTEfektifJam }}</td>
+                        <td data-basis-row="{{ $row['absensi_id'] }}" data-basis-type="kegiatan" style="color:#0f766e;font-weight:600" class="{{ $kelasBasisKegiatan }}">Keg Tambahan</td>
+                        <td data-basis-row="{{ $row['absensi_id'] }}" data-basis-type="kegiatan" class="col-efektif {{ $kelasBasisKegiatan }}">{{ $row['keg_tambahan_mulai'] ?? '00.00' }}</td>
+                        <td data-basis-row="{{ $row['absensi_id'] }}" data-basis-type="kegiatan" class="col-efektif {{ $kelasBasisKegiatan }}">{{ $row['keg_tambahan_selesai'] ?? '...' }}</td>
+                        <td data-basis-row="{{ $row['absensi_id'] }}" data-basis-type="kegiatan" class="col-efektif fw-semibold {{ $kelasBasisKegiatan }}">{{ $kegTEfektifJam }}</td>
 
-                        <td class="col-lembur {{ $kelasBasisKegiatan }}">{{ $row['keg_tambahan_lembur_mulai'] ?? '00.00' }}</td>
-                        <td class="col-lembur {{ $kelasBasisKegiatan }}">{{ $row['keg_tambahan_lembur_selesai'] ?? '00.00' }}</td>
-                        <td class="col-lembur fw-semibold {{ $kelasBasisKegiatan }}">{{ $kegTLemburJam }}</td>
+                        <td data-basis-row="{{ $row['absensi_id'] }}" data-basis-type="kegiatan" class="col-lembur {{ $kelasBasisKegiatan }}">{{ $row['keg_tambahan_lembur_mulai'] ?? '00.00' }}</td>
+                        <td data-basis-row="{{ $row['absensi_id'] }}" data-basis-type="kegiatan" class="col-lembur {{ $kelasBasisKegiatan }}">{{ $row['keg_tambahan_lembur_selesai'] ?? '00.00' }}</td>
+                        <td data-basis-row="{{ $row['absensi_id'] }}" data-basis-type="kegiatan" class="col-lembur fw-semibold {{ $kelasBasisKegiatan }}">{{ $kegTLemburJam }}</td>
                         {{-- Total Jam digabung ke baris Kegiatan di atas --}}
                     </tr>
                     @endif
@@ -637,9 +652,11 @@
 
         {{-- ========= LEGEND ========= --}}
         <div class="d-flex flex-wrap gap-3 mt-3" style="font-size:.75rem;color:#6b7280">
-            <span><span style="display:inline-block;width:14px;height:14px;background:#fff7ed;border:1px solid #d97706;border-radius:2px;vertical-align:middle"></span> Hari Libur</span>
-            <span><span style="display:inline-block;width:14px;height:14px;background:#fefce8;border:1px solid #ca8a04;border-radius:2px;vertical-align:middle"></span> Lembur Hari Libur</span>
-            <span><span style="display:inline-block;width:14px;height:14px;background:#fff;border:1px solid #d1d5db;border-radius:2px;vertical-align:middle;opacity:.5"></span> Tidak Hadir</span>
+            <span><span style="display:inline-block;width:14px;height:14px;background:#fff7ed;border:1px solid #d97706;border-radius:2px;vertical-align:middle"></span> Hari Libur (tidak masuk)</span>
+            <span><span style="display:inline-block;width:14px;height:14px;background:#fefce8;border:1px solid #ca8a04;border-radius:2px;vertical-align:middle"></span> Lembur Hari Libur (masuk di hari libur)</span>
+            <span><span style="display:inline-block;width:14px;height:14px;background:#dcfce7;border:1px solid #16a34a;border-radius:2px;vertical-align:middle"></span> Hari Libur Nasional (dicentang driver saat absen)</span>
+            <span><span style="display:inline-block;width:14px;height:14px;background:#fee2e2;border:1px solid #dc2626;border-radius:2px;vertical-align:middle"></span> Izin (sakit/tidak masuk dengan alasan)</span>
+            <span><span style="display:inline-block;width:14px;height:14px;background:#fff;border:1px solid #d1d5db;border-radius:2px;vertical-align:middle;opacity:.5"></span> Tidak Hadir (tanpa keterangan)</span>
         </div>
 
     </div><!-- /.report-card detail -->
@@ -690,5 +707,114 @@ function tutupFotoPreview(e) {
 document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') tutupFotoPreview();
 });
+
+// ===== Pilih Basis Perhitungan (Absensi/Kegiatan) — realtime via AJAX =====
+// Supaya klik radio tidak reload halaman sama sekali (jadi tidak ada lompat
+// scroll ke atas), dan cukup tampilkan toast mengambang "Berhasil memilih".
+window.__basisState = window.__basisState || {};
+document.querySelectorAll('.basis-switch-form input[type=radio]').forEach(function (r) {
+    var m = r.name.match(/^basis_tampil_(.+)$/);
+    if (!m) return;
+    var rowId = m[1];
+    if (r.checked) window.__basisState[rowId] = r.value;
+});
+
+function pilihBasisAjax(radio) {
+    var form   = radio.form;
+    var m      = radio.name.match(/^basis_tampil_(.+)$/);
+    var rowId  = m ? m[1] : null;
+    var basisValue = radio.value; // 'absensi' atau 'kegiatan'
+    var allRadios = rowId
+        ? document.querySelectorAll('input[name="basis_tampil_' + rowId + '"]')
+        : [radio];
+
+    // CATATAN: sengaja TIDAK men-set radio.disabled di sini — mengubah
+    // "disabled" tepat setelah radio diklik membuat browser gagal
+    // menuntaskan repaint checked/unchecked-nya (radio jadi "nyangkut"
+    // di tampilan lama sampai halaman di-refresh manual). Cukup pakai flag
+    // sederhana untuk cegah submit dobel.
+    if (radio.dataset.busy === '1') return;
+    allRadios.forEach(function (r) { r.dataset.busy = '1'; });
+    radio.blur(); // hilangkan ring fokus bawaan browser begitu diklik
+
+    fetch(form.action, {
+        method: 'POST',
+        headers: { 'Accept': 'application/json' },
+        body: new FormData(form),
+    })
+    .then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (data) {
+            return { ok: res.ok, data: data };
+        });
+    })
+    .then(function (result) {
+        allRadios.forEach(function (r) { delete r.dataset.busy; });
+        if (!result.ok || !result.data || !result.data.success) {
+            var prev = window.__basisState[rowId];
+            allRadios.forEach(function (r) { r.checked = (r.value === prev); });
+            tampilkanToastBasis(false, (result.data && result.data.message) || 'Gagal menyimpan verifikasi.');
+            return;
+        }
+
+        window.__basisState[rowId] = basisValue;
+
+        // PENTING: radio Absensi & Kegiatan ada di <form> yang BERBEDA
+        // (beda <tr>), jadi exclusivity radio bawaan HTML (same "name")
+        // TIDAK berlaku lintas form — browser tidak otomatis meng-uncheck
+        // radio lainnya. Makanya harus di-set manual di sini.
+        if (rowId) {
+            document.querySelectorAll('input[name="basis_tampil_' + rowId + '"]').forEach(function (r) {
+                r.checked = (r.value === basisValue);
+            });
+        }
+
+        if (rowId) {
+            document.querySelectorAll('[data-basis-row="' + rowId + '"][data-basis-type="absensi"]').forEach(function (el) {
+                el.classList.remove('basis-sorot', 'basis-redup');
+                el.classList.add(basisValue === 'absensi' ? 'basis-sorot' : 'basis-redup');
+            });
+            document.querySelectorAll('[data-basis-row="' + rowId + '"][data-basis-type="kegiatan"]').forEach(function (el) {
+                el.classList.remove('basis-sorot', 'basis-redup');
+                el.classList.add(basisValue === 'kegiatan' ? 'basis-sorot' : 'basis-redup');
+            });
+        }
+
+        tampilkanToastBasis(true, 'Berhasil memilih verifikasi: ' + (basisValue === 'absensi' ? 'Absensi' : 'Kegiatan'));
+    })
+    .catch(function () {
+        allRadios.forEach(function (r) { delete r.dataset.busy; });
+        var prev = window.__basisState[rowId];
+        allRadios.forEach(function (r) { r.checked = (r.value === prev); });
+        tampilkanToastBasis(false, 'Gagal menghubungi server, periksa koneksi.');
+    });
+}
+
+// Toast mengambang di pojok kanan atas
+function tampilkanToastBasis(sukses, pesan) {
+    var wrap = document.getElementById('basisToastWrap');
+    if (!wrap) {
+        wrap = document.createElement('div');
+        wrap.id = 'basisToastWrap';
+        wrap.style.cssText = 'position:fixed;top:1rem;right:1rem;z-index:3000;display:flex;flex-direction:column;gap:.5rem;';
+        document.body.appendChild(wrap);
+    }
+    var toast = document.createElement('div');
+    toast.style.cssText = 'min-width:240px;max-width:320px;padding:.7rem 1rem;border-radius:10px;' +
+        'box-shadow:0 8px 24px rgba(0,0,0,.15);font-size:.85rem;font-weight:600;color:#fff;' +
+        'display:flex;align-items:center;gap:.5rem;opacity:0;transform:translateX(20px);' +
+        'transition:opacity .25s,transform .25s;' +
+        (sukses ? 'background:#16a34a;' : 'background:#dc2626;');
+    toast.innerHTML = '<i class="fas ' + (sukses ? 'fa-circle-check' : 'fa-circle-exclamation') + '"></i><span>' + pesan + '</span>';
+    wrap.appendChild(toast);
+    requestAnimationFrame(function () {
+        toast.style.opacity = '1';
+        toast.style.transform = 'translateX(0)';
+    });
+    setTimeout(function () {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateX(20px)';
+        setTimeout(function () { toast.remove(); }, 250);
+    }, 2500);
+}
 </script>
 @endpush

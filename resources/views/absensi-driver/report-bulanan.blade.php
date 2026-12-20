@@ -142,6 +142,18 @@
        No/Tanggal/Hari sengaja tidak terkena. */
     .basis-redup { opacity: .4; }
     .basis-sorot { background: rgba(37,99,235,.07); font-weight: 600; }
+    /* Hilangkan "jejak" ring/outline/halo bawaan browser pada radio
+       Absensi/Kegiatan — di SEMUA state (default/focus/focus-visible/active),
+       bukan cuma :focus, supaya tidak ada lingkaran samar yang menempel
+       setelah radio diklik/berpindah pilihan. */
+    .tbl-presensi input[type="radio"].form-check-input,
+    .tbl-presensi input[type="radio"].form-check-input:focus,
+    .tbl-presensi input[type="radio"].form-check-input:focus-visible,
+    .tbl-presensi input[type="radio"].form-check-input:active {
+        outline: none !important;
+        box-shadow: none !important;
+        -webkit-tap-highlight-color: transparent;
+    }
     .basis-badge {
         display: inline-block;
         font-size: .62rem;
@@ -731,7 +743,7 @@
                         <th rowspan="2" style="width:32px">No</th>
                         <th rowspan="2" style="width:80px">Tanggal</th>
                         <th rowspan="2" style="width:68px">Hari</th>
-                        <th rowspan="2" style="width:56px">Basis</th>
+                        <th rowspan="2" style="width:56px">Verifikasi</th>
                         <th rowspan="2" style="width:80px">Jenis</th>
                         <th colspan="3" style="background:#1648c0">Jam Efektif</th>
                         <th colspan="3" style="background:#b45309">Jam Lembur</th>
@@ -806,8 +818,11 @@
                         // Kelas highlight/dim basis perhitungan (view-only — hanya
                         // bisa diubah dari halaman Presensi Bulanan). Berlaku di
                         // sel kolom "Jenis" s.d. "Total Jam"/"Upah Lembur" saja.
-                        $kelasBasisAbsensi  = $row['basis_perhitungan'] === 'absensi'  ? 'basis-sorot' : 'basis-redup';
-                        $kelasBasisKegiatan = $row['basis_perhitungan'] === 'kegiatan' ? 'basis-sorot' : 'basis-redup';
+                        // Highlight/dim HANYA berdasarkan pilihan ASLI. Kalau belum pernah
+                        // dipilih sama sekali (null), JANGAN redupkan keduanya (biar tidak
+                        // samar/susah dibaca) — tampilkan normal sampai admin benar2 memilih.
+                        $kelasBasisAbsensi  = $row['basis_perhitungan_asli'] === null ? '' : ($row['basis_perhitungan_asli'] === 'absensi'  ? 'basis-sorot' : 'basis-redup');
+                        $kelasBasisKegiatan = $row['basis_perhitungan_asli'] === null ? '' : ($row['basis_perhitungan_asli'] === 'kegiatan' ? 'basis-sorot' : 'basis-redup');
                     @endphp
                     <tr class="{{ $rowClass }}">
                         <td rowspan="{{ $jumlahBaris }}">{{ $i + 1 }}</td>
@@ -818,8 +833,8 @@
                         <td class="{{ $splitBaris ? $kelasBasisAbsensi : '' }}">
                             @if($splitBaris)
                                 <input type="radio" class="form-check-input" disabled
-                                    @checked($row['basis_perhitungan'] === 'absensi')
-                                    title="Basis Absensi (hanya bisa diubah dari halaman Presensi Bulanan)">
+                                    @checked($row['basis_perhitungan_asli'] === 'absensi')
+                                    title="Verifikasi Absensi (hanya bisa diubah dari halaman Presensi Bulanan)">
                             @endif
                         </td>
                         <td style="color:#1648c0;font-weight:600" class="{{ $splitBaris ? $kelasBasisAbsensi : '' }}">{{ $splitBaris ? 'Absensi' : '—' }}</td>
@@ -901,8 +916,8 @@
                     <tr class="{{ $rowClass }}">
                         <td class="{{ $kelasBasisKegiatan }}">
                             <input type="radio" class="form-check-input" disabled
-                                @checked($row['basis_perhitungan'] === 'kegiatan')
-                                title="Basis Kegiatan (hanya bisa diubah dari halaman Presensi Bulanan)">
+                                @checked($row['basis_perhitungan_asli'] === 'kegiatan')
+                                title="Verifikasi Kegiatan (hanya bisa diubah dari halaman Presensi Bulanan)">
                         </td>
                         <td style="color:#92400e;font-weight:600" class="{{ $kelasBasisKegiatan }}">Kegiatan</td>
                         <td class="col-efektif {{ $kelasBasisKegiatan }}">{{ $row['kegiatan_mulai'] ?? '00.00' }}</td>
@@ -970,6 +985,15 @@
                     </tr>
                 </tfoot>
             </table>
+        </div>
+
+         {{-- ========= LEGEND ========= --}}
+        <div class="d-flex flex-wrap gap-3 mt-3" style="font-size:.75rem;color:#6b7280">
+            <span><span style="display:inline-block;width:14px;height:14px;background:#fff7ed;border:1px solid #d97706;border-radius:2px;vertical-align:middle"></span> Hari Libur (tidak masuk)</span>
+            <span><span style="display:inline-block;width:14px;height:14px;background:#fefce8;border:1px solid #ca8a04;border-radius:2px;vertical-align:middle"></span> Lembur Hari Libur (masuk di hari libur)</span>
+            <span><span style="display:inline-block;width:14px;height:14px;background:#dcfce7;border:1px solid #16a34a;border-radius:2px;vertical-align:middle"></span> Hari Libur Nasional (dicentang driver saat absen)</span>
+            <span><span style="display:inline-block;width:14px;height:14px;background:#fee2e2;border:1px solid #dc2626;border-radius:2px;vertical-align:middle"></span> Izin (sakit/tidak masuk dengan alasan)</span>
+            <span><span style="display:inline-block;width:14px;height:14px;background:#fff;border:1px solid #d1d5db;border-radius:2px;vertical-align:middle;opacity:.5"></span> Tidak Hadir (tanpa keterangan)</span>
         </div>
 
         {{-- ========= MODAL DETAIL PER HARI ========= --}}
@@ -1071,12 +1095,6 @@
             </div>
         </div>
 
-        {{-- ========= LEGEND ========= --}}
-        <div class="d-flex flex-wrap gap-3 mt-3" style="font-size:.75rem;color:#6b7280">
-            <span><span style="display:inline-block;width:14px;height:14px;background:#fff7ed;border:1px solid #d97706;border-radius:2px;vertical-align:middle"></span> Hari Libur</span>
-            <span><span style="display:inline-block;width:14px;height:14px;background:#fefce8;border:1px solid #ca8a04;border-radius:2px;vertical-align:middle"></span> Lembur Hari Libur</span>
-            <span><span style="display:inline-block;width:14px;height:14px;background:#fff;border:1px solid #d1d5db;border-radius:2px;vertical-align:middle;opacity:.5"></span> Tidak Hadir</span>
-        </div>
 
     </div><!-- /.report-card detail -->
 
