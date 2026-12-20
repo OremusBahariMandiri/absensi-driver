@@ -953,6 +953,57 @@ class AbsensiDriverController extends Controller
      * Dibuat public supaya bisa dipakai ulang dari ApprovalController saat
      * membuat snapshot data pengajuan approval.
      */
+    /**
+     * Ubah koleksi PekerjaanDriver (1 sesi absensi) jadi array rincian untuk
+     * modal detail presensi: tiap trip/pekerjaan, kegiatan per kendaraan +
+     * layanan, dan kondisi kendaraan (catatan + foto awal/akhir). Dipakai
+     * terpisah untuk sesi normal & sesi tambahan supaya tidak tercampur.
+     */
+    private function pekerjaanKeDetailModal($pekerjaanDriverCollection): array
+    {
+        return $pekerjaanDriverCollection->map(function ($pekerjaan) {
+            return [
+                'waktu_mulai'   => $pekerjaan->wktu_mul_keg ? Carbon::parse($pekerjaan->wktu_mul_keg)->format('H:i') : null,
+                'waktu_selesai' => $pekerjaan->wktu_sel_keg ? Carbon::parse($pekerjaan->wktu_sel_keg)->format('H:i') : null,
+                'catatan_awal'  => $pekerjaan->catatan_awal_keg,
+                'catatan_akhir' => $pekerjaan->catatan_akhir_keg,
+                'kegiatan' => $pekerjaan->kegiatan->map(fn ($keg) => [
+                    'kendaraan'      => $keg->kendaraan
+                        ? trim($keg->kendaraan->nopol_kend . ' (' . $keg->kendaraan->merk_kend . ')')
+                        : '-',
+                    'layanan'        => $keg->layanan->nama_layanan ?? '-',
+                    'keterangan'     => $keg->ket_kegiatan,
+                    'is_jalan_dinas' => (bool) $keg->is_jalan_dinas,
+                ])->values(),
+                'kondisi_kendaraan' => $pekerjaan->kondisiKendaraan->map(fn ($kk) => [
+                    'kendaraan'         => $kk->kendaraan
+                        ? trim($kk->kendaraan->nopol_kend . ' (' . $kk->kendaraan->merk_kend . ')')
+                        : '-',
+                    'km_awal'           => $kk->km_awal,
+                    'km_akhir'          => $kk->km_akhir,
+                    'bbm_awal'          => $kk->bbm_awal,
+                    'bbm_akhir'         => $kk->bbm_akhir,
+                    'saldo_awal_etoll'  => $kk->saldo_awal_etoll,
+                    'saldo_akhir_etoll' => $kk->saldo_akhir_etoll,
+                    'saldo_kas_awal'    => $kk->saldo_kas_awal,
+                    'saldo_kas_akhir'   => $kk->saldo_kas_akhir,
+                    'kebersihan_awal'   => $kk->kebersihan_awal,
+                    'kebersihan_akhir'  => $kk->kebersihan_akhir,
+                    'catatan_awal'      => $kk->catatan_awal,
+                    'catatan_akhir'     => $kk->catatan_akhir,
+                    'foto_masuk'    => collect([$kk->foto_msk_1, $kk->foto_msk_2, $kk->foto_msk_3])
+                        ->filter()
+                        ->map(fn ($p) => Storage::disk('public')->url($p))
+                        ->values(),
+                    'foto_pulang'   => collect([$kk->foto_plg_1, $kk->foto_plg_2, $kk->foto_plg_3])
+                        ->filter()
+                        ->map(fn ($p) => Storage::disk('public')->url($p))
+                        ->values(),
+                ])->values(),
+            ];
+        })->values()->all();
+    }
+
     public function buildLaporanBulananData(Request $request): array
     {
         $authUser = Auth::user();
@@ -1025,7 +1076,9 @@ class AbsensiDriverController extends Controller
             // menimpa/membuang sesi lain di hari yang sama).
             $absensiMap = AbsensiDriver::with([
                     'pekerjaanDriver',
-                    'pekerjaanDriver.kegiatan',
+                    'pekerjaanDriver.kegiatan.kendaraan',
+                    'pekerjaanDriver.kegiatan.layanan',
+                    'pekerjaanDriver.kondisiKendaraan.kendaraan',
                 ])
                 ->where('id_kode_a01', $driver->id_kode)
                 ->whereBetween('wktu_mul_abs', [
@@ -1145,6 +1198,16 @@ class AbsensiDriverController extends Controller
                     'absensi_pulang'   => null,
                     'kegiatan_mulai'   => null,
                     'kegiatan_selesai' => null,
+                    'absensi_foto_masuk'    => null,
+                    'absensi_foto_pulang'   => null,
+                    'absensi_lokasi_masuk'  => null,
+                    'absensi_lokasi_pulang' => null,
+                    'abs_tambahan_foto_masuk'    => null,
+                    'abs_tambahan_foto_pulang'   => null,
+                    'abs_tambahan_lokasi_masuk'  => null,
+                    'abs_tambahan_lokasi_pulang' => null,
+                    'laporan_pekerjaan' => [],
+                    'tambahan_laporan_pekerjaan' => [],
                     'efektif_masuk'  => null,
                     'efektif_pulang' => null,
                     'efektif_menit'  => 0,
@@ -1154,6 +1217,13 @@ class AbsensiDriverController extends Controller
                     'upah_lembur'    => 0,
                     'upah_dinas'     => 0,
                     'keterangan'     => '',
+                    // Checklist basis perhitungan resmi (Absensi vs Kegiatan)
+                    // untuk hari ini — lihat blok $absensi di bawah.
+                    'basis_perhitungan'   => 'kegiatan',
+                    'absensi_id'          => null,
+                    'efektif_resmi_menit' => 0,
+                    'lembur_resmi_menit'  => 0,
+                    'upah_resmi'          => 0,
                     // Basis "Absensi" (lihat hitungEfektifLembur) — khusus baris
                     // "Absensi" di laporan presensi bulanan.
                     'absensi_efektif_menit'  => 0,
@@ -1207,13 +1277,23 @@ class AbsensiDriverController extends Controller
                     // langsung di-pluck tanpa grouping, catatan yang sama akan
                     // ke-looping berulang (mis. "antar barang, antar barang,
                     // antar barang" utk 3 layanan di 1 kendaraan yang sama).
-                    $semuaKegiatan   = $absensi->pekerjaanDriver->flatMap->kegiatan;
-                    $ketPerKendaraan = $semuaKegiatan->groupBy('id_kode_a03')
+                    // "Keterangan" (ringkas) & "Laporan Pekerjaan" (lengkap) di sini
+                    // KHUSUS dari sesi NORMAL saja — supaya laporan sesi tambahan
+                    // tidak tercampur/selang-seling, dan masing2 (normal vs
+                    // tambahan) jadi 1 section utuh sendiri2 di modal detail.
+                    $kegiatanNormal  = $absensiNormal->pekerjaanDriver->flatMap->kegiatan;
+                    $ketPerKendaraan = $kegiatanNormal->groupBy('id_kode_a03')
                         ->map(fn ($kegGrup) => $kegGrup->pluck('ket_kegiatan')->filter()->unique()->implode(', '))
                         ->filter()
                         ->values();
                     $row['keterangan'] = $ketPerKendaraan->implode(' | ');
+
+                    // Jalan dinas tetap dicek dari GABUNGAN semua sesi hari itu
+                    // (tunjangan jalan dinas berlaku 1x per hari, lintas sesi).
+                    $semuaKegiatan = $absensi->pekerjaanDriver->flatMap->kegiatan;
                     $hasDinas = $semuaKegiatan->where('is_jalan_dinas', true)->isNotEmpty();
+
+                    $row['laporan_pekerjaan'] = $this->pekerjaanKeDetailModal($absensiNormal->pekerjaanDriver);
 
                     // Ambil jam masuk/pulang aktual dari data pekerjaan driver sesi
                     // NORMAL saja (wktu_mul_keg = mulai kegiatan, wktu_sel_keg =
@@ -1239,6 +1319,15 @@ class AbsensiDriverController extends Controller
                     $row['absensi_pulang']   = $selAbs ? $selAbs->format('H:i') : null;
                     $row['kegiatan_mulai']   = $pekerjaanMulai ? $pekerjaanMulai->format('H:i') : null;
                     $row['kegiatan_selesai'] = $pekerjaanSelesai ? $pekerjaanSelesai->format('H:i') : null;
+
+                    // Foto selfie & koordinat absen masuk/pulang (sesi normal) —
+                    // dipakai di modal detail "Keterangan" pada laporan.
+                    $row['absensi_foto_masuk']    = $absensiNormal->foto_mul_abs ? Storage::disk('public')->url($absensiNormal->foto_mul_abs) : null;
+                    $row['absensi_foto_pulang']   = $absensiNormal->foto_sel_abs ? Storage::disk('public')->url($absensiNormal->foto_sel_abs) : null;
+                    $row['absensi_lokasi_masuk']  = ($absensiNormal->lat_mul_abs && $absensiNormal->lng_mul_abs)
+                        ? ['lat' => $absensiNormal->lat_mul_abs, 'lng' => $absensiNormal->lng_mul_abs] : null;
+                    $row['absensi_lokasi_pulang'] = ($absensiNormal->lat_sel_abs && $absensiNormal->lng_sel_abs)
+                        ? ['lat' => $absensiNormal->lat_sel_abs, 'lng' => $absensiNormal->lng_sel_abs] : null;
 
                     // --- Basis "Kegiatan" (wktu_mul_keg/wktu_sel_keg, fallback absensi
                     //     kalau pekerjaan belum dicatat) — ini basis RESMI yang dipakai
@@ -1319,12 +1408,21 @@ class AbsensiDriverController extends Controller
                         $row['abs_tambahan_masuk']  = $mulAbsT->format('H:i');
                         $row['abs_tambahan_pulang'] = $selAbsT ? $selAbsT->format('H:i') : null;
 
+                        $row['abs_tambahan_foto_masuk']    = $absensiTambahan->foto_mul_abs ? Storage::disk('public')->url($absensiTambahan->foto_mul_abs) : null;
+                        $row['abs_tambahan_foto_pulang']   = $absensiTambahan->foto_sel_abs ? Storage::disk('public')->url($absensiTambahan->foto_sel_abs) : null;
+                        $row['abs_tambahan_lokasi_masuk']  = ($absensiTambahan->lat_mul_abs && $absensiTambahan->lng_mul_abs)
+                            ? ['lat' => $absensiTambahan->lat_mul_abs, 'lng' => $absensiTambahan->lng_mul_abs] : null;
+                        $row['abs_tambahan_lokasi_pulang'] = ($absensiTambahan->lat_sel_abs && $absensiTambahan->lng_sel_abs)
+                            ? ['lat' => $absensiTambahan->lat_sel_abs, 'lng' => $absensiTambahan->lng_sel_abs] : null;
+
                         $kegT = $absensiTambahan->pekerjaanDriver->flatMap->kegiatan;
                         $row['keterangan_tambahan'] = $kegT->groupBy('id_kode_a03')
                             ->map(fn ($kegGrup) => $kegGrup->pluck('ket_kegiatan')->filter()->unique()->implode(', '))
                             ->filter()
                             ->values()
                             ->implode(' | ');
+
+                        $row['tambahan_laporan_pekerjaan'] = $this->pekerjaanKeDetailModal($absensiTambahan->pekerjaanDriver);
 
                         $pekerjaanMulaiT = $absensiTambahan->pekerjaanDriver
                             ->pluck('wktu_mul_keg')
@@ -1377,12 +1475,17 @@ class AbsensiDriverController extends Controller
                         // abs_tambahan_upah_lembur: cosmetic saja (lihat bawah).
                     }
 
-                    // --- Biaya/upah lembur: dihitung SEKALI per hari dari TOTAL
-                    //     menit lembur (basis Kegiatan normal + Kegiatan
-                    //     Tambahan kalau ada), supaya bracket master data Lembur
-                    //     Per Jam/Hari Libur yang kepakai sesuai TOTAL jam
-                    //     lembur hari itu, dan supaya tidak dobel pakai master
-                    //     data walau harinya punya 2 sesi (normal + tambahan). ---
+                    // --- Biaya/upah lembur: dihitung per hari dari TOTAL menit
+                    //     lembur masing-masing basis (normal + Tambahan kalau
+                    //     ada), supaya bracket master data Lembur Per Jam/Hari
+                    //     Libur yang kepakai sesuai TOTAL jam lembur hari itu,
+                    //     dan supaya tidak dobel pakai master data walau
+                    //     harinya punya 2 sesi (normal + tambahan). Kedua basis
+                    //     ("Kegiatan" & "Absensi") tetap dihitung (cosmetic,
+                    //     ditampilkan di masing-masing baris laporan) — basis
+                    //     mana yang RESMI dipakai ke total/rekap bulanan
+                    //     ditentukan oleh checklist "basis_perhitungan" di
+                    //     bawah. ---
                     $totalLemburMenitHariIni = $row['lembur_menit'] + $row['keg_tambahan_lembur_menit'];
                     $upahHariIni = $this->cariUpahLembur(
                         $totalLemburMenitHariIni, $isHariKerja, $hariNama,
@@ -1391,20 +1494,6 @@ class AbsensiDriverController extends Controller
                     $row['upah_lembur']             = $upahHariIni['nominal'];
                     $row['keg_tambahan_upah_lembur'] = 0; // sudah termasuk di $row['upah_lembur'] gabungan
 
-                    if ($upahHariIni['id']) {
-                        if ($isHariKerja) {
-                            $pakaiLemburPerJam[$upahHariIni['id']]
-                                = ($pakaiLemburPerJam[$upahHariIni['id']] ?? 0) + 1;
-                        } else {
-                            $pakaiLemburHariLibur[$upahHariIni['id']]
-                                = ($pakaiLemburHariLibur[$upahHariIni['id']] ?? 0) + 1;
-                        }
-                    }
-
-                    // Basis "Absensi" (cosmetic, untuk baris "Absensi"/"Abs
-                    // Tambahan" saja) — digabung dgn pola yang sama, tapi TIDAK
-                    // ditally ke pakaiLemburPerJam/HariLibur (itu khusus basis
-                    // Kegiatan di atas, supaya tidak dobel pakai master data).
                     $totalAbsLemburMenitHariIni = $row['absensi_lembur_menit'] + $row['abs_tambahan_lembur_menit'];
                     $upahAbsHariIni = $this->cariUpahLembur(
                         $totalAbsLemburMenitHariIni, $isHariKerja, $hariNama,
@@ -1412,6 +1501,43 @@ class AbsensiDriverController extends Controller
                     );
                     $row['absensi_upah_lembur']      = $upahAbsHariIni['nominal'];
                     $row['abs_tambahan_upah_lembur']  = 0; // sudah termasuk di absensi_upah_lembur gabungan
+
+                    // --- Checklist "basis_perhitungan" (Absensi vs Kegiatan) —
+                    //     disimpan di kolom basis_perhitungan milik sesi
+                    //     normal hari itu. Kalau belum pernah dipilih (null),
+                    //     tetap default ke "kegiatan" supaya perilaku data
+                    //     lama tidak berubah. ---
+                    $basisPilihan      = $absensiNormal->basis_perhitungan ?: 'kegiatan';
+                    $pakaiBasisAbsensi = ($basisPilihan === 'absensi');
+
+                    $row['basis_perhitungan'] = $basisPilihan;
+                    $row['absensi_id']        = $absensiNormal->id;
+
+                    $efektifResmiMenit = $pakaiBasisAbsensi
+                        ? ($row['absensi_efektif_menit'] + $row['abs_tambahan_efektif_menit'])
+                        : ($row['efektif_menit'] + $row['keg_tambahan_efektif_menit']);
+                    $lemburResmiMenit = $pakaiBasisAbsensi
+                        ? ($row['absensi_lembur_menit'] + $row['abs_tambahan_lembur_menit'])
+                        : ($row['lembur_menit'] + $row['keg_tambahan_lembur_menit']);
+                    $upahResmiHariIni = $pakaiBasisAbsensi ? $upahAbsHariIni : $upahHariIni;
+
+                    $row['efektif_resmi_menit'] = $efektifResmiMenit;
+                    $row['lembur_resmi_menit']  = $lemburResmiMenit;
+                    $row['upah_resmi']          = $upahResmiHariIni['nominal'];
+
+                    // Tally pemakaian master data Lembur HANYA dari basis yang
+                    // RESMI dipakai hari itu, supaya rincian "Perhitungan
+                    // Lembur" (section upah bulanan) tetap sinkron 1:1 dengan
+                    // total/rekap bulanan & tidak dobel pakai master data.
+                    if ($upahResmiHariIni['id']) {
+                        if ($isHariKerja) {
+                            $pakaiLemburPerJam[$upahResmiHariIni['id']]
+                                = ($pakaiLemburPerJam[$upahResmiHariIni['id']] ?? 0) + 1;
+                        } else {
+                            $pakaiLemburHariLibur[$upahResmiHariIni['id']]
+                                = ($pakaiLemburHariLibur[$upahResmiHariIni['id']] ?? 0) + 1;
+                        }
+                    }
                 } else {
                     // Hari tanpa absensi: keterangan dibiarkan kosong (tidak lagi
                     // otomatis diisi nama hari seperti "Minggu"/"Sabtu") — KECUALI
@@ -1428,9 +1554,9 @@ class AbsensiDriverController extends Controller
                 // basis Kegiatan Tambahan, supaya jam kerja tambahan tetap
                 // ikut ke rekap/upah lembur bulanan walau ditampilkan di
                 // baris terpisah ("Keg Tambahan").
-                $totalEfektifMenit += $row['efektif_menit'] + $row['keg_tambahan_efektif_menit'];
-                $totalLemburMenit  += $row['lembur_menit'] + $row['keg_tambahan_lembur_menit'];
-                $totalUpahLembur   += $row['upah_lembur'] + $row['keg_tambahan_upah_lembur'];
+                $totalEfektifMenit += $row['efektif_resmi_menit'];
+                $totalLemburMenit  += $row['lembur_resmi_menit'];
+                $totalUpahLembur   += $row['upah_resmi'];
                 $totalUpahDinas    += $row['upah_dinas'];
 
                 $rows[] = $row;
@@ -1548,7 +1674,11 @@ class AbsensiDriverController extends Controller
      */
     public function presensiBulanan(Request $request)
     {
-        return view('absensi-driver.presensi-bulanan', $this->buildLaporanBulananData($request));
+        $user = Auth::user();
+        $data = $this->buildLaporanBulananData($request);
+        $data['bolehUbahBasisPerhitungan'] = $user->isSuperAdmin() || $user->hasAccess('presensi-bulanan', 'pilih_jenis');
+
+        return view('absensi-driver.presensi-bulanan', $data);
     }
 
     /**
@@ -1649,6 +1779,38 @@ class AbsensiDriverController extends Controller
 
         return redirect()->route('absensi.show', $absensi->id)
             ->with('success', 'Data absensi berhasil diperbarui.');
+    }
+
+    /**
+     * Checklist "basis perhitungan" (Absensi vs Kegiatan) per hari di laporan
+     * Presensi Bulanan — hanya role yang punya hak akses "ubah" pada menu
+     * "Absensi Driver" (RBAC) yang boleh mengubahnya. Disimpan di record
+     * absensi sesi NORMAL hari itu (id yang dikirim dari form checklist di
+     * halaman laporan). Dalam 1 hari hanya boleh 1 basis yang aktif, jadi
+     * tidak ada mode "toggle gabungan" — kirim ulang nilai yang sama untuk
+     * membatalkan pilihan (reset ke null/default "kegiatan").
+     */
+    public function updateBasisPerhitungan(Request $request, $id)
+    {
+        $user = Auth::user();
+
+        if (!$user->isSuperAdmin() && !$user->hasAccess('presensi-bulanan', 'pilih_jenis')) {
+            return redirect()->route('absensi.presensi.bulanan')
+                ->with('error', 'Anda tidak memiliki akses "Pemilihan Jenis" untuk mengubah basis perhitungan presensi.');
+        }
+
+        $request->validate([
+            'basis_perhitungan' => 'nullable|in:absensi,kegiatan',
+        ]);
+
+        $absensi = AbsensiDriver::findOrFail($id);
+        $absensi->update([
+            'basis_perhitungan' => $request->get('basis_perhitungan') ?: null,
+            'updated_by'        => $user->id_kode,
+        ]);
+
+        return redirect()->back()
+            ->with('success', 'Basis perhitungan presensi berhasil diperbarui.');
     }
 
     public function destroy($id)

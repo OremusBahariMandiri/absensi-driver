@@ -197,6 +197,8 @@ class User extends Authenticatable
                         return (bool)$access->hapus_acs;
                     case 'download':
                         return (bool)$access->download_acs;
+                    case 'pilih_jenis':
+                        return (bool)$access->pilih_jenis_acs;
                     case 'detail':
                         return (bool)$access->detail_acs;
                     case 'monitoring':

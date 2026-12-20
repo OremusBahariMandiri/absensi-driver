@@ -27,6 +27,7 @@ class AbsensiDriver extends Model
         'foto_sel_abs_hash',
         'is_tambahan',
         'is_hari_libur_nasional',
+        'basis_perhitungan',
         'wktu_reminder_laporan_terkirim',
         'wktu_reminder_laporan_1_terkirim',
         'wktu_reminder_laporan_2_terkirim',

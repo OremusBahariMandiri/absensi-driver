@@ -135,6 +135,23 @@
     .col-efektif { background: rgba(16,185,129,.04); }
     .col-lembur  { background: rgba(245,158,11,.04); }
 
+    /* Basis perhitungan yang dipakai (Absensi/Kegiatan) — view-only di
+       laporan ini (hanya bisa diubah dari halaman Presensi Bulanan). Baris
+       yang dipilih dicerahkan, yang tidak dipilih diredupkan. Hanya berlaku
+       pada sel kolom "Jenis" s.d. "Total Jam"/"Upah Lembur", kolom
+       No/Tanggal/Hari sengaja tidak terkena. */
+    .basis-redup { opacity: .4; }
+    .basis-sorot { background: rgba(37,99,235,.07); font-weight: 600; }
+    .basis-badge {
+        display: inline-block;
+        font-size: .62rem;
+        font-weight: 700;
+        padding: 1px 5px;
+        border-radius: 4px;
+        background: #dbeafe;
+        color: #1d4ed8;
+    }
+
     /* Total row */
     .tbl-presensi tfoot td {
         padding: 8px 7px;
@@ -261,6 +278,99 @@
         .tbl-presensi { font-size: .7rem; }
         .sign-section { margin-top: 1.5rem; }
     }
+
+    /* ===== Modal Detail Presensi — meniru style halaman Absensi/Laporan Pekerjaan (ad-*) ===== */
+    .ad-section { background: #fff; border-radius: 14px; border: 1px solid var(--border-color, #e5e7eb);
+                  padding: .9rem 1rem; }
+    .ad-section + .ad-section { margin-top: .85rem; }
+    .ad-section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: .7rem; flex-wrap: wrap; gap: .5rem; }
+    .ad-section-header h2 { font-size: .85rem; font-weight: 700; color: #1f2937; margin: 0; text-transform: uppercase; letter-spacing: .03em; }
+    .ad-section-header h2 i { color: #2563eb; }
+    .ad-stat-row { display: flex; gap: .55rem; flex-wrap: wrap; }
+    .ad-stat-tile { flex: 1 1 100px; background: #f9fafb; border-radius: 12px; padding: .6rem .7rem; text-align: center; }
+    .ad-stat-label { font-size: .68rem; color: #6b7280; font-weight: 600; margin-bottom: .2rem; }
+    .ad-stat-value { font-size: .92rem; font-weight: 700; color: #1f2937; }
+    .ad-stat-group-label {
+        font-size: .68rem; text-transform: uppercase; letter-spacing: .04em; color: #9ca3af;
+        font-weight: 700; margin: .7rem 0 .4rem; display: flex; align-items: center; gap: .35rem;
+    }
+    .chip { display: inline-flex; align-items: center; padding: .2rem .6rem; border-radius: 999px; font-size: .68rem; font-weight: 700; }
+    .chip-blue   { background: #dbeafe; color: #1d4ed8; }
+    .chip-teal   { background: #ccfbf1; color: #0f766e; }
+    .chip-purple { background: #ede9fe; color: #6d28d9; }
+    .ad-empty { text-align: center; padding: 1.2rem 1rem; color: #9ca3af; font-size: .8rem; }
+
+    .detail-session-box { border: none; border-radius: 0; padding: 0; background: transparent; }
+    .detail-session-title {
+        font-size: .88rem; font-weight: 700; margin-bottom: .6rem;
+        display: flex; align-items: center; gap: .4rem;
+    }
+    .basis-pill {
+        display: inline-block; padding: .25rem .7rem; border-radius: 999px;
+        font-size: .72rem; font-weight: 700; text-transform: uppercase;
+        background: #dbeafe; color: #1d4ed8;
+    }
+
+    .detail-photos { display: flex; gap: .6rem; flex-wrap: wrap; }
+    .detail-photo-box { text-align: center; }
+    .detail-photo-box img {
+        width: 60px; height: 60px; object-fit: cover; border-radius: 10px; border: 1px solid #e5e7eb; cursor: zoom-in;
+    }
+    .detail-photo-box .dpb-lbl { font-size: .63rem; color: #6b7280; margin-top: .25rem; }
+    .detail-pill {
+        display: inline-flex; align-items: center; gap: .3rem;
+        background: #eff6ff; color: #1d4ed8; border-radius: 999px;
+        padding: .3rem .7rem; font-size: .74rem; font-weight: 600; text-decoration: none;
+    }
+    .detail-pill:hover { background: #dbeafe; color: #1d4ed8; }
+    .detail-note-box {
+        background: #fffbeb; border: 1px solid #fde68a; border-radius: 10px;
+        padding: .6rem .8rem; font-size: .82rem; color: #374151;
+    }
+
+    /* Kartu per trip (1 pekerjaan) di dalam Laporan Pekerjaan */
+    .trip-card {
+        background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 12px;
+        padding: .7rem .85rem; margin-bottom: .6rem;
+    }
+    .trip-card:last-child { margin-bottom: 0; }
+    .trip-card-time { font-size: .78rem; font-weight: 700; color: #1f2937; margin-bottom: .45rem; display:flex; align-items:center; gap:.35rem; }
+    .trip-card-time i { color: #2563eb; }
+    .trip-note-row { display: flex; gap: .5rem; font-size: .78rem; margin-bottom: .3rem; }
+    .trip-note-row .tnr-label { flex: 0 0 90px; color: #6b7280; font-weight: 600; }
+    .trip-note-row .tnr-value { color: #374151; white-space: pre-line; }
+    .trip-keg-group {
+        padding: .5rem 0; border-top: 1px dashed #e5e7eb;
+    }
+    .trip-keg-group .tkg-vehicle {
+        font-size: .8rem; font-weight: 700; color: #1f2937; margin-bottom: .35rem;
+    }
+    .trip-keg-group .tkg-layanan-row {
+        padding: .3rem 0 .3rem .9rem; border-left: 2px solid #e5e7eb; margin-bottom: .3rem;
+    }
+    .trip-keg-group .tkg-layanan-row:last-child { margin-bottom: 0; }
+    .trip-keg-group .tkg-layanan { font-size: .78rem; font-weight: 600; color: #374151; }
+    .trip-keg-group .tkg-ket { font-size: .78rem; color: #6b7280; margin-top: .15rem; white-space: pre-line; }
+
+    /* Tabel Kondisi Kendaraan — meniru tabel di Laporan Pekerjaan */
+    .cond-table-wrap { overflow-x: auto; margin-top: .5rem; }
+    table.cond-table { width: 100%; font-size: .74rem; border-collapse: separate; border-spacing: 0; min-width: 560px; }
+    table.cond-table th, table.cond-table td { padding: .35rem .5rem; text-align: center; white-space: nowrap; }
+    table.cond-table thead th {
+        font-weight: 400; color: #6b7280; border-bottom: 2px solid #e5e7eb;
+    }
+    table.cond-table thead tr:first-child th { font-weight: 700; color: #374151; }
+    table.cond-table th.grp-kendaraan, table.cond-table td.cell-kendaraan { text-align: left; white-space: normal; min-width: 110px; }
+    table.cond-table .grp-km    { background: #f0fdf4; }
+    table.cond-table .grp-bbm   { background: #fefce8; }
+    table.cond-table .grp-etoll { background: #fff1f2; }
+    table.cond-table .grp-kas   { background: #faf5ff; }
+    table.cond-table .sel-km    { font-weight: 700; color: #166534; }
+    table.cond-table .sel-bbm   { font-weight: 700; color: #854d0e; }
+    table.cond-table .sel-etoll { font-weight: 700; color: #9f1239; }
+    table.cond-table .sel-kas   { font-weight: 700; color: #6b21a8; }
+    table.cond-table tbody tr:not(:last-child) td { border-bottom: 1px solid #f3f4f6; }
+
 </style>
 @endpush
 
@@ -535,21 +645,6 @@
             </div>
         </div>
 
-        {{-- Signature --}}
-        <div class="sign-section">
-            <div class="sign-box">
-                <div class="sign-label">Diperiksa,</div>
-                <div class="sign-name">( _____________________ )</div>
-            </div>
-            <div class="sign-box">
-                <div class="sign-label">Mengetahui,</div>
-                <div class="sign-name">( _____________________ )</div>
-            </div>
-            <div class="sign-box" style="text-align:right">
-                <div class="sign-label">{{ $bulanNames[$bulan] }} {{ $tahun }}</div>
-                <div class="sign-name">HRD / Administrasi</div>
-            </div>
-        </div>
 
     </div><!-- /.report-card rekap -->
 
@@ -636,13 +731,14 @@
                         <th rowspan="2" style="width:32px">No</th>
                         <th rowspan="2" style="width:80px">Tanggal</th>
                         <th rowspan="2" style="width:68px">Hari</th>
+                        <th rowspan="2" style="width:56px">Basis</th>
                         <th rowspan="2" style="width:80px">Jenis</th>
                         <th colspan="3" style="background:#1648c0">Jam Efektif</th>
                         <th colspan="3" style="background:#b45309">Jam Lembur</th>
                         <th rowspan="2" style="width:70px">Total Jam</th>
                         <th rowspan="2" style="width:90px">Upah Lembur</th>
                         <th rowspan="2" style="width:90px">Upah Dinas</th>
-                        <th rowspan="2" style="min-width:120px">Keterangan</th>
+                        <th rowspan="2" style="width:46px">Info</th>
                     </tr>
                     <tr class="sub-head">
                         <th style="width:58px;background:#1e40af">Masuk</th>
@@ -706,6 +802,12 @@
                         $splitBaris  = $row['has_absensi'];
                         $adaTambahan = $row['has_absensi_tambahan'];
                         $jumlahBaris = $splitBaris ? ($adaTambahan ? 4 : 2) : 1;
+
+                        // Kelas highlight/dim basis perhitungan (view-only — hanya
+                        // bisa diubah dari halaman Presensi Bulanan). Berlaku di
+                        // sel kolom "Jenis" s.d. "Total Jam"/"Upah Lembur" saja.
+                        $kelasBasisAbsensi  = $row['basis_perhitungan'] === 'absensi'  ? 'basis-sorot' : 'basis-redup';
+                        $kelasBasisKegiatan = $row['basis_perhitungan'] === 'kegiatan' ? 'basis-sorot' : 'basis-redup';
                     @endphp
                     <tr class="{{ $rowClass }}">
                         <td rowspan="{{ $jumlahBaris }}">{{ $i + 1 }}</td>
@@ -713,20 +815,27 @@
                         <td rowspan="{{ $jumlahBaris }}">{{ $row['hari'] }}</td>
 
                         {{-- Baris 1: Absensi (check-in / check-out) --}}
-                        <td style="color:#1648c0;font-weight:600">{{ $splitBaris ? 'Absensi' : '—' }}</td>
-                        <td class="col-efektif">{{ $row['absensi_masuk'] ?? '00.00' }}</td>
-                        <td class="col-efektif">{{ $row['absensi_pulang'] ?? ($splitBaris ? '...' : '00.00') }}</td>
-                        <td class="col-efektif fw-semibold">{{ $absEfektifJam }}</td>
+                        <td class="{{ $splitBaris ? $kelasBasisAbsensi : '' }}">
+                            @if($splitBaris)
+                                <input type="radio" class="form-check-input" disabled
+                                    @checked($row['basis_perhitungan'] === 'absensi')
+                                    title="Basis Absensi (hanya bisa diubah dari halaman Presensi Bulanan)">
+                            @endif
+                        </td>
+                        <td style="color:#1648c0;font-weight:600" class="{{ $splitBaris ? $kelasBasisAbsensi : '' }}">{{ $splitBaris ? 'Absensi' : '—' }}</td>
+                        <td class="col-efektif {{ $splitBaris ? $kelasBasisAbsensi : '' }}">{{ $row['absensi_masuk'] ?? '00.00' }}</td>
+                        <td class="col-efektif {{ $splitBaris ? $kelasBasisAbsensi : '' }}">{{ $row['absensi_pulang'] ?? ($splitBaris ? '...' : '00.00') }}</td>
+                        <td class="col-efektif fw-semibold {{ $splitBaris ? $kelasBasisAbsensi : '' }}">{{ $absEfektifJam }}</td>
 
                         {{-- Jam Lembur (basis Absensi) --}}
-                        <td class="col-lembur">{{ $row['absensi_lembur_mulai'] ?? '00.00' }}</td>
-                        <td class="col-lembur">{{ $row['absensi_lembur_selesai'] ?? '00.00' }}</td>
-                        <td class="col-lembur fw-semibold">{{ $absLemburJam }}</td>
+                        <td class="col-lembur {{ $splitBaris ? $kelasBasisAbsensi : '' }}">{{ $row['absensi_lembur_mulai'] ?? '00.00' }}</td>
+                        <td class="col-lembur {{ $splitBaris ? $kelasBasisAbsensi : '' }}">{{ $row['absensi_lembur_selesai'] ?? '00.00' }}</td>
+                        <td class="col-lembur fw-semibold {{ $splitBaris ? $kelasBasisAbsensi : '' }}">{{ $absLemburJam }}</td>
 
                         {{-- Total Jam (basis Absensi). Kalau ada Abs Tambahan, sel
                              ini digabung (rowspan 2) dgn baris Abs Tambahan &
                              dijumlahkan (Absensi + Abs Tambahan). --}}
-                        <td class="fw-semibold" rowspan="{{ $adaTambahan ? 2 : 1 }}">
+                        <td class="fw-semibold {{ $splitBaris ? $kelasBasisAbsensi : '' }}" rowspan="{{ $adaTambahan ? 2 : 1 }}">
                             @if($adaTambahan)
                                 {{ $fmtJam($absTotalMenit + $absTTotalMenit) }}
                                 <div class="fw-normal" style="font-size:.68rem;color:#6b7280">{{ $absTotalJam }} + {{ $fmtJam($absTTotalMenit) }}</div>
@@ -738,7 +847,7 @@
                         {{-- Upah Lembur (basis Absensi) — sudah dihitung gabungan
                              (normal + tambahan) dari 1 master lembur yang sama,
                              jadi sel ini digabung (rowspan 2) dgn Abs Tambahan. --}}
-                        <td rowspan="{{ $adaTambahan ? 2 : 1 }}">
+                        <td class="{{ $splitBaris ? $kelasBasisAbsensi : '' }}" rowspan="{{ $adaTambahan ? 2 : 1 }}">
                             @if($row['absensi_upah_lembur'] > 0)
                                 Rp {{ number_format($row['absensi_upah_lembur'], 0, ',', '.') }}
                             @else
@@ -757,56 +866,58 @@
                             @endif
                         </td>
 
-                        {{-- Keterangan (1 nilai per hari) --}}
-                        <td class="text-left-cell" style="color:#374151" rowspan="{{ $jumlahBaris }}">
-                            @if(!$row['has_absensi'] && $row['is_izin'])
-                                <span style="color:#c2410c;font-weight:600">Izin</span>
-                                &nbsp;· {{ $row['izin_alasan'] }}
-                            @elseif(!$row['is_hari_kerja'] && $row['has_absensi'])
-                                <span style="color:#b45309">Lembur Hari Libur</span>
-                                @if($row['keterangan'])
-                                    &nbsp;· {{ $row['keterangan'] }}
-                                @endif
+                        {{-- Keterangan (1 nilai per hari) — ringkas jadi tombol
+                             icon info, detail lengkapnya tampil di modal. --}}
+                        <td class="text-center" rowspan="{{ $jumlahBaris }}">
+                            @if($row['has_absensi'] || $row['is_izin'])
+                            <button type="button" class="btn btn-sm btn-outline-primary rounded-circle p-0"
+                                    style="width:26px;height:26px;line-height:1;"
+                                    data-bs-toggle="modal" data-bs-target="#detailHari{{ $i }}"
+                                    title="Lihat detail lengkap presensi hari ini">
+                                <i class="fas fa-circle-info"></i>
+                            </button>
                             @else
-                                {{ $row['keterangan'] ?: ($row['has_absensi'] ? '' : '—') }}
-                            @endif
-                            @if($adaTambahan && $row['keterangan_tambahan'])
-                                <br><span style="color:#0f766e;font-weight:600">Tambahan</span>
-                                &nbsp;· {{ $row['keterangan_tambahan'] }}
+                                —
                             @endif
                         </td>
                     </tr>
                     @if($adaTambahan)
                     {{-- Baris 2: Abs Tambahan (check-in / check-out sesi tambahan) --}}
                     <tr class="{{ $rowClass }}">
-                        <td style="color:#0f766e;font-weight:600">Abs Tambahan</td>
-                        <td class="col-efektif">{{ $row['abs_tambahan_masuk'] ?? '00.00' }}</td>
-                        <td class="col-efektif">{{ $row['abs_tambahan_pulang'] ?? '...' }}</td>
-                        <td class="col-efektif fw-semibold">{{ $absTEfektifJam }}</td>
+                        <td></td>
+                        <td style="color:#0f766e;font-weight:600" class="{{ $kelasBasisAbsensi }}">Abs Tambahan</td>
+                        <td class="col-efektif {{ $kelasBasisAbsensi }}">{{ $row['abs_tambahan_masuk'] ?? '00.00' }}</td>
+                        <td class="col-efektif {{ $kelasBasisAbsensi }}">{{ $row['abs_tambahan_pulang'] ?? '...' }}</td>
+                        <td class="col-efektif fw-semibold {{ $kelasBasisAbsensi }}">{{ $absTEfektifJam }}</td>
 
-                        <td class="col-lembur">{{ $row['abs_tambahan_lembur_mulai'] ?? '00.00' }}</td>
-                        <td class="col-lembur">{{ $row['abs_tambahan_lembur_selesai'] ?? '00.00' }}</td>
-                        <td class="col-lembur fw-semibold">{{ $absTLemburJam }}</td>
+                        <td class="col-lembur {{ $kelasBasisAbsensi }}">{{ $row['abs_tambahan_lembur_mulai'] ?? '00.00' }}</td>
+                        <td class="col-lembur {{ $kelasBasisAbsensi }}">{{ $row['abs_tambahan_lembur_selesai'] ?? '00.00' }}</td>
+                        <td class="col-lembur fw-semibold {{ $kelasBasisAbsensi }}">{{ $absTLemburJam }}</td>
                         {{-- Total Jam & Upah Lembur digabung ke baris Absensi di atas --}}
                     </tr>
                     @endif
                     @if($splitBaris)
                     {{-- Baris 3: Kegiatan (mulai / selesai kerja) --}}
                     <tr class="{{ $rowClass }}">
-                        <td style="color:#92400e;font-weight:600">Kegiatan</td>
-                        <td class="col-efektif">{{ $row['kegiatan_mulai'] ?? '00.00' }}</td>
-                        <td class="col-efektif">{{ $row['kegiatan_selesai'] ?? '...' }}</td>
-                        <td class="col-efektif fw-semibold">{{ $efektifJam }}</td>
+                        <td class="{{ $kelasBasisKegiatan }}">
+                            <input type="radio" class="form-check-input" disabled
+                                @checked($row['basis_perhitungan'] === 'kegiatan')
+                                title="Basis Kegiatan (hanya bisa diubah dari halaman Presensi Bulanan)">
+                        </td>
+                        <td style="color:#92400e;font-weight:600" class="{{ $kelasBasisKegiatan }}">Kegiatan</td>
+                        <td class="col-efektif {{ $kelasBasisKegiatan }}">{{ $row['kegiatan_mulai'] ?? '00.00' }}</td>
+                        <td class="col-efektif {{ $kelasBasisKegiatan }}">{{ $row['kegiatan_selesai'] ?? '...' }}</td>
+                        <td class="col-efektif fw-semibold {{ $kelasBasisKegiatan }}">{{ $efektifJam }}</td>
 
                         {{-- Jam Lembur (basis Kegiatan) --}}
-                        <td class="col-lembur">{{ $row['lembur_mulai'] ?? '00.00' }}</td>
-                        <td class="col-lembur">{{ $row['lembur_selesai'] ?? '00.00' }}</td>
-                        <td class="col-lembur fw-semibold">{{ $lemburJam }}</td>
+                        <td class="col-lembur {{ $kelasBasisKegiatan }}">{{ $row['lembur_mulai'] ?? '00.00' }}</td>
+                        <td class="col-lembur {{ $kelasBasisKegiatan }}">{{ $row['lembur_selesai'] ?? '00.00' }}</td>
+                        <td class="col-lembur fw-semibold {{ $kelasBasisKegiatan }}">{{ $lemburJam }}</td>
 
                         {{-- Total Jam (basis Kegiatan). Kalau ada Keg Tambahan,
                              sel ini digabung (rowspan 2) & dijumlahkan (Kegiatan
                              + Keg Tambahan). --}}
-                        <td class="fw-semibold" rowspan="{{ $adaTambahan ? 2 : 1 }}">
+                        <td class="fw-semibold {{ $kelasBasisKegiatan }}" rowspan="{{ $adaTambahan ? 2 : 1 }}">
                             @if($adaTambahan)
                                 {{ $fmtJam($totalMenit + $kegTTotalMenit) }}
                                 <div class="fw-normal" style="font-size:.68rem;color:#6b7280">{{ $totalJam }} + {{ $fmtJam($kegTTotalMenit) }}</div>
@@ -819,7 +930,7 @@
                              gabungan (normal + tambahan) dari 1 master lembur yg
                              sama, jadi sel ini digabung (rowspan 2) dgn Keg
                              Tambahan supaya tidak terlihat seolah dobel. --}}
-                        <td rowspan="{{ $adaTambahan ? 2 : 1 }}">
+                        <td class="{{ $kelasBasisKegiatan }}" rowspan="{{ $adaTambahan ? 2 : 1 }}">
                             @if($row['upah_lembur'] > 0)
                                 Rp {{ number_format($row['upah_lembur'], 0, ',', '.') }}
                             @else
@@ -831,14 +942,15 @@
                     @if($adaTambahan)
                     {{-- Baris 4: Keg Tambahan (mulai / selesai kerja sesi tambahan) --}}
                     <tr class="{{ $rowClass }}">
-                        <td style="color:#0f766e;font-weight:600">Keg Tambahan</td>
-                        <td class="col-efektif">{{ $row['keg_tambahan_mulai'] ?? '00.00' }}</td>
-                        <td class="col-efektif">{{ $row['keg_tambahan_selesai'] ?? '...' }}</td>
-                        <td class="col-efektif fw-semibold">{{ $kegTEfektifJam }}</td>
+                        <td></td>
+                        <td style="color:#0f766e;font-weight:600" class="{{ $kelasBasisKegiatan }}">Keg Tambahan</td>
+                        <td class="col-efektif {{ $kelasBasisKegiatan }}">{{ $row['keg_tambahan_mulai'] ?? '00.00' }}</td>
+                        <td class="col-efektif {{ $kelasBasisKegiatan }}">{{ $row['keg_tambahan_selesai'] ?? '...' }}</td>
+                        <td class="col-efektif fw-semibold {{ $kelasBasisKegiatan }}">{{ $kegTEfektifJam }}</td>
 
-                        <td class="col-lembur">{{ $row['keg_tambahan_lembur_mulai'] ?? '00.00' }}</td>
-                        <td class="col-lembur">{{ $row['keg_tambahan_lembur_selesai'] ?? '00.00' }}</td>
-                        <td class="col-lembur fw-semibold">{{ $kegTLemburJam }}</td>
+                        <td class="col-lembur {{ $kelasBasisKegiatan }}">{{ $row['keg_tambahan_lembur_mulai'] ?? '00.00' }}</td>
+                        <td class="col-lembur {{ $kelasBasisKegiatan }}">{{ $row['keg_tambahan_lembur_selesai'] ?? '00.00' }}</td>
+                        <td class="col-lembur fw-semibold {{ $kelasBasisKegiatan }}">{{ $kegTLemburJam }}</td>
                         {{-- Total Jam & Upah Lembur digabung ke baris Kegiatan di atas --}}
                     </tr>
                     @endif
@@ -846,7 +958,7 @@
                 </tbody>
                 <tfoot>
                     <tr>
-                        <td colspan="4" class="text-left-cell">TOTAL</td>
+                        <td colspan="5" class="text-left-cell">TOTAL</td>
                         <td class="col-efektif" colspan="2">—</td>
                         <td class="col-efektif">{{ $sumEfJam }}</td>
                         <td class="col-lembur" colspan="2">—</td>
@@ -859,6 +971,12 @@
                 </tfoot>
             </table>
         </div>
+
+        {{-- ========= MODAL DETAIL PER HARI ========= --}}
+        @foreach($rows as $i => $row)
+            @continue(!$row['has_absensi'] && !$row['is_izin'])
+            @include('absensi-driver.partials.modal-detail-presensi', ['row' => $row, 'i' => $i, 'showUpah' => true])
+        @endforeach
 
         {{-- ========= PERHITUNGAN LEMBUR & JALAN DINAS ========= --}}
         @php
@@ -960,28 +1078,6 @@
             <span><span style="display:inline-block;width:14px;height:14px;background:#fff;border:1px solid #d1d5db;border-radius:2px;vertical-align:middle;opacity:.5"></span> Tidak Hadir</span>
         </div>
 
-        {{-- ========= SIGNATURE ========= --}}
-        <div class="sign-section">
-            <div class="sign-box">
-                <div class="sign-label">Driver,</div>
-                <div class="sign-name">{{ $driver->nama_kry }}</div>
-                <div class="sign-role">Driver</div>
-            </div>
-            <div class="sign-box">
-                <div class="sign-label">&nbsp;</div>
-                <div class="sign-name">( _____________________ )</div>
-                <div class="sign-role">General Affair</div>
-            </div>
-            <div class="sign-box">
-                <div class="sign-label">&nbsp;</div>
-                <div class="sign-name">( _____________________ )</div>
-                <div class="sign-role">Manajer Kesekretariatan</div>
-            </div>
-        </div>
-        <div class="text-muted small mt-2">
-            <i class="bi bi-info-circle me-1"></i> Gunakan tombol "Cetak / Export PDF" di atas untuk versi cetak yang bisa diisi nama penandatangan.
-        </div>
-
     </div><!-- /.report-card detail -->
 
     @elseif(!isset($rekapSemua) && $driver && !count($rows))
@@ -997,5 +1093,38 @@
     </div>
     @endif
 
+    {{-- Modal preview foto (dipakai oleh semua foto di modal detail presensi,
+         supaya buka foto tidak pindah ke tab baru) --}}
+    <div class="foto-preview-overlay" id="fotoPreviewOverlay" onclick="tutupFotoPreview(event)"
+         style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.85); z-index:2000; align-items:center; justify-content:center; padding:1.5rem;">
+        <button type="button" class="foto-preview-close" onclick="tutupFotoPreview(event)"
+                style="position:absolute; top:1rem; right:1.2rem; color:#fff; font-size:1.6rem; line-height:1; background:rgba(255,255,255,.12); border:none; width:40px; height:40px; border-radius:50%; cursor:pointer;">&times;</button>
+        <img id="fotoPreviewImg" src="" alt="" style="max-width:100%; max-height:85vh; border-radius:10px; box-shadow:0 10px 40px rgba(0,0,0,.5);">
+        <div id="fotoPreviewCaption" style="position:absolute; bottom:1.5rem; left:0; right:0; text-align:center; color:#fff; font-size:.8rem; font-weight:600;"></div>
+    </div>
+
 </div>
 @endsection
+
+@push('scripts')
+<script>
+// Modal preview foto (buka di overlay, bukan tab baru)
+function bukaFotoPreview(src, label) {
+    var overlay = document.getElementById('fotoPreviewOverlay');
+    if (!overlay) return;
+    document.getElementById('fotoPreviewImg').src = src;
+    document.getElementById('fotoPreviewCaption').textContent = label || '';
+    overlay.style.display = 'flex';
+}
+function tutupFotoPreview(e) {
+    if (e && e.target && e.target.tagName === 'IMG') return;
+    var overlay = document.getElementById('fotoPreviewOverlay');
+    if (!overlay) return;
+    overlay.style.display = 'none';
+    document.getElementById('fotoPreviewImg').src = '';
+}
+document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') tutupFotoPreview();
+});
+</script>
+@endpush
