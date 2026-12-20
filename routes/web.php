@@ -144,6 +144,7 @@ Route::middleware(['auth', 'force.password.change'])->group(function () {
     Route::get('/absensi/{id}', [AbsensiDriverController::class, 'show'])->name('absensi.show');
     Route::post('/absensi/{id}/clock-out', [AbsensiDriverController::class, 'clockOut'])->name('absensi.clockOut');
     Route::get('/absensi/{id}/edit', [AbsensiDriverController::class, 'edit'])->name('absensi.edit');
+    Route::post('/absensi/{id}/basis-perhitungan', [AbsensiDriverController::class, 'updateBasisPerhitungan'])->name('absensi.basisPerhitungan');
     Route::put('/absensi/{id}', [AbsensiDriverController::class, 'update'])->name('absensi.update');
     Route::get('/absensi-report', [AbsensiDriverController::class, 'report'])->name('absensi.report');
     Route::delete('/absensi/{id}', [AbsensiDriverController::class, 'destroy'])->name('absensi.destroy');

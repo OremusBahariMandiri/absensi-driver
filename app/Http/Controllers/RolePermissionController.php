@@ -52,6 +52,7 @@ class RolePermissionController extends Controller
                 'ubah_acs' => isset($menuAccess[$menuKode]['ubah']) ? 1 : 0,
                 'hapus_acs' => isset($menuAccess[$menuKode]['hapus']) ? 1 : 0,
                 'download_acs' => isset($menuAccess[$menuKode]['download']) ? 1 : 0,
+                'pilih_jenis_acs' => isset($menuAccess[$menuKode]['pilih_jenis']) ? 1 : 0,
                 'detail_acs' => isset($menuAccess[$menuKode]['detail']) ? 1 : 0,
                 'monitoring_acs' => isset($menuAccess[$menuKode]['monitoring']) ? 1 : 0,
                 'created_by' => Auth::id(),
