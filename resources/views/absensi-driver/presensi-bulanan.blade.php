@@ -502,7 +502,7 @@
                                 <input type="radio" class="form-check-input" name="basis_tampil_{{ $row['absensi_id'] }}" value="absensi"
                                     @checked($row['basis_perhitungan_asli'] === 'absensi')
                                     {{ $bolehUbahBasisPerhitungan ? '' : 'disabled' }}
-                                    onchange="pilihBasisAjax(this)" title="Pakai Absensi sebagai verifikasi perhitungan hari ini">
+                                    onclick="handleBasisRadioClick(this)" title="Pakai Absensi sebagai verifikasi perhitungan hari ini — klik lagi untuk batalkan">
                             </form>
                             @endif
                         </td>
@@ -578,7 +578,7 @@
                                 <input type="radio" class="form-check-input" name="basis_tampil_{{ $row['absensi_id'] }}" value="kegiatan"
                                     @checked($row['basis_perhitungan_asli'] === 'kegiatan')
                                     {{ $bolehUbahBasisPerhitungan ? '' : 'disabled' }}
-                                    onchange="pilihBasisAjax(this)" title="Pakai Kegiatan sebagai verifikasi perhitungan hari ini">
+                                    onclick="handleBasisRadioClick(this)" title="Pakai Kegiatan sebagai verifikasi perhitungan hari ini — klik lagi untuk batalkan">
                             </form>
                         </td>
                         <td data-basis-row="{{ $row['absensi_id'] }}" data-basis-type="kegiatan" style="color:#92400e;font-weight:600" class="{{ $kelasBasisKegiatan }}">Kegiatan</td>
@@ -711,36 +711,52 @@ document.addEventListener('keydown', function (e) {
 // ===== Pilih Basis Perhitungan (Absensi/Kegiatan) — realtime via AJAX =====
 // Supaya klik radio tidak reload halaman sama sekali (jadi tidak ada lompat
 // scroll ke atas), dan cukup tampilkan toast mengambang "Berhasil memilih".
+// Klik radio yang SUDAH terpilih lagi akan MEMBATALKAN pilihan (balik ke
+// "belum dipilih" / basis_perhitungan = null) — radio HTML biasa tidak bisa
+// di-uncheck sendiri, makanya pakai event "click" (bukan "change") supaya
+// klik ulang pada radio yang sama tetap kedeteksi.
 window.__basisState = window.__basisState || {};
 document.querySelectorAll('.basis-switch-form input[type=radio]').forEach(function (r) {
     var m = r.name.match(/^basis_tampil_(.+)$/);
     if (!m) return;
     var rowId = m[1];
     if (r.checked) window.__basisState[rowId] = r.value;
+    else if (!(rowId in window.__basisState)) window.__basisState[rowId] = null;
 });
 
-function pilihBasisAjax(radio) {
-    var form   = radio.form;
-    var m      = radio.name.match(/^basis_tampil_(.+)$/);
-    var rowId  = m ? m[1] : null;
-    var basisValue = radio.value; // 'absensi' atau 'kegiatan'
-    var allRadios = rowId
-        ? document.querySelectorAll('input[name="basis_tampil_' + rowId + '"]')
-        : [radio];
+function handleBasisRadioClick(radio) {
+    var m     = radio.name.match(/^basis_tampil_(.+)$/);
+    var rowId = m ? m[1] : null;
+    if (!rowId) return;
 
-    // CATATAN: sengaja TIDAK men-set radio.disabled di sini — mengubah
-    // "disabled" tepat setelah radio diklik membuat browser gagal
-    // menuntaskan repaint checked/unchecked-nya (radio jadi "nyangkut"
-    // di tampilan lama sampai halaman di-refresh manual). Cukup pakai flag
-    // sederhana untuk cegah submit dobel.
-    if (radio.dataset.busy === '1') return;
+    var sudahDipilihIni = window.__basisState[rowId] === radio.value;
+    if (sudahDipilihIni) {
+        // Klik ulang radio yang sama → batalkan pilihan.
+        radio.checked = false;
+        kirimBasisAjax(rowId, null, radio);
+    } else {
+        kirimBasisAjax(rowId, radio.value, radio);
+    }
+}
+
+function kirimBasisAjax(rowId, basisValue, triggerRadio) {
+    // basisValue: 'absensi' | 'kegiatan' | null (null = batalkan/kosongkan)
+    var allRadios = document.querySelectorAll('input[name="basis_tampil_' + rowId + '"]');
+
+    if (triggerRadio.dataset.busy === '1') return;
     allRadios.forEach(function (r) { r.dataset.busy = '1'; });
-    radio.blur(); // hilangkan ring fokus bawaan browser begitu diklik
+    triggerRadio.blur(); // hilangkan ring fokus bawaan browser begitu diklik
+
+    var form  = triggerRadio.form;
+    var token = form.querySelector('input[name="_token"]').value;
+    var body  = new FormData();
+    body.append('_token', token);
+    body.append('basis_perhitungan', basisValue || '');
 
     fetch(form.action, {
         method: 'POST',
         headers: { 'Accept': 'application/json' },
-        body: new FormData(form),
+        body: body,
     })
     .then(function (res) {
         return res.json().catch(function () { return {}; }).then(function (data) {
@@ -762,24 +778,23 @@ function pilihBasisAjax(radio) {
         // (beda <tr>), jadi exclusivity radio bawaan HTML (same "name")
         // TIDAK berlaku lintas form — browser tidak otomatis meng-uncheck
         // radio lainnya. Makanya harus di-set manual di sini.
-        if (rowId) {
-            document.querySelectorAll('input[name="basis_tampil_' + rowId + '"]').forEach(function (r) {
-                r.checked = (r.value === basisValue);
-            });
-        }
+        allRadios.forEach(function (r) { r.checked = (basisValue !== null && r.value === basisValue); });
 
-        if (rowId) {
-            document.querySelectorAll('[data-basis-row="' + rowId + '"][data-basis-type="absensi"]').forEach(function (el) {
+        ['absensi', 'kegiatan'].forEach(function (tipe) {
+            document.querySelectorAll('[data-basis-row="' + rowId + '"][data-basis-type="' + tipe + '"]').forEach(function (el) {
                 el.classList.remove('basis-sorot', 'basis-redup');
-                el.classList.add(basisValue === 'absensi' ? 'basis-sorot' : 'basis-redup');
+                if (basisValue !== null) {
+                    el.classList.add(basisValue === tipe ? 'basis-sorot' : 'basis-redup');
+                }
+                // basisValue === null → tidak ada class apapun (tampilan normal, belum dipilih)
             });
-            document.querySelectorAll('[data-basis-row="' + rowId + '"][data-basis-type="kegiatan"]').forEach(function (el) {
-                el.classList.remove('basis-sorot', 'basis-redup');
-                el.classList.add(basisValue === 'kegiatan' ? 'basis-sorot' : 'basis-redup');
-            });
-        }
+        });
 
-        tampilkanToastBasis(true, 'Berhasil memilih verifikasi: ' + (basisValue === 'absensi' ? 'Absensi' : 'Kegiatan'));
+        if (basisValue === null) {
+            tampilkanToastBasis(true, 'Verifikasi dibatalkan.');
+        } else {
+            tampilkanToastBasis(true, 'Berhasil memilih verifikasi: ' + (basisValue === 'absensi' ? 'Absensi' : 'Kegiatan'));
+        }
     })
     .catch(function () {
         allRadios.forEach(function (r) { delete r.dataset.busy; });
