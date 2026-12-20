@@ -31,4 +31,14 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    // Portal SSO Oremus Group
+    'sso' => [
+        'portal_url' => env('SSO_PORTAL_URL'),
+        'app_code' => env('SSO_APP_CODE'),
+        'secret' => env('SSO_SECRET'),
+        // Kosongkan di production; Portal memakai production dan URL utama
+        'env' => env('SSO_ENV'),
+        'return_url' => env('SSO_RETURN_URL'),
+    ],
+
 ];

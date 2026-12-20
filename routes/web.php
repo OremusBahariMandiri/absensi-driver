@@ -38,6 +38,11 @@ Route::get('/', function () {
 
 Auth::routes();
 
+// Pintu masuk tambahan dari Portal SSO; login lokal di atas tetap aktif.
+// Tanpa middleware guest/auth karena user bisa tiba dalam kondisi apa pun.
+Route::get('/sso/callback', [App\Http\Controllers\Auth\SsoCallbackController::class, 'callback'])
+    ->name('sso.callback');
+
 // Halaman publik: laporan kegiatan harian driver (tanpa login), dibagikan via link unik.
 Route::get('/laporan-publik/{token}', [PekerjaanDriverController::class, 'publicShow'])
     ->name('pekerjaan.public');
