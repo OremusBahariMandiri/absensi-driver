@@ -59,7 +59,7 @@
                     <div class="ad-section mb-3">
                         <div class="ad-section-header">
                             <h2><i class="fas fa-scale-balanced me-1"></i>Ringkasan Hari Ini</h2>
-                            <span class="basis-pill">Basis: {{ ucfirst($row['basis_perhitungan']) }}</span>
+                            <span class="basis-pill">Verifikasi: {{ ucfirst($row['basis_perhitungan']) }}</span>
                         </div>
                         <div class="ad-stat-row">
                             <div class="ad-stat-tile">
