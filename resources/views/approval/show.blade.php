@@ -146,26 +146,14 @@
 
         {{-- ===== Ringkasan Statistik ===== --}}
         <div class="ap-mini-stats">
-            @if($tampilAbsensi)
             <div class="ap-mini-stat">
-                <div class="ap-mini-stat-label">Jam Efektif Absensi</div>
-                <div class="ap-mini-stat-value">{{ $fmtJamTotal($snap['total_absensi_efektif_menit'] ?? 0) }}</div>
-            </div>
-            <div class="ap-mini-stat">
-                <div class="ap-mini-stat-label">Jam Lembur Absensi</div>
-                <div class="ap-mini-stat-value">{{ $fmtJamTotal($snap['total_absensi_lembur_menit'] ?? 0) }}</div>
-            </div>
-            @endif
-            @if($tampilKegiatan)
-            <div class="ap-mini-stat">
-                <div class="ap-mini-stat-label">Jam Efektif Kegiatan</div>
+                <div class="ap-mini-stat-label">Jam Efektif (Resmi)</div>
                 <div class="ap-mini-stat-value">{{ $fmtJamTotal($snap['summary']['efektif_menit'] ?? 0) }}</div>
             </div>
             <div class="ap-mini-stat">
-                <div class="ap-mini-stat-label">Jam Lembur Kegiatan</div>
+                <div class="ap-mini-stat-label">Jam Lembur (Resmi)</div>
                 <div class="ap-mini-stat-value">{{ $fmtJamTotal($snap['summary']['lembur_menit'] ?? 0) }}</div>
             </div>
-            @endif
             @if(array_key_exists('total_km_tempuh', $snap))
             <div class="ap-mini-stat">
                 <div class="ap-mini-stat-label">Total Jarak Tempuh</div>
