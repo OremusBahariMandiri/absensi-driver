@@ -466,7 +466,7 @@ class ApprovalController extends Controller
             $this->kirimEmailMenungguTtd($pengajuan->fresh(), $tahapBerikutnya->fresh());
         }
 
-        return back()->with('success', 'Approval berhasil disetujui. Kode TTE: ' . $kode);
+        return back()->with('success', 'Approval berhasil disetujui.');
     }
 
     public function tolak(Request $request, string $id, string $tahapId)

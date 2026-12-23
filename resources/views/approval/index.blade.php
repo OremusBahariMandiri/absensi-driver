@@ -91,7 +91,8 @@
         </div>
 
         @if($pengajuan->count())
-        <div class="ap-table-scroll">
+        {{-- ===== Tampilan DESKTOP/LAPTOP: tabel (tidak diubah) ===== --}}
+        <div class="ap-table-scroll d-none d-md-block">
         <table class="ap-table">
             <thead>
                 <tr>
@@ -157,6 +158,70 @@
                 @endforeach
             </tbody>
         </table>
+        </div>
+
+        {{-- ===== Tampilan HP: card list, mengikuti pola halaman Absensi &
+             Pekerjaan (resources/views/absensi-driver/index.blade.php) ===== --}}
+        <div class="ap-list d-md-none">
+            @foreach($pengajuan as $p)
+            @php
+                $statusChip = match($p->status) {
+                    'berjalan' => 'chip-warning',
+                    'selesai'  => 'chip-success',
+                    'ditolak'  => 'chip-danger',
+                    default    => 'chip-muted',
+                };
+                $tahapIni = $p->tahap->firstWhere('urutan', $p->tahap_aktif);
+                $dotClass = match($p->status) {
+                    'selesai'  => 'dot-done',
+                    'ditolak'  => 'dot-danger',
+                    default    => 'dot-active',
+                };
+            @endphp
+            <div class="ap-item">
+                <div class="ap-item-dot {{ $dotClass }}"></div>
+
+                <div class="ap-item-main">
+                    <div class="ap-item-top">
+                        <span class="ap-item-title">{{ $p->nama_pengajuan ?: ($p->driver->nama_kry ?? '-') }}</span>
+                        <span class="chip chip-sm {{ $statusChip }}">{{ $p->status_label }}</span>
+                    </div>
+                    <div class="ap-item-sub">{{ $p->driver->nama_kry ?? '-' }}</div>
+                    <div class="ap-item-period">
+                        <i class="fas fa-calendar-day me-1 text-muted"></i>
+                        {{ \Carbon\Carbon::parse($p->periode_awal)->format('d/m/Y') }}
+                        &ndash; {{ \Carbon\Carbon::parse($p->periode_akhir)->format('d/m/Y') }}
+                    </div>
+                    @if($p->status === 'berjalan' && $tahapIni)
+                    <div class="ap-item-stage">
+                        <span class="chip chip-sm chip-muted">Tahap {{ $tahapIni->urutan }}/3</span>
+                        <span class="ap-item-stage-label">{{ $tahapIni->label_jabatan }}</span>
+                    </div>
+                    @endif
+                </div>
+
+                <div class="ap-item-actions">
+                    <a href="{{ route('approval.show', $p->id_kode) }}" class="ap-icon-btn ap-icon-btn-view" title="Lihat Detail">
+                        <i class="fas fa-eye"></i>
+                    </a>
+                    @if(auth()->user()->isSuperAdmin() || auth()->user()->hasAccess('approval', 'ubah'))
+                    <a href="{{ route('approval.edit', $p->id_kode) }}" class="ap-icon-btn" title="Ubah">
+                        <i class="fas fa-pen"></i>
+                    </a>
+                    @endif
+                    @if(auth()->user()->isSuperAdmin() || auth()->user()->hasAccess('approval', 'hapus'))
+                    <form action="{{ route('approval.destroy', $p->id_kode) }}" method="POST"
+                        onsubmit="return confirm('Hapus pengajuan approval untuk {{ $p->driver->nama_kry ?? '-' }} periode ini?{{ $p->tahap->contains(fn ($t) => $t->status !== 'menunggu') ? ' Beberapa tahap sudah diproses/TTE sudah terbit, dan akan ikut terhapus permanen.' : '' }} Tindakan ini tidak bisa dibatalkan.');">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" class="ap-icon-btn ap-icon-btn-danger" title="Hapus">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </form>
+                    @endif
+                </div>
+            </div>
+            @endforeach
         </div>
         @else
         <div class="ap-empty">
@@ -285,5 +350,37 @@
 
     .ap-empty { text-align: center; padding: 2.5rem 1rem; color: var(--text-light, #6b7280); }
     .ap-empty i { font-size: 2rem; opacity: .35; margin-bottom: .6rem; display: block; }
+
+    /* ===== Tampilan HP (card list) — meniru pola halaman Absensi & Pekerjaan ===== */
+    .ap-list { display: flex; flex-direction: column; gap: .65rem; }
+    .ap-item {
+        display: flex; align-items: flex-start; gap: .75rem;
+        padding: .85rem .9rem; border-radius: 14px; border: 1px solid var(--border-color, #e5e7eb);
+        background: #fff;
+    }
+    .ap-item-dot { width: 10px; height: 10px; border-radius: 50%; margin-top: 6px; flex-shrink: 0; }
+    .ap-item-dot.dot-active { background: #f59e0b; box-shadow: 0 0 0 4px #fef3c7; }
+    .ap-item-dot.dot-done   { background: #22c55e; box-shadow: 0 0 0 4px #dcfce7; }
+    .ap-item-dot.dot-danger { background: #ef4444; box-shadow: 0 0 0 4px #fee2e2; }
+
+    .ap-item-main { flex: 1; min-width: 0; }
+    .ap-item-top { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+    .ap-item-title { font-weight: 700; font-size: .9rem; color: var(--text-dark, #1f2937); }
+    .ap-item-sub { font-size: .82rem; color: var(--text-light, #6b7280); margin-top: 1px; }
+    .ap-item-period { font-size: .8rem; color: var(--text-dark, #1f2937); margin-top: 4px; }
+    .ap-item-stage { margin-top: 6px; }
+
+    .ap-item-actions {
+        display: grid; grid-template-columns: repeat(2, 34px); grid-auto-flow: row;
+        gap: .4rem; flex-shrink: 0; align-content: start;
+    }
+    .ap-item-actions form { display: contents; }
+    .ap-icon-btn {
+        width: 34px; height: 34px; display: flex; align-items: center; justify-content: center;
+        border-radius: 10px; background: #eff6ff; color: #2563eb;
+        border: none; text-decoration: none; font-size: .85rem; cursor: pointer;
+    }
+    .ap-icon-btn-view { background: #eff6ff; color: #2563eb; }
+    .ap-icon-btn-danger { background: #fee2e2; color: #b91c1c; }
 </style>
 @endpush
