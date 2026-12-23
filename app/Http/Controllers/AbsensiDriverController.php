@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Traits\GenerateIdTrait;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Validator;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\DB;
@@ -172,6 +173,19 @@ class AbsensiDriverController extends Controller
     {
         // Get current user
         $user = Auth::user();
+
+        // Role non-driver yang punya akses "tambah" ke menu "absensi-driver"
+        // (admin/superadmin, atau role custom dengan permission RBAC) dapat
+        // halaman khusus: form input manual (pilih driver + jam masuk/pulang
+        // bebas, bisa >1 baris sekaligus) untuk merekap absensi lama yang
+        // tidak sempat tercatat lewat alur selfie/GPS normal. Driver sendiri
+        // TETAP memakai alur absen berangkat/pulang biasa di bawah.
+        if (!$user->isDriver()) {
+            $drivers = User::where('role', 'driver')->orderBy('nama_kry')->get();
+            $newId = $this->generateId('B01', 'b01_dm_absensi_driver');
+
+            return view('absensi-driver.create-manual', compact('drivers', 'newId'));
+        }
 
         // Sesi absensi yang masih aktif (belum absen pulang)
         $activeAbsensi = AbsensiDriver::where('id_kode_a01', $user->id_kode)
@@ -491,6 +505,13 @@ class AbsensiDriverController extends Controller
         // Get current user
         $user = Auth::user();
 
+        // Role non-driver dengan akses "tambah" ke menu "absensi-driver":
+        // simpan lewat alur input manual (bisa >1 baris sekaligus), BUKAN
+        // alur selfie/GPS driver di bawah ini.
+        if (!$user->isDriver()) {
+            return $this->storeManual($request, $user);
+        }
+
         // Check if driver already has an active attendance record
         $activeAbsensi = AbsensiDriver::where('id_kode_a01', $user->id_kode)
             ->whereNull('wktu_sel_abs')
@@ -587,6 +608,125 @@ class AbsensiDriverController extends Controller
             ->with('success', $isTambahan
                 ? 'Absensi tambahan berhasil dicatat.'
                 : 'Absensi berangkat berhasil dicatat.');
+    }
+
+    /**
+     * Simpan 1 atau beberapa baris absensi hasil input MANUAL oleh role
+     * non-driver yang punya akses "tambah" ke menu "absensi-driver" (admin,
+     * superadmin, atau role custom lain lewat RBAC). Dipakai untuk merekap
+     * data absensi LAMA yang tidak sempat tercatat lewat alur selfie/GPS
+     * normal (lihat store() di atas) — karena itu tidak ada validasi selfie,
+     * GPS, atau drift jam perangkat di sini; driver, jam masuk & jam pulang
+     * semuanya diisi bebas oleh admin.
+     *
+     * Payload: array "rows", masing2 berisi id_kode_a01, wktu_mul_abs,
+     * wktu_sel_abs (opsional) & is_hari_libur_nasional (opsional) — supaya
+     * dari 1 kali submit form bisa langsung membuat banyak baris absensi
+     * (mis. rekap mundur beberapa hari untuk 1 atau beberapa driver).
+     */
+    private function storeManual(Request $request, $user)
+    {
+        $rules = [
+            'rows' => 'required|array|min:1',
+            'rows.*.id_kode_a01' => 'required|string|exists:a01_dm_user,id_kode',
+            'rows.*.wktu_mul_abs' => 'required|date',
+            'rows.*.wktu_sel_abs' => 'nullable|date|after:rows.*.wktu_mul_abs',
+            'rows.*.is_hari_libur_nasional' => 'nullable|boolean',
+            'rows.*.is_jalan_dinas' => 'nullable|boolean',
+        ];
+        $messages = [
+            'rows.required' => 'Minimal harus ada 1 baris absensi yang diisi.',
+            'rows.*.id_kode_a01.required' => 'Driver wajib dipilih untuk setiap baris.',
+            'rows.*.id_kode_a01.exists' => 'Driver yang dipilih tidak valid.',
+            'rows.*.wktu_mul_abs.required' => 'Waktu absen masuk wajib diisi untuk setiap baris.',
+            'rows.*.wktu_sel_abs.after' => 'Waktu absen pulang harus setelah waktu absen masuk.',
+        ];
+
+        $validator = Validator::make($request->all(), $rules, $messages);
+
+        // Aturan "1 driver cuma boleh 1x checkin per tanggal": dicek manual di
+        // sini (bukan lewat rule bawaan) supaya bisa membandingkan (a) antar
+        // baris dalam 1 kali submit yang sama, dan (b) terhadap data yang
+        // sudah ada di database — lalu nunjuk baris mana yang bentrok di
+        // pesan errornya.
+        $validator->after(function ($validator) use ($request) {
+            $rows = $request->input('rows', []);
+            $terpakaiDiBatch = []; // "idDriver|YYYY-MM-DD" => index baris pertama yang pakai
+
+            foreach ($rows as $index => $row) {
+                $idDriver = $row['id_kode_a01'] ?? null;
+                $waktuMulai = $row['wktu_mul_abs'] ?? null;
+
+                if (!$idDriver || !$waktuMulai) {
+                    continue; // sudah ditangani rule required di atas
+                }
+
+                try {
+                    $tanggal = Carbon::parse($waktuMulai)->toDateString();
+                } catch (\Throwable $e) {
+                    continue; // format tanggal invalid, sudah ditangani rule "date"
+                }
+
+                $kunci = $idDriver . '|' . $tanggal;
+
+                if (isset($terpakaiDiBatch[$kunci])) {
+                    $validator->errors()->add(
+                        "rows.$index.wktu_mul_abs",
+                        'Driver ini sudah ada absensi checkin pada tanggal yang sama di baris #' . ($terpakaiDiBatch[$kunci] + 1) . '.'
+                    );
+                    continue;
+                }
+                $terpakaiDiBatch[$kunci] = $index;
+
+                $sudahAdaDiDb = AbsensiDriver::where('id_kode_a01', $idDriver)
+                    ->whereDate('wktu_mul_abs', $tanggal)
+                    ->exists();
+
+                if ($sudahAdaDiDb) {
+                    $validator->errors()->add(
+                        "rows.$index.wktu_mul_abs",
+                        'Driver ini sudah punya data absensi checkin pada tanggal tersebut. 1 driver hanya boleh 1x checkin per hari.'
+                    );
+                }
+            }
+        });
+
+        $validated = $validator->validate();
+
+        $idDriverValid = User::where('role', 'driver')->pluck('id_kode')->all();
+
+        $dibuat = 0;
+
+        DB::transaction(function () use ($validated, $user, $idDriverValid, &$dibuat) {
+            foreach ($validated['rows'] as $row) {
+                if (!in_array($row['id_kode_a01'], $idDriverValid, true)) {
+                    // Jaga2 kalau ada id yang lolos validasi "exists" tapi
+                    // ternyata bukan user dengan role driver (mis. admin lain).
+                    continue;
+                }
+
+                AbsensiDriver::create([
+                    'id_kode' => $this->generateId('B01', 'b01_dm_absensi_driver'),
+                    'id_kode_a01' => $row['id_kode_a01'],
+                    'wktu_mul_abs' => $row['wktu_mul_abs'],
+                    'wktu_sel_abs' => $row['wktu_sel_abs'] ?: null,
+                    'is_hari_libur_nasional' => !empty($row['is_hari_libur_nasional']),
+                    'is_jalan_dinas' => !empty($row['is_jalan_dinas']),
+                    'created_by' => $user->id_kode,
+                ]);
+
+                $dibuat++;
+            }
+        });
+
+        if ($dibuat === 0) {
+            return back()->withInput()->with('error', 'Tidak ada baris absensi yang berhasil disimpan. Pastikan driver yang dipilih valid.');
+        }
+
+        return redirect()->route('absensi.index')
+            ->with('success', $dibuat > 1
+                ? "Berhasil menyimpan {$dibuat} data absensi."
+                : 'Data absensi berhasil disimpan.');
     }
 
     public function clockOut($id, Request $request)
@@ -1296,7 +1436,13 @@ class AbsensiDriverController extends Controller
                     // Jalan dinas tetap dicek dari GABUNGAN semua sesi hari itu
                     // (tunjangan jalan dinas berlaku 1x per hari, lintas sesi).
                     $semuaKegiatan = $absensi->pekerjaanDriver->flatMap->kegiatan;
-                    $hasDinas = $semuaKegiatan->where('is_jalan_dinas', true)->isNotEmpty();
+                    // Selain dari kegiatan pekerjaan, absensi yang diinput manual
+                    // (rekap data lama lewat admin/role elevated) bisa langsung
+                    // ditandai "Jalan Dinas" di level absensi itu sendiri, tanpa
+                    // perlu data pekerjaan/kegiatan terpisah — cek gabungan sesi
+                    // hari itu juga, sama seperti $hasDinas dari kegiatan.
+                    $hasDinas = $semuaKegiatan->where('is_jalan_dinas', true)->isNotEmpty()
+                        || $absensi->pekerjaanDriver->isEmpty() && (bool) ($absensi->is_jalan_dinas ?? false);
 
                     $row['laporan_pekerjaan'] = $this->pekerjaanKeDetailModal($absensiNormal->pekerjaanDriver);
 
@@ -1759,7 +1905,15 @@ class AbsensiDriverController extends Controller
                 ->with('error', 'Anda tidak memiliki akses untuk mengubah data ini. Hubungi admin.');
         }
 
-        return view('absensi-driver.edit', compact('absensi'));
+        // Admin/superadmin & role RBAC lain (bukan si driver pemilik data)
+        // boleh juga mengganti driver pemilik absensi ini — dipakai saat
+        // mengoreksi salah pilih driver pada rekap data lama.
+        $bolehGantiDriver = $isAdmin || $bolehRbacUbah;
+        $drivers = $bolehGantiDriver
+            ? User::where('role', 'driver')->orderBy('nama_kry')->get()
+            : collect();
+
+        return view('absensi-driver.edit', compact('absensi', 'bolehGantiDriver', 'drivers'));
     }
 
     public function update(Request $request, $id)
@@ -1785,13 +1939,46 @@ class AbsensiDriverController extends Controller
                 ->with('error', 'Anda tidak memiliki akses untuk mengubah data ini. Hubungi admin.');
         }
 
-        $request->validate([
+        $bolehGantiDriver = $isAdmin || $bolehRbacUbah;
+
+        $rules = [
             'wktu_mul_abs' => 'required|date',
             'wktu_sel_abs' => 'nullable|date|after:wktu_mul_abs',
-        ], [
+        ];
+        $messages = [
             'wktu_mul_abs.required' => 'Waktu absen masuk harus diisi',
             'wktu_sel_abs.after'    => 'Waktu absen pulang harus setelah waktu absen masuk',
-        ]);
+        ];
+
+        if ($bolehGantiDriver) {
+            $rules['id_kode_a01'] = 'required|string|exists:a01_dm_user,id_kode';
+            $messages['id_kode_a01.required'] = 'Driver wajib dipilih';
+            $messages['id_kode_a01.exists'] = 'Driver yang dipilih tidak valid';
+        }
+
+        $request->validate($rules, $messages);
+
+        if ($bolehGantiDriver && $request->filled('id_kode_a01')) {
+            $driverValid = User::where('id_kode', $request->id_kode_a01)->where('role', 'driver')->exists();
+            if (!$driverValid) {
+                return back()->withInput()->with('error', 'Driver yang dipilih tidak valid.');
+            }
+        }
+
+        // 1 driver cuma boleh 1x checkin per tanggal — cek bentrok terhadap
+        // data lain (selain record ini sendiri), pakai driver baru kalau
+        // sedang diganti lewat form ini.
+        $idDriverDicek = ($bolehGantiDriver && $request->filled('id_kode_a01'))
+            ? $request->id_kode_a01
+            : $absensi->id_kode_a01;
+        $tanggalDicek = Carbon::parse($request->wktu_mul_abs)->toDateString();
+        $bentrok = AbsensiDriver::where('id_kode_a01', $idDriverDicek)
+            ->whereDate('wktu_mul_abs', $tanggalDicek)
+            ->where('id', '!=', $absensi->id)
+            ->exists();
+        if ($bentrok) {
+            return back()->withInput()->with('error', 'Driver ini sudah punya data absensi checkin pada tanggal tersebut. 1 driver hanya boleh 1x checkin per hari.');
+        }
 
         $wktuSelBaru = $request->wktu_sel_abs ?: null;
 
@@ -1804,8 +1991,13 @@ class AbsensiDriverController extends Controller
             'wktu_mul_abs'           => $request->wktu_mul_abs,
             'wktu_sel_abs'           => $wktuSelBaru,
             'is_hari_libur_nasional' => $request->boolean('is_hari_libur_nasional'),
+            'is_jalan_dinas'         => $request->boolean('is_jalan_dinas'),
             'updated_by'             => $user->id_kode,
         ];
+
+        if ($bolehGantiDriver && $request->filled('id_kode_a01')) {
+            $dataUpdate['id_kode_a01'] = $request->id_kode_a01;
+        }
 
         if ($wktuSelBaru === null && $absensi->wktu_sel_abs !== null) {
             if ($absensi->foto_sel_abs) {
