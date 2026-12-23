@@ -51,6 +51,7 @@ class ApprovalController extends Controller
         if (!in_array($user->role, ['admin', 'superadmin'])) {
             $query->where(function ($q) use ($user) {
                 $q->where('id_kode_a01', $user->id_kode)
+                  ->orWhere('created_by', $user->id_kode)
                   ->orWhereHas('tahap', fn ($t) => $t->where('id_kode_user', $user->id_kode));
             });
         }
