@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Laporan Approval - {{ $pengajuan->nama_pengajuan ?: ($pengajuan->driver->nama_kry ?? '-') }}</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+{{-- Bootstrap dipakai di sini HANYA untuk modal "Detail Presensi" (lihat
+     partial absensi-driver.partials.modal-detail-presensi) — halaman ini
+     sendiri (share publik) sebelumnya berdiri sendiri tanpa Bootstrap. --}}
 <style>
     * { box-sizing: border-box; }
     html, body { margin: 0; padding: 0; }
@@ -176,6 +180,100 @@
         .doc-card { box-shadow: none; border-radius: 0; padding: 0; }
         @page { size: A4 landscape; margin: 10mm; }
     }
+
+    /* ===== Modal Detail Presensi — meniru style halaman Absensi/Laporan
+       Pekerjaan (ad-*), disalin dari report-bulanan.blade.php supaya modal
+       "Detail Presensi" tampil konsisten di halaman share publik ini juga. ===== */
+    .ad-section { background: #fff; border-radius: 14px; border: 1px solid #e5e7eb;
+                  padding: .9rem 1rem; }
+    .ad-section + .ad-section { margin-top: .85rem; }
+    .ad-section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: .7rem; flex-wrap: wrap; gap: .5rem; }
+    .ad-section-header h2 { font-size: .85rem; font-weight: 700; color: #1f2937; margin: 0; text-transform: uppercase; letter-spacing: .03em; }
+    .ad-section-header h2 i { color: #2563eb; }
+    .ad-stat-row { display: flex; gap: .55rem; flex-wrap: wrap; }
+    .ad-stat-tile { flex: 1 1 100px; background: #f9fafb; border-radius: 12px; padding: .6rem .7rem; text-align: center; }
+    .ad-stat-label { font-size: .68rem; color: #6b7280; font-weight: 600; margin-bottom: .2rem; }
+    .ad-stat-value { font-size: .92rem; font-weight: 700; color: #1f2937; }
+    .ad-stat-group-label {
+        font-size: .68rem; text-transform: uppercase; letter-spacing: .04em; color: #9ca3af;
+        font-weight: 700; margin: .7rem 0 .4rem; display: flex; align-items: center; gap: .35rem;
+    }
+    .chip { display: inline-flex; align-items: center; padding: .2rem .6rem; border-radius: 999px; font-size: .68rem; font-weight: 700; }
+    .chip-blue   { background: #dbeafe; color: #1d4ed8; }
+    .chip-teal   { background: #ccfbf1; color: #0f766e; }
+    .chip-purple { background: #ede9fe; color: #6d28d9; }
+    .ad-empty { text-align: center; padding: 1.2rem 1rem; color: #9ca3af; font-size: .8rem; }
+
+    .detail-session-box { border: none; border-radius: 0; padding: 0; background: transparent; }
+    .detail-session-title {
+        font-size: .88rem; font-weight: 700; margin-bottom: .6rem;
+        display: flex; align-items: center; gap: .4rem;
+    }
+    .basis-pill {
+        display: inline-block; padding: .25rem .7rem; border-radius: 999px;
+        font-size: .72rem; font-weight: 700; text-transform: uppercase;
+        background: #dbeafe; color: #1d4ed8;
+    }
+
+    .detail-photos { display: flex; gap: .6rem; flex-wrap: wrap; }
+    .detail-photo-box { text-align: center; }
+    .detail-photo-box img {
+        width: 60px; height: 60px; object-fit: cover; border-radius: 10px; border: 1px solid #e5e7eb; cursor: zoom-in;
+    }
+    .detail-photo-box .dpb-lbl { font-size: .63rem; color: #6b7280; margin-top: .25rem; }
+    .detail-pill {
+        display: inline-flex; align-items: center; gap: .3rem;
+        background: #eff6ff; color: #1d4ed8; border-radius: 999px;
+        padding: .3rem .7rem; font-size: .74rem; font-weight: 600; text-decoration: none;
+    }
+    .detail-pill:hover { background: #dbeafe; color: #1d4ed8; }
+    .detail-note-box {
+        background: #fffbeb; border: 1px solid #fde68a; border-radius: 10px;
+        padding: .6rem .8rem; font-size: .82rem; color: #374151;
+    }
+
+    /* Kartu per trip (1 pekerjaan) di dalam Laporan Pekerjaan */
+    .trip-card {
+        background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 12px;
+        padding: .7rem .85rem; margin-bottom: .6rem;
+    }
+    .trip-card:last-child { margin-bottom: 0; }
+    .trip-card-time { font-size: .78rem; font-weight: 700; color: #1f2937; margin-bottom: .45rem; display:flex; align-items:center; gap:.35rem; }
+    .trip-card-time i { color: #2563eb; }
+    .trip-note-row { display: flex; gap: .5rem; font-size: .78rem; margin-bottom: .3rem; }
+    .trip-note-row .tnr-label { flex: 0 0 90px; color: #6b7280; font-weight: 600; }
+    .trip-note-row .tnr-value { color: #374151; white-space: pre-line; }
+    .trip-keg-group {
+        padding: .5rem 0; border-top: 1px dashed #e5e7eb;
+    }
+    .trip-keg-group .tkg-vehicle {
+        font-size: .8rem; font-weight: 700; color: #1f2937; margin-bottom: .35rem;
+    }
+    .trip-keg-group .tkg-layanan-row {
+        padding: .3rem 0 .3rem .9rem; border-left: 2px solid #e5e7eb; margin-bottom: .3rem;
+    }
+    .trip-keg-group .tkg-layanan-row:last-child { margin-bottom: 0; }
+    .trip-keg-group .tkg-layanan { font-size: .78rem; font-weight: 600; color: #374151; }
+    .trip-keg-group .tkg-ket { font-size: .78rem; color: #6b7280; margin-top: .15rem; white-space: pre-line; }
+
+    /* Tabel Kondisi Kendaraan — meniru tabel di Laporan Pekerjaan */
+    .cond-table-wrap { overflow-x: auto; margin-top: .5rem; }
+    table.cond-table { width: 100%; font-size: .74rem; border-collapse: separate; border-spacing: 0; min-width: 560px; }
+    table.cond-table th, table.cond-table td { padding: .35rem .5rem; text-align: center; white-space: nowrap; }
+    table.cond-table thead th {
+        font-weight: 400; color: #6b7280; border-bottom: 2px solid #e5e7eb;
+    }
+    table.cond-table thead tr:first-child th { font-weight: 700; color: #374151; }
+    table.cond-table th.grp-kendaraan, table.cond-table td.cell-kendaraan { text-align: left; white-space: normal; min-width: 110px; }
+    table.cond-table .grp-km    { background: #f0fdf4; }
+    table.cond-table .grp-bbm   { background: #fefce8; }
+    table.cond-table .grp-etoll { background: #fff1f2; }
+    table.cond-table .grp-kas   { background: #faf5ff; }
+    table.cond-table .sel-km    { font-weight: 700; color: #166534; }
+    table.cond-table .sel-bbm   { font-weight: 700; color: #854d0e; }
+    table.cond-table .sel-etoll { font-weight: 700; color: #9f1239; }
+    table.cond-table .sel-kas   { font-weight: 700; color: #6b21a8; }
+    table.cond-table tbody tr:not(:last-child) td { border-bottom: 1px solid #f3f4f6; }
 </style>
 </head>
 <body>
@@ -268,7 +366,6 @@
                 <th rowspan="2" style="width:24px">No</th>
                 <th rowspan="2" style="width:58px">Tanggal</th>
                 <th rowspan="2" style="width:48px">Hari</th>
-                <th rowspan="2" style="width:56px">Jenis</th>
                 <th colspan="3">Jam Efektif</th>
                 <th colspan="3">Jam Lembur</th>
                 <th rowspan="2" style="width:50px">Total Jam</th>
@@ -309,7 +406,6 @@
                 <td>{{ $row['hari'] }}</td>
 
                 @if($pakaiAbsensi)
-                <td>Absensi</td>
                 <td class="col-efektif">{{ $row['absensi_masuk'] ?? '00.00' }}</td>
                 <td class="col-efektif">{{ $row['absensi_pulang'] ?? '...' }}</td>
                 <td class="col-efektif">{{ $fmtJam($row['absensi_efektif_menit']) }}</td>
@@ -320,7 +416,6 @@
                 <td>{{ $fmtRp($row['absensi_upah_lembur']) }}</td>
                 <td>{{ $fmtRp($row['upah_dinas']) }}</td>
                 @else
-                <td>{{ $row['has_absensi'] ? 'Kegiatan' : '—' }}</td>
                 <td class="col-efektif">{{ $row['kegiatan_mulai'] ?? '00.00' }}</td>
                 <td class="col-efektif">{{ $row['kegiatan_selesai'] ?? ($row['has_absensi'] ? '...' : '00.00') }}</td>
                 <td class="col-efektif">{{ $fmtJam($row['efektif_menit']) }}</td>
@@ -332,11 +427,19 @@
                 <td>{{ $fmtRp($row['upah_dinas']) }}</td>
                 @endif
 
-                <td class="text-left-cell">
-                    @if(!$row['is_hari_kerja'] && $row['has_absensi'])
-                        <span style="color:#b45309">Lembur Hari Libur</span>@if($row['keterangan']) &middot; {{ $row['keterangan'] }}@endif
+                {{-- Keterangan diringkas jadi tombol icon info — detail
+                     lengkapnya tampil di modal, sama seperti halaman
+                     Presensi Bulanan. --}}
+                <td class="text-center">
+                    @if($row['has_absensi'] || ($row['is_izin'] ?? false))
+                    <button type="button" class="btn btn-sm btn-outline-primary rounded-circle p-0"
+                            style="width:26px;height:26px;line-height:1;"
+                            data-bs-toggle="modal" data-bs-target="#detailHari{{ $i }}"
+                            title="Lihat detail lengkap presensi hari ini">
+                        <i class="fas fa-circle-info"></i>
+                    </button>
                     @else
-                        {{ $row['keterangan'] ?: ($row['has_absensi'] ? '' : '—') }}
+                        —
                     @endif
                 </td>
             </tr>
@@ -344,7 +447,7 @@
         </tbody>
         <tfoot>
             <tr>
-                <td colspan="4" class="text-left-cell">TOTAL</td>
+                <td colspan="3" class="text-left-cell">TOTAL</td>
                 <td colspan="2">—</td>
                 <td>{{ $fmtJam($snap['summary']['efektif_menit']) }}</td>
                 <td colspan="2">—</td>
@@ -356,6 +459,21 @@
             </tr>
         </tfoot>
     </table>
+    </div>
+
+    {{-- ========= MODAL DETAIL PER HARI ========= --}}
+    @foreach($snap['rows'] as $i => $row)
+        @continue(!$row['has_absensi'] && !($row['is_izin'] ?? false))
+        @include('absensi-driver.partials.modal-detail-presensi', ['row' => $row, 'i' => $i, 'showUpah' => true])
+    @endforeach
+
+    {{-- ========= LEGEND WARNA ========= --}}
+    <div class="d-flex flex-wrap gap-3 mt-2 mb-3" style="font-size:.75rem;color:#6b7280">
+        <span><span style="display:inline-block;width:14px;height:14px;background:#fff7ed;border:1px solid #d97706;border-radius:2px;vertical-align:middle"></span> Hari Libur (tidak masuk)</span>
+        <span><span style="display:inline-block;width:14px;height:14px;background:#fefce8;border:1px solid #ca8a04;border-radius:2px;vertical-align:middle"></span> Lembur Hari Libur (masuk di hari libur)</span>
+        <span><span style="display:inline-block;width:14px;height:14px;background:#dcfce7;border:1px solid #16a34a;border-radius:2px;vertical-align:middle"></span> Hari Libur Nasional (dicentang driver saat absen)</span>
+        <span><span style="display:inline-block;width:14px;height:14px;background:#fee2e2;border:1px solid #dc2626;border-radius:2px;vertical-align:middle"></span> Izin (sakit/tidak masuk dengan alasan)</span>
+        <span><span style="display:inline-block;width:14px;height:14px;background:#fff;border:1px solid #d1d5db;border-radius:2px;vertical-align:middle;opacity:.5"></span> Tidak Hadir (tanpa keterangan)</span>
     </div>
 
     {{-- ========= PERHITUNGAN LEMBUR & JALAN DINAS (lengkap, terisi) ========= --}}
@@ -454,5 +572,6 @@
     </div>
     </div>
 
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>
