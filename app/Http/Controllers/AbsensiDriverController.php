@@ -1528,13 +1528,36 @@ class AbsensiDriverController extends Controller
                     $row['absensi_upah_lembur']    = $hasilAbsensi['upah_lembur'];
 
                     // --- Upah Jalan Dinas ---
+                    // Harus dibedakan HARI KERJA vs HARI LIBUR dulu (sama seperti
+                    // cariUpahLembur() di atas), BUKAN cuma dicocokkan ke nama
+                    // hari apa adanya. Kalau tidak, tanggal yang ditandai Hari
+                    // Libur Nasional tapi jatuh di hari kerja (mis. Selasa) akan
+                    // ikut kecocok ke baris master "Hari Kerja" (yang hari_berlaku-
+                    // nya memang berisi "Selasa"), lalu ->first() memilih baris
+                    // itu duluan — padahal harusnya pakai tarif "Hari Libur".
                     if ($hasDinas) {
-                        $dinasRec = $jamLemburJalanDinas
-                            ->filter(fn ($jl) =>
-                                in_array($hariNama, $jl->hari_berlaku ?? []) ||
-                                (!$isHariKerja && in_array('libur', $jl->hari_berlaku ?? []))
-                            )
-                            ->first();
+                        if ($isHariKerja) {
+                            // Hari kerja biasa: HANYA baris yang bukan tarif
+                            // "libur" & namanya cocok hari ini.
+                            $dinasRec = $jamLemburJalanDinas
+                                ->filter(fn ($jl) =>
+                                    !in_array('libur', $jl->hari_berlaku ?? []) &&
+                                    in_array($hariNama, $jl->hari_berlaku ?? [])
+                                )
+                                ->first();
+                        } else {
+                            // Hari libur (akhir pekan ATAU libur nasional):
+                            // prioritaskan baris yang ditandai "libur", baru
+                            // fallback ke baris yang namanya cocok literal
+                            // (mis. kalau "Minggu" didaftar terpisah tanpa tag
+                            // "libur").
+                            $dinasRec = $jamLemburJalanDinas
+                                ->filter(fn ($jl) => in_array('libur', $jl->hari_berlaku ?? []))
+                                ->first()
+                                ?? $jamLemburJalanDinas
+                                    ->filter(fn ($jl) => in_array($hariNama, $jl->hari_berlaku ?? []))
+                                    ->first();
+                        }
                         $row['upah_dinas'] = $dinasRec?->nominal ?? 0;
 
                         // Tally pemakaian master data Jalan Dinas hari ini — untuk
