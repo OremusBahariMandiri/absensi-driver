@@ -271,6 +271,32 @@
     </tfoot>
 </table>
 
+{{-- ========= LEGEND WARNA ========= --}}
+<table style="width:100%;border-collapse:collapse;margin:3px 0 8px;font-size:7.5px;color:#6b7280;">
+    <tr>
+        <td style="border:none;padding:1px 4px;white-space:nowrap;">
+            <span style="display:inline-block;width:8px;height:8px;background:#fff7ed;border:1px solid #d97706;"></span>
+            Hari Libur (tidak masuk)
+        </td>
+        <td style="border:none;padding:1px 4px;white-space:nowrap;">
+            <span style="display:inline-block;width:8px;height:8px;background:#fefce8;border:1px solid #ca8a04;"></span>
+            Lembur Hari Libur
+        </td>
+        <td style="border:none;padding:1px 4px;white-space:nowrap;">
+            <span style="display:inline-block;width:8px;height:8px;background:#dcfce7;border:1px solid #16a34a;"></span>
+            Hari Libur Nasional
+        </td>
+        <td style="border:none;padding:1px 4px;white-space:nowrap;">
+            <span style="display:inline-block;width:8px;height:8px;background:#fee2e2;border:1px solid #dc2626;"></span>
+            Izin
+        </td>
+        <td style="border:none;padding:1px 4px;white-space:nowrap;">
+            <span style="display:inline-block;width:8px;height:8px;background:#fff;border:1px solid #d1d5db;"></span>
+            Tidak Hadir
+        </td>
+    </tr>
+</table>
+
 {{-- ========= PERHITUNGAN LEMBUR & JALAN DINAS ========= --}}
 <div class="section-title">Perhitungan Lembur &amp; Jalan Dinas</div>
 <table class="calc-outer">
