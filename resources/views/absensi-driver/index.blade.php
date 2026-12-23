@@ -33,7 +33,21 @@
                 </button>
             </div>
         </div>
+    @elseif (auth()->user()->isSuperAdmin() || auth()->user()->isAdmin() || auth()->user()->hasAccess('absensi-driver', 'tambah'))
+        {{-- Role non-driver yang punya akses "tambah": input manual absensi
+             (pilih driver + jam masuk/pulang bebas, bisa banyak baris
+             sekaligus) untuk merekap absensi lama. --}}
+        <div class="ad-action-row mb-3">
+            <div class="ad-action-col">
+                <a href="{{ route('absensi.create') }}" class="ad-cta ad-cta-block ad-cta-success">
+                    <i class="fas fa-plus"></i>
+                    <span>Input Manual Absensi</span>
+                </a>
+            </div>
+        </div>
+    @endif
 
+    @if (auth()->user()->isDriver())
         {{-- ===== Modal Izin Tidak Masuk (hanya butuh alasan) ===== --}}
         <div class="modal fade" id="izinTidakMasukModal" tabindex="-1" aria-labelledby="izinTidakMasukModalLabel" aria-hidden="true">
             <div class="modal-dialog modal-dialog-centered">
@@ -342,6 +356,10 @@
         <a href="{{ route('absensi.create') }}"
             class="ad-fab d-md-none {{ $activeAbsensi ? 'ad-fab-danger' : 'ad-fab-success' }}">
             <i class="fas {{ $activeAbsensi ? 'fa-sign-out-alt' : 'fa-sign-in-alt' }}"></i>
+        </a>
+    @elseif (auth()->user()->isSuperAdmin() || auth()->user()->isAdmin() || auth()->user()->hasAccess('absensi-driver', 'tambah'))
+        <a href="{{ route('absensi.create') }}" class="ad-fab d-md-none ad-fab-success">
+            <i class="fas fa-plus"></i>
         </a>
     @endif
 </div>

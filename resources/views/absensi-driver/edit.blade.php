@@ -36,6 +36,19 @@
                 @method('PUT')
 
                 <div class="row g-3">
+                    @if (!empty($bolehGantiDriver))
+                    <div class="col-12">
+                        <label class="form-label fw-semibold">Driver <span class="text-danger">*</span></label>
+                        <select class="form-select" name="id_kode_a01" required>
+                            @foreach ($drivers as $driver)
+                                <option value="{{ $driver->id_kode }}" {{ old('id_kode_a01', $absensi->id_kode_a01) == $driver->id_kode ? 'selected' : '' }}>
+                                    {{ $driver->nama_kry }}
+                                </option>
+                            @endforeach
+                        </select>
+                        <div class="form-text">Ganti driver pemilik data absensi ini jika salah pilih sebelumnya.</div>
+                    </div>
+                    @endif
                     <div class="col-12 col-sm-6">
                         <label class="form-label fw-semibold">Waktu Absen Masuk <span class="text-danger">*</span></label>
                         <input type="datetime-local" class="form-control" name="wktu_mul_abs"
@@ -49,15 +62,25 @@
                     </div>
                 </div>
 
-                <div class="form-check form-switch mt-3">
-                    <input class="form-check-input" type="checkbox" role="switch"
-                        id="libur_nasional" name="is_hari_libur_nasional" value="1"
-                        {{ old('is_hari_libur_nasional', $absensi->is_hari_libur_nasional) ? 'checked' : '' }}>
-                    <label class="form-check-label" for="libur_nasional">
-                        <i class="fas fa-flag me-1 text-danger"></i> Hari ini Hari Libur Nasional
-                    </label>
-                    <div class="form-text">Mempengaruhi perhitungan jam lembur di laporan bulanan.</div>
+                <div class="d-flex flex-wrap gap-4 mt-3">
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" role="switch"
+                            id="libur_nasional" name="is_hari_libur_nasional" value="1"
+                            {{ old('is_hari_libur_nasional', $absensi->is_hari_libur_nasional) ? 'checked' : '' }}>
+                        <label class="form-check-label" for="libur_nasional">
+                            <i class="fas fa-flag me-1 text-danger"></i> Hari ini Hari Libur Nasional
+                        </label>
+                    </div>
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" role="switch"
+                            id="jalan_dinas" name="is_jalan_dinas" value="1"
+                            {{ old('is_jalan_dinas', $absensi->is_jalan_dinas) ? 'checked' : '' }}>
+                        <label class="form-check-label" for="jalan_dinas">
+                            <i class="fas fa-route me-1 text-primary"></i> Jalan Dinas
+                        </label>
+                    </div>
                 </div>
+                <div class="form-text">Mempengaruhi perhitungan lembur/jalan dinas di laporan bulanan.</div>
 
                 <div class="d-flex flex-column-reverse flex-sm-row justify-content-between gap-2 mt-4 pt-2 border-top">
                     <a href="{{ route('absensi.show', $absensi->id) }}" class="btn btn-secondary w-100 w-sm-auto">
