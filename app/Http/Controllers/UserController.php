@@ -228,8 +228,10 @@ class UserController extends Controller
                 ->with('error', 'Anda tidak dapat menghapus akun Anda sendiri.');
         }
 
-        // Delete all associated user access records
-        $user->userAccess()->delete();
+        // Delete all associated user access records — SATU PER SATU
+        // (bukan mass-delete query builder) supaya tiap baris yang dihapus
+        // tetap tercatat di log aktivitas.
+        $user->userAccess()->get()->each->delete();
 
         // Delete the user
         $user->delete();

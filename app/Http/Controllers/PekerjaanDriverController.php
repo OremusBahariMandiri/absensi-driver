@@ -940,8 +940,9 @@ class PekerjaanDriverController extends Controller
             }
         }
 
-        $pekerjaan->kondisiKendaraan()->delete();
-        $pekerjaan->kegiatan()->delete();
+        // Satu per satu, bukan mass-delete, supaya tercatat di log aktivitas.
+        $pekerjaan->kondisiKendaraan()->get()->each->delete();
+        $pekerjaan->kegiatan()->get()->each->delete();
         $pekerjaan->delete();
 
         return redirect()->route('absensi.index')

@@ -34,18 +34,29 @@ class RolePermissionController extends Controller
     {
         $menuAccess = $request->input('menu_access', []);
 
-        // Hapus semua baris izin lama milik role ini, lalu tulis ulang dari form.
-        RolePermission::where('id_role', $role->id_kode)->delete();
-
         $permissions = Permission::all()->keyBy('id_kode');
+
+        // Baris lama milik role ini, di-keyBy id_permission supaya gampang
+        // dicocokkan dengan menu yang dicentang di form.
+        $existing = RolePermission::where('id_role', $role->id_kode)->get()->keyBy('id_permission');
+        $idDipertahankan = [];
 
         foreach ($permissions as $idPermission => $permission) {
             $menuKode = $permission->menu_kode;
+            $baris = $existing->get($idPermission);
+
             if (!isset($menuAccess[$menuKode])) {
+                // Menu ini TIDAK dicentang di form — hapus baris lamanya kalau
+                // ada. Dihapus SATU PER SATU (bukan mass-delete query
+                // builder) supaya tiap penghapusan tetap memicu event
+                // Eloquent dan ikut tercatat di log aktivitas.
+                $baris?->delete();
                 continue;
             }
 
-            RolePermission::create([
+            $idDipertahankan[] = $idPermission;
+
+            $dataBaru = [
                 'id_role' => $role->id_kode,
                 'id_permission' => $idPermission,
                 'tambah_acs' => isset($menuAccess[$menuKode]['tambah']) ? 1 : 0,
@@ -55,9 +66,22 @@ class RolePermissionController extends Controller
                 'pilih_jenis_acs' => isset($menuAccess[$menuKode]['pilih_jenis']) ? 1 : 0,
                 'detail_acs' => isset($menuAccess[$menuKode]['detail']) ? 1 : 0,
                 'monitoring_acs' => isset($menuAccess[$menuKode]['monitoring']) ? 1 : 0,
-                'created_by' => Auth::id(),
                 'updated_by' => Auth::id(),
-            ]);
+            ];
+
+            if ($baris) {
+                // Sudah ada baris lamanya — UPDATE instance ini (bukan
+                // hapus+buat baru) supaya kalau memang ada perubahan,
+                // tercatat sebagai "update", dan kalau nilainya persis sama
+                // seperti sebelumnya, tidak menambah log baru sama sekali
+                // (lihat ActivityLogger::catatModel(), yang skip log kalau
+                // tidak ada perubahan nyata).
+                $baris->update($dataBaru);
+            } else {
+                RolePermission::create(array_merge($dataBaru, [
+                    'created_by' => Auth::id(),
+                ]));
+            }
         }
 
         return redirect()->route('roles.index')

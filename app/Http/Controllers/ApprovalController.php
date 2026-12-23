@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Mail\ApprovalMenungguTtdMail;
 use App\Mail\ApprovalProgressMail;
 use App\Models\AbsensiDriver;
 use App\Models\ApprovalTahap;
@@ -221,18 +222,28 @@ class ApprovalController extends Controller
                 ],
             ];
 
+            $tahapPertama = null;
             foreach ($tahapData as $t) {
-                ApprovalTahap::create(array_merge($t, [
+                $tahapBaru = ApprovalTahap::create(array_merge($t, [
                     'id_kode'      => $this->generateId('B06', 'b06_dm_approval_tahap'),
                     'id_pengajuan' => $idPengajuan,
                     'status'       => 'menunggu',
                 ]));
+                if ($t['urutan'] === 1) {
+                    $tahapPertama = $tahapBaru;
+                }
             }
 
             DB::commit();
         } catch (\Throwable $e) {
             DB::rollBack();
             return back()->withErrors(['driver_id' => 'Gagal membuat pengajuan: ' . $e->getMessage()])->withInput();
+        }
+
+        // Beri tahu approver tahap 1 (Driver) bahwa ada dokumen yang
+        // menunggu persetujuan/tanda tangan dia.
+        if ($tahapPertama) {
+            $this->kirimEmailMenungguTtd($pengajuan->fresh(), $tahapPertama->fresh());
         }
 
         return redirect()->route('approval.show', $idPengajuan)
@@ -356,12 +367,17 @@ class ApprovalController extends Controller
             // catatan lama dihapus) supaya approval berjalan ulang dari
             // Driver untuk data yang sudah diperbarui ini.
             if ($adaTahapTerproses) {
-                $pengajuan->tahap()->update([
-                    'status'          => 'menunggu',
-                    'kode_verifikasi' => null,
-                    'waktu_aksi'      => null,
-                    'catatan'         => null,
-                ]);
+                // Update SATU PER SATU (bukan mass-update query builder)
+                // supaya reset status approval ini tetap memicu event
+                // Eloquent dan tercatat di log aktivitas.
+                $pengajuan->tahap()->get()->each(function ($t) {
+                    $t->update([
+                        'status'          => 'menunggu',
+                        'kode_verifikasi' => null,
+                        'waktu_aksi'      => null,
+                        'catatan'         => null,
+                    ]);
+                });
                 $pengajuan->update(['status' => 'berjalan', 'tahap_aktif' => 1]);
             }
 
@@ -444,6 +460,12 @@ class ApprovalController extends Controller
 
         $this->kirimEmailProgresApproval($pengajuan->fresh(), $tahap->fresh(), $tahapBerikutnya ? 'disetujui' : 'selesai');
 
+        // Tahap berikutnya baru jadi aktif — beri tahu approver-nya bahwa
+        // ada dokumen yang sekarang menunggu persetujuan/tanda tangan dia.
+        if ($tahapBerikutnya) {
+            $this->kirimEmailMenungguTtd($pengajuan->fresh(), $tahapBerikutnya->fresh());
+        }
+
         return back()->with('success', 'Approval berhasil disetujui. Kode TTE: ' . $kode);
     }
 
@@ -496,6 +518,27 @@ class ApprovalController extends Controller
             Mail::to($pembuat->email)->send(new ApprovalProgressMail($pengajuan, $tahap, $peristiwa));
         } catch (\Throwable $e) {
             Log::warning("Gagal kirim email progres approval ke {$pembuat->email}: " . $e->getMessage());
+        }
+    }
+
+    /**
+     * Email ke APPROVER tahap yang baru saja menjadi aktif (dipanggil saat
+     * pengajuan baru dibuat, dan saat tahap sebelumnya disetujui sehingga
+     * tahap berikutnya jadi aktif) — supaya approver tahu ada dokumen yang
+     * menunggu tanda tangan/persetujuan dia, tanpa harus cek manual.
+     */
+    private function kirimEmailMenungguTtd(PengajuanApproval $pengajuan, ApprovalTahap $tahap): void
+    {
+        $approver = $tahap->approver;
+
+        if (!$approver || !$approver->email) {
+            return;
+        }
+
+        try {
+            Mail::to($approver->email)->send(new ApprovalMenungguTtdMail($pengajuan, $tahap));
+        } catch (\Throwable $e) {
+            Log::warning("Gagal kirim email menunggu TTD ke {$approver->email}: " . $e->getMessage());
         }
     }
 
