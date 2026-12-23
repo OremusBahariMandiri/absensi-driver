@@ -140,7 +140,6 @@
                     {{ \Carbon\Carbon::parse($snap['periode_awal'])->format('d/m/Y') }}
                     &ndash; {{ \Carbon\Carbon::parse($snap['periode_akhir'])->format('d/m/Y') }}
                 </div>
-                <div class="ap-hero-id">{{ $pengajuan->id_kode }}</div>
             </div>
         </div>
 
