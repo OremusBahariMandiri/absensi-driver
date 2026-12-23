@@ -114,8 +114,10 @@
 
     {{-- ========= INFO PENGAJUAN (hero) ========= --}}
     @php
-        $tampilAbsensi  = $snap['tampilkan_absensi']  ?? true;
-        $tampilKegiatan = $snap['tampilkan_kegiatan'] ?? true;
+        // Jenis waktu per hari (Absensi/Kegiatan) TIDAK lagi dipilih manual
+        // saat membuat pengajuan — otomatis mengikuti basis yang sudah
+        // diverifikasi per hari di halaman Presensi Bulanan
+        // ($row['basis_perhitungan'], disimpan di snapshot tiap baris).
         $fmtJamTotal = fn ($m) => $m > 0 ? sprintf('%dj %02dm', intdiv($m, 60), $m % 60) : '00.00';
     @endphp
     <div class="ap-hero">
@@ -329,12 +331,13 @@
                     @foreach($snap['rows'] as $i => $row)
                     @php
                         $fmtJam = fn ($menit) => $menit > 0 ? sprintf('%dj %02dm', intdiv($menit, 60), $menit % 60) : '00.00';
-                        // 2 baris (Absensi + Kegiatan) HANYA kalau dua jenis sama-sama
-                        // dicentang saat pengajuan dibuat. Kalau cuma satu jenis yang
-                        // dicentang, jenis yang lain tidak ditampilkan sama sekali.
-                        $splitBaris = $row['has_absensi'] && $tampilAbsensi && $tampilKegiatan;
-                        $satuBarisAbsensi  = $row['has_absensi'] && $tampilAbsensi && !$tampilKegiatan;
-                        $satuBarisKegiatan = $row['has_absensi'] && $tampilKegiatan && !$tampilAbsensi;
+
+                        // Jenis & angka yang ditampilkan di tabel SELALU mengikuti
+                        // basis yang sudah diverifikasi per hari di Presensi Bulanan
+                        // ($row['basis_perhitungan'] = 'absensi' atau 'kegiatan',
+                        // default 'kegiatan' kalau belum pernah diverifikasi) — 1
+                        // baris per hari, bukan lagi pilihan manual/split 2 baris.
+                        $pakaiAbsensi = $row['has_absensi'] && ($row['basis_perhitungan'] ?? 'kegiatan') === 'absensi';
 
                         $rowClass = '';
                         if (!$row['is_hari_kerja'] && !$row['has_absensi']) {
@@ -346,15 +349,29 @@
                         }
                     @endphp
                     <tr class="{{ $rowClass }}">
-                        <td rowspan="{{ $splitBaris ? 2 : 1 }}">{{ $i + 1 }}</td>
-                        <td rowspan="{{ $splitBaris ? 2 : 1 }}">{{ $row['tanggal'] }}</td>
-                        <td rowspan="{{ $splitBaris ? 2 : 1 }}">{{ $row['hari'] }}</td>
+                        <td>{{ $i + 1 }}</td>
+                        <td>{{ $row['tanggal'] }}</td>
+                        <td>{{ $row['hari'] }}</td>
 
-                        @if($satuBarisKegiatan)
-                        {{-- Baris Kegiatan (basis resmi: wktu_mul_keg/wktu_sel_keg) --}}
-                        <td style="color:#1648c0;font-weight:600">Kegiatan</td>
+                        @if($pakaiAbsensi)
+                        {{-- Basis resmi (terverifikasi): Absensi (check-in / check-out) --}}
+                        <td style="color:#1648c0;font-weight:600">Absensi</td>
+                        <td class="col-efektif">{{ $row['absensi_masuk'] ?? '00.00' }}</td>
+                        <td class="col-efektif">{{ $row['absensi_pulang'] ?? '...' }}</td>
+                        <td class="col-efektif fw-semibold">{{ $fmtJam($row['absensi_efektif_menit']) }}</td>
+                        <td class="col-lembur">{{ $row['absensi_lembur_mulai'] ?? '00.00' }}</td>
+                        <td class="col-lembur">{{ $row['absensi_lembur_selesai'] ?? '00.00' }}</td>
+                        <td class="col-lembur fw-semibold">{{ $fmtJam($row['absensi_lembur_menit']) }}</td>
+                        <td class="fw-semibold">{{ $fmtJam($row['absensi_efektif_menit'] + $row['absensi_lembur_menit']) }}</td>
+                        @unless($sembunyikanNominal)
+                        <td>{{ $fmtRp($row['absensi_upah_lembur']) }}</td>
+                        <td>{{ $fmtRp($row['upah_dinas']) }}</td>
+                        @endunless
+                        @else
+                        {{-- Basis resmi (terverifikasi, atau default): Kegiatan --}}
+                        <td style="color:#1648c0;font-weight:600">{{ $row['has_absensi'] ? 'Kegiatan' : '—' }}</td>
                         <td class="col-efektif">{{ $row['kegiatan_mulai'] ?? '00.00' }}</td>
-                        <td class="col-efektif">{{ $row['kegiatan_selesai'] ?? '...' }}</td>
+                        <td class="col-efektif">{{ $row['kegiatan_selesai'] ?? ($row['has_absensi'] ? '...' : '00.00') }}</td>
                         <td class="col-efektif fw-semibold">{{ $fmtJam($row['efektif_menit']) }}</td>
                         <td class="col-lembur">{{ $row['lembur_mulai'] ?? '00.00' }}</td>
                         <td class="col-lembur">{{ $row['lembur_selesai'] ?? '00.00' }}</td>
@@ -364,49 +381,19 @@
                         <td>{{ $fmtRp($row['upah_lembur']) }}</td>
                         <td>{{ $fmtRp($row['upah_dinas']) }}</td>
                         @endunless
-                        @else
-                        {{-- Baris Absensi (check-in / check-out apa adanya) --}}
-                        <td style="color:#1648c0;font-weight:600">{{ ($splitBaris || $satuBarisAbsensi) ? 'Absensi' : '—' }}</td>
-                        <td class="col-efektif">{{ $row['absensi_masuk'] ?? '00.00' }}</td>
-                        <td class="col-efektif">{{ $row['absensi_pulang'] ?? (($splitBaris || $satuBarisAbsensi) ? '...' : '00.00') }}</td>
-                        <td class="col-efektif fw-semibold">{{ $fmtJam($row['absensi_efektif_menit']) }}</td>
-                        <td class="col-lembur">{{ $row['absensi_lembur_mulai'] ?? '00.00' }}</td>
-                        <td class="col-lembur">{{ $row['absensi_lembur_selesai'] ?? '00.00' }}</td>
-                        <td class="col-lembur fw-semibold">{{ $fmtJam($row['absensi_lembur_menit']) }}</td>
-                        <td class="fw-semibold">{{ $fmtJam($row['absensi_efektif_menit'] + $row['absensi_lembur_menit']) }}</td>
-                        @unless($sembunyikanNominal)
-                        <td>{{ $fmtRp($row['absensi_upah_lembur']) }}</td>
-                        <td rowspan="{{ $splitBaris ? 2 : 1 }}">{{ $fmtRp($row['upah_dinas']) }}</td>
-                        @endunless
                         @endif
 
-                        <td class="text-left-cell" rowspan="{{ $splitBaris ? 2 : 1 }}">{{ $row['keterangan'] ?: '—' }}</td>
+                        <td class="text-left-cell">{{ $row['keterangan'] ?: '—' }}</td>
                     </tr>
-                    @if($splitBaris)
-                    <tr class="{{ $rowClass }}">
-                        <td style="color:#92400e;font-weight:600">Kegiatan</td>
-                        <td class="col-efektif">{{ $row['kegiatan_mulai'] ?? '00.00' }}</td>
-                        <td class="col-efektif">{{ $row['kegiatan_selesai'] ?? '...' }}</td>
-                        <td class="col-efektif fw-semibold">{{ $fmtJam($row['efektif_menit']) }}</td>
-                        <td class="col-lembur">{{ $row['lembur_mulai'] ?? '00.00' }}</td>
-                        <td class="col-lembur">{{ $row['lembur_selesai'] ?? '00.00' }}</td>
-                        <td class="col-lembur fw-semibold">{{ $fmtJam($row['lembur_menit']) }}</td>
-                        <td class="fw-semibold">{{ $fmtJam($row['efektif_menit'] + $row['lembur_menit']) }}</td>
-                        @unless($sembunyikanNominal)
-                        <td>{{ $fmtRp($row['upah_lembur']) }}</td>
-                        @endunless
-                    </tr>
-                    @endif
                     @endforeach
                 </tbody>
                 @unless($sembunyikanNominal)
                 @php
-                    // Footer pakai basis Kegiatan (resmi) kalau jenis Kegiatan
-                    // ditampilkan; kalau cuma Absensi yang ditampilkan, pakai
-                    // basis Absensi supaya tidak menampilkan total dari jenis
-                    // yang bahkan tidak muncul di tabel.
-                    $footEfektifMenit = $tampilKegiatan ? $snap['summary']['efektif_menit'] : ($snap['total_absensi_efektif_menit'] ?? 0);
-                    $footLemburMenit  = $tampilKegiatan ? $snap['summary']['lembur_menit']  : ($snap['total_absensi_lembur_menit']  ?? 0);
+                    // Footer SELALU pakai total resmi (mengikuti basis yang
+                    // sudah diverifikasi per hari), sama seperti upah_lembur —
+                    // konsisten dengan baris yang ditampilkan di tabel di atas.
+                    $footEfektifMenit = $snap['summary']['efektif_menit'];
+                    $footLemburMenit  = $snap['summary']['lembur_menit'];
                 @endphp
                 <tfoot>
                     <tr>
