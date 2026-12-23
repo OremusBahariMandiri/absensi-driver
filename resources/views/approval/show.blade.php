@@ -193,6 +193,12 @@
             <h2><i class="fas fa-list-ol me-2 text-muted"></i>Alur Tahap Approval</h2>
         </div>
 
+        <div class="alert alert-warning small mt-2 mb-0">
+            <i class="fas fa-circle-info me-1"></i>
+            Jika terdapat kesalahan data presensi, Silahkan menghubungi departemen Kesekretariatan
+            dan meminta Departemen HRD untuk pengajuan persetujuan presensi ulang.
+        </div>
+
         <div class="row g-3 mt-2">
             @foreach($pengajuan->tahap as $t)
             @php
@@ -233,17 +239,37 @@
                         </div>
                     @elseif($iniGiliranSaya)
                         <div class="mt-3 d-flex flex-column gap-2">
-                            <form action="{{ route('approval.setuju', [$pengajuan->id_kode, $t->id_kode]) }}" method="POST"
-                                onsubmit="return confirm('Setujui pengajuan ini pada tahap {{ $t->label_jabatan }}?')">
-                                @csrf
-                                <button type="submit" class="ap-btn-approve w-100">
-                                    <i class="fas fa-check me-1"></i> Setujui
-                                </button>
-                            </form>
+                            <button type="button" class="ap-btn-approve w-100" data-bs-toggle="modal"
+                                data-bs-target="#modalSetuju{{ $t->id }}">
+                                <i class="fas fa-check me-1"></i> Setujui
+                            </button>
                             <button type="button" class="ap-btn-reject" data-bs-toggle="modal"
                                 data-bs-target="#modalTolak{{ $t->id }}">
                                 <i class="fas fa-times me-1"></i> Tolak
                             </button>
+                        </div>
+
+                        <div class="modal fade" id="modalSetuju{{ $t->id }}" tabindex="-1">
+                            <div class="modal-dialog">
+                                <div class="modal-content">
+                                    <form action="{{ route('approval.setuju', [$pengajuan->id_kode, $t->id_kode]) }}" method="POST">
+                                        @csrf
+                                        <div class="modal-header">
+                                            <h6 class="modal-title">Setujui Pengajuan</h6>
+                                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                        </div>
+                                        <div class="modal-body text-start">
+                                            Setujui pengajuan ini pada tahap <strong>{{ $t->label_jabatan }}</strong>?
+                                        </div>
+                                        <div class="modal-footer">
+                                            <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+                                            <button type="submit" class="btn btn-success btn-sm">
+                                                <i class="fas fa-check me-1"></i> Ya, Setujui
+                                            </button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
                         </div>
 
                         <div class="modal fade" id="modalTolak{{ $t->id }}" tabindex="-1">
@@ -281,13 +307,7 @@
         <div class="ap-section-header">
             <h2><i class="fas fa-table me-2 text-muted"></i>Data Presensi &amp; Upah</h2>
         </div>
-        <div class="ap-snapshot-note">snapshot data pada saat pengajuan dibuat</div>
-
-        @if($sembunyikanNominal)
-        <div class="ap-hide-banner">
-            <i class="fas fa-eye-slash me-1"></i> Nominal Upah Lembur/Upah Dinas disembunyikan untuk tahap approval Anda.
-        </div>
-        @endif
+        <div class="ap-snapshot-note">Mohon periksa data presensi dan upah yang diajukan</div>
 
         <div class="table-responsive mt-3">
             <table class="tbl-presensi">
