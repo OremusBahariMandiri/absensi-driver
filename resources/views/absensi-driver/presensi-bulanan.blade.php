@@ -353,7 +353,10 @@
                 </button>
             </div>
             @if($driver && count($rows))
-            <div class="col-auto ms-auto">
+            <div class="col-auto ms-auto d-flex gap-2">
+                <button type="button" class="btn btn-outline-success btn-sm" data-bs-toggle="modal" data-bs-target="#modalExportExcel">
+                    <i class="bi bi-file-earmark-excel me-1"></i> Export Excel
+                </button>
                 <button type="button" class="btn btn-outline-secondary btn-sm" onclick="window.print()">
                     <i class="bi bi-printer me-1"></i> Cetak
                 </button>
@@ -361,6 +364,73 @@
             @endif
         </form>
     </div>
+
+    {{-- ========= MODAL OPSI EXPORT EXCEL ========= --}}
+    @if($driver && count($rows))
+    <div class="modal fade" id="modalExportExcel" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form method="GET" action="{{ route('absensi.presensi.bulanan.export') }}" class="modal-content" id="formExportExcel" data-no-auto-loading>
+                <input type="hidden" name="driver_id" value="{{ $selectedDriverId }}">
+                @if($pakaiRentang)
+                    <input type="hidden" name="start_date" value="{{ $periodeAwal->format('Y-m-d') }}">
+                    <input type="hidden" name="end_date" value="{{ $periodeAkhir->format('Y-m-d') }}">
+                @else
+                    <input type="hidden" name="bulan" value="{{ $bulan }}">
+                    <input type="hidden" name="tahun" value="{{ $tahun }}">
+                @endif
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bi bi-file-earmark-excel text-success me-1"></i> Export Excel — Presensi Bulanan</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <label class="form-label small fw-semibold text-secondary mb-2">Data yang akan diexport:</label>
+                    <div class="form-check mb-2">
+                        <input class="form-check-input" type="radio" name="filter_export" id="filterExportSemua" value="semua" checked>
+                        <label class="form-check-label" for="filterExportSemua">
+                            <strong>Semua Data</strong>
+                            <div class="small text-muted">Seluruh baris presensi pada periode ini, sudah diverifikasi maupun belum.</div>
+                        </label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="radio" name="filter_export" id="filterExportVerifikasi" value="terverifikasi">
+                        <label class="form-check-label" for="filterExportVerifikasi">
+                            <strong>Hanya yang Sudah Diverifikasi</strong>
+                            <div class="small text-muted">Hanya hari yang basis perhitungannya (Absensi/Kegiatan) sudah dipilih/diverifikasi.</div>
+                        </label>
+                    </div>
+                    <div class="small text-muted mt-3"><i class="bi bi-info-circle me-1"></i>Kolom "Verifikasi" tidak diikutkan di file Excel.</div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-success btn-sm"><i class="bi bi-download me-1"></i> Export</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    <script>
+        // Form export ini men-download FILE (bukan pindah halaman), jadi
+        // listener loading global (AppLoading, lihat layouts/app.blade.php)
+        // tidak pernah ter-unlock otomatis — makanya form ini diberi
+        // data-no-auto-loading & dikunci/dibuka manual di sini. Karena
+        // browser tidak kasih event pasti "download selesai" utk form
+        // biasa, tombol dibuka lagi setelah jeda singkat (cukup utk request
+        // selesai diproses server, lalu browser lanjut download di background).
+        // Modal SENGAJA TIDAK ditutup otomatis di sini (bootstrap.Modal.hide()
+        // lewat JS kadang bikin backdrop/overlay abu2 nyangkut kalau timing-nya
+        // meleset) — biar user yang menutup modal sendiri lewat tombol Batal/X.
+        (function () {
+            var form = document.getElementById('formExportExcel');
+            if (!form) return;
+            form.addEventListener('submit', function () {
+                var btn = form.querySelector('button[type="submit"]');
+                window.AppLoading.lock(btn);
+                setTimeout(function () {
+                    window.AppLoading.unlock(btn);
+                }, 2500);
+            });
+        })();
+    </script>
+    @endif
 
     {{-- ================================================================
          MODE DETAIL SATU DRIVER

@@ -139,6 +139,7 @@ Route::middleware(['auth', 'force.password.change'])->group(function () {
     Route::post('/approval/{id}/tahap/{tahapId}/tolak', [ApprovalController::class, 'tolak'])->name('approval.tolak');
     Route::post('/approval/{id}/bagikan', [ApprovalController::class, 'bagikan'])->name('approval.bagikan');
     Route::get('/absensi/presensi-bulanan', [AbsensiDriverController::class, 'presensiBulanan'])->name('absensi.presensi.bulanan');
+    Route::get('/absensi/presensi-bulanan/export', [AbsensiDriverController::class, 'exportPresensiBulanan'])->name('absensi.presensi.bulanan.export');
     Route::post('/absensi', [AbsensiDriverController::class, 'store'])->name('absensi.store');
     Route::post('/izin-tidak-masuk', [IzinDriverController::class, 'store'])->name('izin.store');
     Route::get('/absensi/{id}', [AbsensiDriverController::class, 'show'])->name('absensi.show');
