@@ -47,10 +47,11 @@
     .tbl-presensi .text-left-cell { text-align: left; }
     .tbl-presensi .col-efektif { background: #eff6ff; }
     .tbl-presensi .col-lembur { background: #fffbeb; }
-    .tbl-presensi tr.row-libur td { background: #f1f5f9; color: #94a3b8; }
-    .tbl-presensi tr.row-kosong td { background: #fef2f2; }
-    .tbl-presensi tr.row-lembur-libur td { background: #fff7ed; }
+    /* Warna disamakan dengan halaman share-report.blade.php (HTML) & Presensi Bulanan */
+    .tbl-presensi tr.row-libur td { background: #fff7ed; color: #92400e; }
+    .tbl-presensi tr.row-lembur-libur td { background: #fefce8; }
     .tbl-presensi tr.row-libur-nasional td { background: #dcfce7; color: #15803d; }
+    .tbl-presensi tr.row-kosong td { color: #9ca3af; }
 
     /* ---- Lembur / Jaldis calculation ---- */
     .calc-outer { width: 100%; border-collapse: collapse; margin-bottom: 4px; }
@@ -185,7 +186,6 @@
             <th rowspan="2" style="width:20px">No</th>
             <th rowspan="2" style="width:50px">Tanggal</th>
             <th rowspan="2" style="width:40px">Hari</th>
-            <th rowspan="2" style="width:48px">Jenis</th>
             <th colspan="3">Jam Efektif</th>
             <th colspan="3">Jam Lembur</th>
             <th rowspan="2" style="width:44px">Total Jam</th>
@@ -225,7 +225,6 @@
             <td>{{ $row['hari'] }}</td>
 
             @if($pakaiAbsensi)
-            <td>Absensi</td>
             <td class="col-efektif">{{ $row['absensi_masuk'] ?? '00.00' }}</td>
             <td class="col-efektif">{{ $row['absensi_pulang'] ?? '...' }}</td>
             <td class="col-efektif">{{ $fmtJam($row['absensi_efektif_menit']) }}</td>
@@ -236,7 +235,6 @@
             <td>{{ $fmtRp($row['absensi_upah_lembur']) }}</td>
             <td>{{ $fmtRp($row['upah_dinas']) }}</td>
             @else
-            <td>{{ $row['has_absensi'] ? 'Kegiatan' : '—' }}</td>
             <td class="col-efektif">{{ $row['kegiatan_mulai'] ?? '00.00' }}</td>
             <td class="col-efektif">{{ $row['kegiatan_selesai'] ?? ($row['has_absensi'] ? '...' : '00.00') }}</td>
             <td class="col-efektif">{{ $fmtJam($row['efektif_menit']) }}</td>
@@ -260,7 +258,7 @@
     </tbody>
     <tfoot>
         <tr>
-            <td colspan="4" class="text-left-cell">TOTAL</td>
+            <td colspan="3" class="text-left-cell">TOTAL</td>
             <td colspan="2">—</td>
             <td>{{ $fmtJam($snap['summary']['efektif_menit']) }}</td>
             <td colspan="2">—</td>
