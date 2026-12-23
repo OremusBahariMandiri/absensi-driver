@@ -15,6 +15,8 @@ use Illuminate\Support\Facades\Auth;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\DB;
+use Maatwebsite\Excel\Facades\Excel;
+use App\Exports\PresensiBulananExport;
 
 class AbsensiDriverController extends Controller
 {
@@ -1683,6 +1685,41 @@ class AbsensiDriverController extends Controller
         $data['bolehUbahBasisPerhitungan'] = $user->isSuperAdmin() || $user->hasAccess('presensi-bulanan', 'pilih_jenis');
 
         return view('absensi-driver.presensi-bulanan', $data);
+    }
+
+    /**
+     * Export Excel laporan Presensi Bulanan (halaman Presensi Kegiatan).
+     * Query string "filter_export" menentukan isi export:
+     * - "semua"        : seluruh baris, persis seperti tampilan tabel.
+     * - "terverifikasi": hanya hari yang basis perhitungannya (Absensi/
+     *                    Kegiatan) sudah diverifikasi/dipilih admin.
+     * Kolom "Verifikasi" (radio pilih) tidak diikutkan di file Excel-nya.
+     */
+    public function exportPresensiBulanan(Request $request)
+    {
+        $data = $this->buildLaporanBulananData($request);
+
+        $driver = $data['driver'] ?? null;
+        if (!$driver || empty($data['rows'])) {
+            return redirect()->route('absensi.presensi.bulanan', $request->query())
+                ->with('error', 'Tidak ada data untuk diexport. Pilih driver dan periode yang memiliki data terlebih dahulu.');
+        }
+
+        $hanyaTerverifikasi = $request->get('filter_export') === 'terverifikasi';
+
+        $bulanNames = [1=>'Januari',2=>'Februari',3=>'Maret',4=>'April',5=>'Mei',6=>'Juni',
+                       7=>'Juli',8=>'Agustus',9=>'September',10=>'Oktober',11=>'November',12=>'Desember'];
+        $periode = $data['pakaiRentang']
+            ? $data['periodeAwal']->format('d-m-Y') . '_sd_' . $data['periodeAkhir']->format('d-m-Y')
+            : ($bulanNames[$data['bulan']] ?? $data['bulan']) . '_' . $data['tahun'];
+
+        $namaFile = 'Presensi_Bulanan_' . str_replace(' ', '_', $driver->nama_kry) . '_' . $periode
+            . ($hanyaTerverifikasi ? '_Terverifikasi' : '_Semua') . '.xlsx';
+
+        return Excel::download(
+            new PresensiBulananExport($data['rows'], $hanyaTerverifikasi, $driver->nama_kry, $periode),
+            $namaFile
+        );
     }
 
     /**
