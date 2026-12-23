@@ -89,21 +89,11 @@
             </div>
 
             <div class="mt-3">
-                <label class="form-label fw-semibold small text-secondary d-block mb-2">Jenis Waktu yang Ditampilkan</label>
-                <div class="d-flex gap-4 flex-wrap">
-                    <div class="form-check">
-                        <input class="form-check-input" type="checkbox" name="tampilkan_absensi" value="1" id="jenis_absensi"
-                            {{ old('tampilkan_absensi', true) ? 'checked' : '' }}>
-                        <label class="form-check-label" for="jenis_absensi">Absensi (check-in / check-out)</label>
-                    </div>
-                    <div class="form-check">
-                        <input class="form-check-input" type="checkbox" name="tampilkan_kegiatan" value="1" id="jenis_kegiatan"
-                            {{ old('tampilkan_kegiatan', true) ? 'checked' : '' }}>
-                        <label class="form-check-label" for="jenis_kegiatan">Kegiatan (mulai / selesai kerja)</label>
-                    </div>
-                </div>
-                <div class="form-text">
-                    Kalau cuma salah satu dicentang, baris jenis yang lain tidak akan ditampilkan sama sekali di tabel.
+                <div class="alert alert-light border small mb-0">
+                    <i class="fas fa-circle-check text-success me-1"></i>
+                    Jenis waktu yang ditampilkan di tabel (Absensi/Kegiatan) otomatis mengikuti
+                    basis yang sudah diverifikasi per hari di halaman
+                    <strong>Presensi Bulanan</strong> &mdash; tidak perlu dipilih manual di sini lagi.
                 </div>
             </div>
         </div>

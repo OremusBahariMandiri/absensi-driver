@@ -120,18 +120,7 @@ class ApprovalController extends Controller
             'sembunyikan_nominal_driver'   => 'nullable|boolean',
             'sembunyikan_nominal_ga'       => 'nullable|boolean',
             'sembunyikan_nominal_manajer'  => 'nullable|boolean',
-            'tampilkan_absensi'            => 'nullable|boolean',
-            'tampilkan_kegiatan'           => 'nullable|boolean',
         ]);
-
-        // Jenis waktu yang ditampilkan di tabel (Absensi/Kegiatan). Kalau
-        // dua-duanya tidak dicentang, paksa dua-duanya jadi default supaya
-        // tabel tidak kosong total.
-        $tampilkanAbsensi  = $request->boolean('tampilkan_absensi');
-        $tampilkanKegiatan = $request->boolean('tampilkan_kegiatan');
-        if (!$tampilkanAbsensi && !$tampilkanKegiatan) {
-            $tampilkanAbsensi = $tampilkanKegiatan = true;
-        }
 
         // --- Ambil snapshot data laporan dari logika yang sama persis dengan
         //     halaman Upah Presensi Bulanan, supaya angkanya konsisten. ---
@@ -178,10 +167,6 @@ class ApprovalController extends Controller
             'rincian_lembur_per_jam'    => $data['rincianLemburPerJam']->values()->all(),
             'rincian_lembur_hari_libur' => $data['rincianLemburHariLibur']->values()->all(),
             'rincian_jalan_dinas'       => $data['rincianJalanDinas']->values()->all(),
-
-            // Preferensi tampilan jenis waktu (Absensi/Kegiatan).
-            'tampilkan_absensi'  => $tampilkanAbsensi,
-            'tampilkan_kegiatan' => $tampilkanKegiatan,
 
             // Ringkasan statistik tambahan.
             'total_absensi_efektif_menit' => $totalAbsensiEfektifMenit,
@@ -289,15 +274,7 @@ class ApprovalController extends Controller
             'sembunyikan_nominal_driver'   => 'nullable|boolean',
             'sembunyikan_nominal_ga'       => 'nullable|boolean',
             'sembunyikan_nominal_manajer'  => 'nullable|boolean',
-            'tampilkan_absensi'            => 'nullable|boolean',
-            'tampilkan_kegiatan'           => 'nullable|boolean',
         ]);
-
-        $tampilkanAbsensi  = $request->boolean('tampilkan_absensi');
-        $tampilkanKegiatan = $request->boolean('tampilkan_kegiatan');
-        if (!$tampilkanAbsensi && !$tampilkanKegiatan) {
-            $tampilkanAbsensi = $tampilkanKegiatan = true;
-        }
 
         // Driver pengajuan tidak bisa diganti lewat halaman edit — hanya
         // periode, jenis tampilan, dan pengaturan approver/sembunyikan nominal.
@@ -338,8 +315,6 @@ class ApprovalController extends Controller
             'rincian_lembur_per_jam'    => $data['rincianLemburPerJam']->values()->all(),
             'rincian_lembur_hari_libur' => $data['rincianLemburHariLibur']->values()->all(),
             'rincian_jalan_dinas'       => $data['rincianJalanDinas']->values()->all(),
-            'tampilkan_absensi'  => $tampilkanAbsensi,
-            'tampilkan_kegiatan' => $tampilkanKegiatan,
             'total_absensi_efektif_menit' => $totalAbsensiEfektifMenit,
             'total_absensi_lembur_menit'  => $totalAbsensiLemburMenit,
             'jumlah_izin'                 => $jumlahIzin,
