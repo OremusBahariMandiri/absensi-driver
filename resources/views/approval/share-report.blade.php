@@ -288,7 +288,10 @@
         <tbody>
             @foreach($snap['rows'] as $i => $row)
             @php
-                $splitBaris = $row['has_absensi']; // selalu tampilkan Absensi & Kegiatan kalau ada datanya
+                // 1 baris per hari, mengikuti basis yang sudah diverifikasi di
+                // Presensi Bulanan ($row['basis_perhitungan']) — sama seperti
+                // halaman approval.show, bukan lagi split 2 baris otomatis.
+                $pakaiAbsensi = $row['has_absensi'] && ($row['basis_perhitungan'] ?? 'kegiatan') === 'absensi';
                 $rowClass = '';
                 if (!empty($row['is_hari_libur_nasional'])) {
                     $rowClass = 'row-libur-nasional';
@@ -301,21 +304,35 @@
                 }
             @endphp
             <tr class="{{ $rowClass }}">
-                <td rowspan="{{ $splitBaris ? 2 : 1 }}">{{ $i + 1 }}</td>
-                <td rowspan="{{ $splitBaris ? 2 : 1 }}">{{ $row['tanggal'] }}</td>
-                <td rowspan="{{ $splitBaris ? 2 : 1 }}">{{ $row['hari'] }}</td>
+                <td>{{ $i + 1 }}</td>
+                <td>{{ $row['tanggal'] }}</td>
+                <td>{{ $row['hari'] }}</td>
 
-                <td>{{ $splitBaris ? 'Absensi' : '—' }}</td>
+                @if($pakaiAbsensi)
+                <td>Absensi</td>
                 <td class="col-efektif">{{ $row['absensi_masuk'] ?? '00.00' }}</td>
-                <td class="col-efektif">{{ $row['absensi_pulang'] ?? ($splitBaris ? '...' : '00.00') }}</td>
+                <td class="col-efektif">{{ $row['absensi_pulang'] ?? '...' }}</td>
                 <td class="col-efektif">{{ $fmtJam($row['absensi_efektif_menit']) }}</td>
                 <td class="col-lembur">{{ $row['absensi_lembur_mulai'] ?? '00.00' }}</td>
                 <td class="col-lembur">{{ $row['absensi_lembur_selesai'] ?? '00.00' }}</td>
                 <td class="col-lembur">{{ $fmtJam($row['absensi_lembur_menit']) }}</td>
                 <td>{{ $fmtJam($row['absensi_efektif_menit'] + $row['absensi_lembur_menit']) }}</td>
                 <td>{{ $fmtRp($row['absensi_upah_lembur']) }}</td>
-                <td rowspan="{{ $splitBaris ? 2 : 1 }}">{{ $fmtRp($row['upah_dinas']) }}</td>
-                <td class="text-left-cell" rowspan="{{ $splitBaris ? 2 : 1 }}">
+                <td>{{ $fmtRp($row['upah_dinas']) }}</td>
+                @else
+                <td>{{ $row['has_absensi'] ? 'Kegiatan' : '—' }}</td>
+                <td class="col-efektif">{{ $row['kegiatan_mulai'] ?? '00.00' }}</td>
+                <td class="col-efektif">{{ $row['kegiatan_selesai'] ?? ($row['has_absensi'] ? '...' : '00.00') }}</td>
+                <td class="col-efektif">{{ $fmtJam($row['efektif_menit']) }}</td>
+                <td class="col-lembur">{{ $row['lembur_mulai'] ?? '00.00' }}</td>
+                <td class="col-lembur">{{ $row['lembur_selesai'] ?? '00.00' }}</td>
+                <td class="col-lembur">{{ $fmtJam($row['lembur_menit']) }}</td>
+                <td>{{ $fmtJam($row['efektif_menit'] + $row['lembur_menit']) }}</td>
+                <td>{{ $fmtRp($row['upah_lembur']) }}</td>
+                <td>{{ $fmtRp($row['upah_dinas']) }}</td>
+                @endif
+
+                <td class="text-left-cell">
                     @if(!$row['is_hari_kerja'] && $row['has_absensi'])
                         <span style="color:#b45309">Lembur Hari Libur</span>@if($row['keterangan']) &middot; {{ $row['keterangan'] }}@endif
                     @else
@@ -323,19 +340,6 @@
                     @endif
                 </td>
             </tr>
-            @if($splitBaris)
-            <tr class="{{ $rowClass }}">
-                <td>Kegiatan</td>
-                <td class="col-efektif">{{ $row['kegiatan_mulai'] ?? '00.00' }}</td>
-                <td class="col-efektif">{{ $row['kegiatan_selesai'] ?? '...' }}</td>
-                <td class="col-efektif">{{ $fmtJam($row['efektif_menit']) }}</td>
-                <td class="col-lembur">{{ $row['lembur_mulai'] ?? '00.00' }}</td>
-                <td class="col-lembur">{{ $row['lembur_selesai'] ?? '00.00' }}</td>
-                <td class="col-lembur">{{ $fmtJam($row['lembur_menit']) }}</td>
-                <td>{{ $fmtJam($row['efektif_menit'] + $row['lembur_menit']) }}</td>
-                <td>{{ $fmtRp($row['upah_lembur']) }}</td>
-            </tr>
-            @endif
             @endforeach
         </tbody>
         <tfoot>
