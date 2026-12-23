@@ -198,6 +198,14 @@
         font-size: .68rem; text-transform: uppercase; letter-spacing: .04em; color: #9ca3af;
         font-weight: 700; margin: .7rem 0 .4rem; display: flex; align-items: center; gap: .35rem;
     }
+    .btn-info-detail {
+        display: inline-flex; align-items: center; justify-content: center;
+        width: 18px; height: 18px; border-radius: 50%; border: none;
+        background: #2563eb; color: #fff; font-size: 10px; line-height: 1;
+        padding: 0; box-shadow: none; cursor: pointer;
+    }
+    .btn-info-detail:hover { background: #1d4ed8; }
+    .btn-info-detail:focus { outline: none; box-shadow: 0 0 0 2px rgba(37,99,235,.3); }
     .chip { display: inline-flex; align-items: center; padding: .2rem .6rem; border-radius: 999px; font-size: .68rem; font-weight: 700; }
     .chip-blue   { background: #dbeafe; color: #1d4ed8; }
     .chip-teal   { background: #ccfbf1; color: #0f766e; }
@@ -371,7 +379,7 @@
                 <th rowspan="2" style="width:50px">Total Jam</th>
                 <th rowspan="2" style="width:62px">Upah Lembur</th>
                 <th rowspan="2" style="width:62px">Upah Dinas</th>
-                <th rowspan="2" style="min-width:80px">Keterangan</th>
+                <th rowspan="2" style="width:34px">Ket.</th>
             </tr>
             <tr class="sub-head">
                 <th style="width:40px">Masuk</th>
@@ -430,16 +438,15 @@
                 {{-- Keterangan diringkas jadi tombol icon info — detail
                      lengkapnya tampil di modal, sama seperti halaman
                      Presensi Bulanan. --}}
-                <td class="text-center">
+                <td class="text-center" style="padding:2px">
                     @if($row['has_absensi'] || ($row['is_izin'] ?? false))
-                    <button type="button" class="btn btn-sm btn-outline-primary rounded-circle p-0"
-                            style="width:26px;height:26px;line-height:1;"
+                    <button type="button" class="btn-info-detail"
                             data-bs-toggle="modal" data-bs-target="#detailHari{{ $i }}"
                             title="Lihat detail lengkap presensi hari ini">
                         <i class="fas fa-circle-info"></i>
                     </button>
                     @else
-                        —
+                        <span class="text-muted">—</span>
                     @endif
                 </td>
             </tr>
