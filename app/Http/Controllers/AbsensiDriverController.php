@@ -144,8 +144,11 @@ class AbsensiDriverController extends Controller
             $query->where('id_kode_a01', $user->id_kode);
         }
 
-        // Get attendance records ordered by created_at
-        $absensiList = $query->with('laporanHarian')->orderBy('created_at', 'desc')->get();
+        // Urutkan berdasarkan TANGGAL ABSEN SEBENARNYA (wktu_mul_abs), bukan
+        // created_at — supaya input manual untuk tanggal lama (rekap absensi
+        // lama) tetap muncul di posisi kronologis yang benar (tanggal paling
+        // baru di atas), bukan nyelip di atas cuma karena baru dibuat di DB.
+        $absensiList = $query->with('laporanHarian')->orderBy('wktu_mul_abs', 'desc')->get();
 
         // Dipakai untuk label tombol aksi cepat di atas: kalau hari ini
         // driver sudah absen berangkat & absen pulang (sesinya sudah
