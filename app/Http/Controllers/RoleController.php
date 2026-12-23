@@ -79,7 +79,13 @@ class RoleController extends Controller
         $role->save();
 
         if ($oldSlug !== $newSlug) {
-            \App\Models\User::where('role', $oldSlug)->update(['role' => $newSlug]);
+            // Update SATU PER SATU (bukan mass-update query builder) supaya
+            // tiap perubahan role user tetap memicu event Eloquent dan ikut
+            // tercatat otomatis di log aktivitas (audit trail) — mass update
+            // lewat query builder tidak memicu event per-model.
+            \App\Models\User::where('role', $oldSlug)->get()->each(function ($u) use ($newSlug) {
+                $u->update(['role' => $newSlug]);
+            });
         }
 
         return redirect()->route('roles.index')->with('success', 'Role berhasil diperbarui!');
@@ -97,7 +103,8 @@ class RoleController extends Controller
                 ->with('error', 'Role ini masih dipakai oleh pengguna, pindahkan dulu pengguna tersebut ke role lain.');
         }
 
-        $role->rolePermissions()->delete();
+        // Satu per satu, bukan mass-delete, supaya tercatat di log aktivitas.
+        $role->rolePermissions()->get()->each->delete();
         $role->delete();
 
         return redirect()->route('roles.index')->with('success', 'Role berhasil dihapus!');

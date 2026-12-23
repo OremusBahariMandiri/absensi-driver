@@ -55,8 +55,10 @@ class UserAccessController extends Controller
     {
         $menuAccess = $request->input('menu_access', []);
 
-        // Delete all existing access rights
-        $user->userAccess()->delete();
+        // Delete all existing access rights — SATU PER SATU (bukan
+        // mass-delete query builder) supaya tiap baris yang dihapus tetap
+        // memicu event Eloquent & tercatat di log aktivitas.
+        $user->userAccess()->get()->each->delete();
 
         // Create new access rights based on the form input
         foreach ($this->availableMenus as $menuKey => $menuName) {

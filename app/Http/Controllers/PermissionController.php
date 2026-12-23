@@ -78,7 +78,10 @@ class PermissionController extends Controller
 
     public function destroy(Permission $permission)
     {
-        $permission->rolePermissions()->delete();
+        // Hapus SATU PER SATU (bukan mass-delete query builder) supaya tiap
+        // baris RolePermission yang ikut terhapus tetap tercatat di log
+        // aktivitas, bukan hilang diam-diam.
+        $permission->rolePermissions()->get()->each->delete();
         $permission->delete();
 
         return redirect()->route('permissions.index')->with('success', 'Permission/menu berhasil dihapus!');
